@@ -136,9 +136,13 @@ pub fn buildSystemPrompt(allocator: Allocator, opts: Options) ![]u8 {
     var out: std.ArrayListUnmanaged(u8) = .empty;
     errdefer out.deinit(allocator);
     for (sections[0..count]) |section| {
-        if (section.text.len == 0) continue;
+        // dsh 0.2.3 `renderPrompt` trims every section before the empty check
+        // and the blank-line join; the bundle's YAML block scalar keeps one
+        // trailing newline, which would otherwise render `policy\n\n\nstatus`.
+        const text = std.mem.trim(u8, section.text, " \t\r\n");
+        if (text.len == 0) continue;
         if (out.items.len != 0) try out.appendSlice(allocator, "\n\n");
-        try out.appendSlice(allocator, section.text);
+        try out.appendSlice(allocator, text);
     }
     return out.toOwnedSlice(allocator);
 }
@@ -298,6 +302,30 @@ test "plan status section follows the policy at its own order" {
     const before_entry = try buildSystemPrompt(testing.allocator, .{ .tools = &.{} });
     defer testing.allocator.free(before_entry);
     try testing.expectEqualStrings(generated.identity_text, before_entry);
+}
+
+test "sections are trimmed before the blank-line join like dsh 0.2.3" {
+    // Regression: the alpha.3 `renderPrompt` trims every section; the port
+    // joined raw text, so the YAML block scalar's trailing newline in the
+    // plan policy produced three newlines before plan:status.
+    const actual = try buildSystemPrompt(testing.allocator, .{
+        .tools = &.{},
+        .plan_policy = "policy body\n",
+        .plan_status = "Plan mode is active. Follow the plan-mode instructions.\n",
+    });
+    defer testing.allocator.free(actual);
+    const expected = generated.identity_text ++ "\n\n" ++
+        "policy body\n\n" ++
+        "Plan mode is active. Follow the plan-mode instructions.";
+    try testing.expectEqualStrings(expected, actual);
+
+    // A whitespace-only section drops instead of leaving an empty paragraph.
+    const blank = try buildSystemPrompt(testing.allocator, .{
+        .tools = &.{},
+        .plan_policy = "  \n\t",
+    });
+    defer testing.allocator.free(blank);
+    try testing.expectEqualStrings(generated.identity_text, blank);
 }
 
 test "duplicate tool sections are rejected" {
