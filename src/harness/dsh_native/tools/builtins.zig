@@ -682,6 +682,21 @@ fn runGrep(self: *Builtins, allocator: Allocator, args: Value) !registry.ToolRes
     const include: ?[]const u8 = if (include_arg) |value| (if (value.len == 0) null else value) else null;
     if (include) |value| {
         if (blank(value)) return invalidArg(allocator, "include must be a non-empty glob when given");
+        // dsh `validateInclude`: exactly one positive glob. `!` negation and a
+        // top-level comma list are argument errors (a comma inside `{a,b}` is
+        // alternation); this port previously let both through to matching.
+        if (std.mem.startsWith(u8, value, "!")) {
+            return invalidArg(allocator, "include must be a positive glob filter; negated patterns (\"!\u{2026}\") are not supported");
+        }
+        var brace_depth: usize = 0;
+        for (value) |char| switch (char) {
+            '{' => brace_depth += 1,
+            '}' => brace_depth = if (brace_depth == 0) 0 else brace_depth - 1,
+            ',' => if (brace_depth == 0) {
+                return invalidArg(allocator, "include must be one glob, not a comma-separated list (use {a,b} alternation instead)");
+            },
+            else => {},
+        };
     }
 
     const cwd = try std.fs.path.resolve(allocator, &.{self.cwd});
@@ -1706,6 +1721,45 @@ test "grep treats an exact empty include as omitted and still rejects blank" {
         .{ "include", .{ .string = "*.zig" } },
     })));
     try testing.expectEqualStrings(try std.fmt.allocPrint(arena, "Found 1 match\n\n{s}\nLine 1: needle zig", .{one_path}), filtered);
+}
+
+test "grep rejects a negated or comma-separated include like dsh" {
+    // Regression: dsh `validateInclude` throws ToolArgsError for `!` negation
+    // and for a top-level comma list; the port let both reach matching, so a
+    // negated include silently selected nothing and a list matched nothing.
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var tools = try TestTools.init(arena, &tmp);
+
+    _ = try tools.writeFile("one.zig", "needle zig\n");
+
+    const negated = try expectFailure(try callGrep(&tools.builtins, arena, try objectWith(arena, &.{
+        .{ "pattern", .{ .string = "needle" } },
+        .{ "include", .{ .string = "!*.log" } },
+    })), "INVALID_ARGS");
+    try testing.expectEqualStrings(
+        "Error: invalid arguments: include must be a positive glob filter; negated patterns (\"!\u{2026}\") are not supported",
+        negated,
+    );
+
+    const listed = try expectFailure(try callGrep(&tools.builtins, arena, try objectWith(arena, &.{
+        .{ "pattern", .{ .string = "needle" } },
+        .{ "include", .{ .string = "*.zig,*.log" } },
+    })), "INVALID_ARGS");
+    try testing.expectEqualStrings(
+        "Error: invalid arguments: include must be one glob, not a comma-separated list (use {a,b} alternation instead)",
+        listed,
+    );
+
+    // A comma inside a brace group is alternation, not a list.
+    const alternation = try callGrep(&tools.builtins, arena, try objectWith(arena, &.{
+        .{ "pattern", .{ .string = "needle" } },
+        .{ "include", .{ .string = "*.{zig,log}" } },
+    }));
+    try testing.expect(!alternation.isError());
 }
 
 test "grep strips the CR of a CRLF terminator from matched lines" {
