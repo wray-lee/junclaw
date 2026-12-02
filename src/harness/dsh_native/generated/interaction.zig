@@ -22,6 +22,7 @@ pub const ask_user_question = struct {
 };
 
 pub const plan_mode = struct {
+    pub const policy_prefix = "The following instructions apply only while plan mode is active.\n\n";
     pub const command_name = "plan";
     pub const command_description = "Enter or leave plan mode";
     pub const command_hint = "[off|message]";
@@ -34,6 +35,8 @@ pub const plan_mode = struct {
     pub const on_queued = "Entering plan mode (applies from the next step). Use /plan off to leave.";
     pub const narration_on = "The user switched this session to plan mode.";
     pub const narration_off = "The user switched this session back to the default mode.";
+    pub const status_active = "Plan mode is active. Follow the plan-mode instructions.";
+    pub const status_inactive = "Plan mode is inactive. The plan-mode instructions no longer apply.";
     pub const exit_approved_result = "Plan approved — plan mode exited; carry out the plan starting with your next step.";
     pub const exit_dismissed_result = "The user dismissed the plan review to reply in their own words; plan mode remains active.";
     pub const exit_requires_plan_mode = "{s} is only available in plan mode";

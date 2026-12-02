@@ -76,7 +76,8 @@ pub const goal = struct {
 
 pub const todo_write = struct {
     pub const success = "Updated todo list: {d} pending, {d} in progress, {d} completed.";
-    pub const error_empty_content = "invalid todo: `content` must be a non-empty string";
-    pub const error_duplicate_content = "invalid todos: duplicate content {s}";
+    pub const error_empty_content = "todos[{d}].content must be a non-empty string";
+    pub const error_duplicate_content = "todos[{d}].content duplicates {s}";
     pub const error_requires_agent = "todo_write requires an owning agent session";
+    pub const error_single_in_progress = "at most one task may be in_progress (got {d})";
 };

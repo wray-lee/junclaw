@@ -1,9 +1,10 @@
 //! Plan-mode state machine (design §1.8 B34).
 //!
-//! Mirrors dsh 0.2.1-rc.2:
-//! - `packages/plan/plan-mode/src/index.ts:120-168` (PlanUnitState fold and
-//!   the PlanProjection wire view);
-//! - `:425-470` (selection queue, pre-step commit and narration).
+//! Mirrors dsh 0.2.3-alpha.3:
+//! - `packages/plan/plan-mode/src/index.ts:123-169` (PlanUnitState fold and
+//!   the PlanProjection wire view, including the sticky `entered` flag);
+//! - `:479-529` (selection queue, pre-step commit and narration);
+//! - `:203-229` (the plan:policy / plan:status sections the harness renders).
 //!
 //! The module owns no log and performs no I/O. `foldEvent`/`replay` derive the
 //! logged state from an existing session log; `set` decides whether a user
@@ -30,6 +31,9 @@ pub const UnitState = struct {
     running: ?Running = null,
     /// Active state recorded by the latest `request/header`, or null.
     active_at_last_header: ?bool = null,
+    /// Whether plan mode has ever been entered; sticky across exits (dsh
+    /// `PlanUnitState.entered`, schema v5).
+    entered: bool = false,
 };
 
 pub const Running = struct {
@@ -61,6 +65,7 @@ pub const View = struct {
     active: bool = false,
     pending: ?bool = null,
     active_at_last_header: ?bool = null,
+    entered: bool = false,
     turn_open: bool = false,
 };
 
@@ -93,6 +98,24 @@ pub fn narrationFor(active_at_last_header: ?bool, target: bool) ?[]const u8 {
         generated.plan_mode.narration_off;
 }
 
+/// The `plan:policy` control flow: the fixed prefix plus the deployment body
+/// render once plan mode has been entered or a selection to enter it is
+/// pending, and stay for the rest of the session (dsh `state.entered ||
+/// pending?.active === true`). dsh also gates the section on an agent scope,
+/// which every junclaw request has.
+pub fn policyVisible(view: View) bool {
+    return view.entered or view.pending == true;
+}
+
+/// The `plan:status` control flow: omitted until plan mode was entered or is
+/// pending, then the active or inactive sentence (dsh `plan:status`,
+/// `pending?.active ?? state.active`).
+pub fn statusFor(view: View) ?bool {
+    const active = view.pending orelse view.active;
+    if (!view.entered and !active) return null;
+    return active;
+}
+
 /// Decide one `/plan` selection without mutating any state.
 pub fn decide(view: View, active: bool) Decision {
     const target = view.pending orelse view.active;
@@ -122,6 +145,7 @@ pub const Session = struct {
             .active = self.state.active,
             .pending = if (self.pending) |pending| pending.active else null,
             .active_at_last_header = self.state.active_at_last_header,
+            .entered = self.state.entered,
             .turn_open = turn_open,
         };
     }
@@ -211,6 +235,7 @@ pub const Session = struct {
         if (std.mem.eql(u8, event.event_type, "plan/mode")) {
             const object = try eventObject(event);
             self.state.active = try boolField(object, "active");
+            self.state.entered = self.state.entered or self.state.active;
             self.state.wanted = null;
             return;
         }
@@ -448,6 +473,64 @@ test "plan replay keeps an unsettled selection pending" {
     try testing.expect(session.projection().pending);
     // The pre-step queue is process-local and stays empty after a restart.
     try testing.expect(session.pending == null);
+}
+
+test "plan mode entry is sticky across the fold and replay" {
+    // Regression: junclaw folded only `active`, so after an exit the
+    // plan:policy prefix and plan:status section (alpha.3) had nothing to key
+    // on and were dropped on replay.
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+
+    var session = Session{};
+    try testing.expect(!session.state.entered);
+    try session.foldEvent(try planMode(a, true));
+    try testing.expect(session.state.entered);
+    try session.foldEvent(try planMode(a, false));
+    try testing.expect(!session.state.active);
+    try testing.expect(session.state.entered);
+
+    const events = [_]types.Event{
+        try planMode(a, true),
+        try planMode(a, false),
+    };
+    const replayed = try Session.replay(&events);
+    try testing.expect(!replayed.state.active);
+    try testing.expect(replayed.state.entered);
+}
+
+test "plan sections follow entered and the pending selection" {
+    // First active selection: entered flips only when plan/mode is appended,
+    // so a queued entry renders both sections from the pending target.
+    var view = View{ .pending = true };
+    try testing.expect(policyVisible(view));
+    try testing.expectEqual(@as(?bool, true), statusFor(view));
+
+    // Never entered and not active: every section stays omitted.
+    view = .{};
+    try testing.expect(!policyVisible(view));
+    try testing.expectEqual(@as(?bool, null), statusFor(view));
+
+    // Entered and active: the full section renders.
+    view = .{ .active = true, .entered = true };
+    try testing.expect(policyVisible(view));
+    try testing.expectEqual(@as(?bool, true), statusFor(view));
+
+    // Entered then exited: the policy section and the inactive sentence stay
+    // (sticky `entered`), which is dsh's lifetime rule for plan:policy.
+    view = .{ .entered = true };
+    try testing.expect(policyVisible(view));
+    try testing.expectEqual(@as(?bool, false), statusFor(view));
+
+    // A queued exit reads inactive and keeps the policy section.
+    view = .{ .active = true, .entered = true, .pending = false };
+    try testing.expect(policyVisible(view));
+    try testing.expectEqual(@as(?bool, false), statusFor(view));
+
+    // A queued entry from inactive reads active.
+    view = .{ .entered = true, .pending = true };
+    try testing.expectEqual(@as(?bool, true), statusFor(view));
 }
 
 test "plan fold rejects malformed payloads" {

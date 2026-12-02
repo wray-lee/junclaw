@@ -8,8 +8,10 @@
 //! dsh constants. The execute pipeline enforces the argument shape (known item
 //! keys, string content, status enum) before the handler runs, mirroring dsh
 //! `defineTool`; the value constraints dsh applies in `toTodoList` live here:
-//! trimmed non-empty unique content. The base deployment sets
-//! `allowParallelInProgress: true`, so several todos may be `in_progress`.
+//! trimmed non-empty unique content. Failures are `ToolArgsError`/`INVALID_ARGS`
+//! (dsh `packages/todo/tool-todo/src/index.ts:120-140`). The base deployment
+//! sets `allowParallelInProgress: true`, so several todos may be `in_progress`
+//! and the single-active template is anchored but unreachable.
 
 const std = @import("std");
 const compat = @import("compat");
@@ -53,8 +55,8 @@ const Counts = struct {
 };
 
 const Invalid = union(enum) {
-    empty_content,
-    duplicate: []const u8,
+    empty_content: usize,
+    duplicate: struct { index: usize, content: []const u8 },
 };
 
 fn call(context: ?*anyopaque, allocator: Allocator, args: Value) anyerror!registry.ToolResult {
@@ -65,18 +67,22 @@ fn call(context: ?*anyopaque, allocator: Allocator, args: Value) anyerror!regist
     const raw = args.object.get("todos").?.array.items;
 
     if (validate(raw)) |invalid| return switch (invalid) {
-        .empty_content => failure(allocator, "INVALID_TODO", render.todo_write.error_empty_content),
-        .duplicate => |content| duplicateFailure(allocator, content),
+        .empty_content => |index| invalidFailure(allocator, try std.fmt.allocPrint(
+            allocator,
+            render.todo_write.error_empty_content,
+            .{index},
+        )),
+        .duplicate => |duplicate| duplicateFailure(allocator, duplicate.index, duplicate.content),
     };
 
     const log = self.log orelse
-        return failure(allocator, "NO_AGENT", render.todo_write.error_requires_agent);
+        return failure(allocator, "ToolContextUnavailableError", "TOOL_CONTEXT_UNAVAILABLE", render.todo_write.error_requires_agent);
 
     // Append the whole-list snapshot before reporting success: a failed write
     // fails the call instead of claiming a list the session never recorded.
     const snapshot = try encodeSnapshot(allocator, raw);
     _ = log.append("todo/write", .{ .object = snapshot.data }, .{}) catch
-        return failure(allocator, "LOG_WRITE_FAILED", "todo_write could not append the session event");
+        return failure(allocator, "Error", "LOG_WRITE_FAILED", "todo_write could not append the session event");
 
     const text = try std.fmt.allocPrint(allocator, render.todo_write.success, .{
         snapshot.counts.pending,
@@ -92,15 +98,17 @@ fn call(context: ?*anyopaque, allocator: Allocator, args: Value) anyerror!regist
 }
 
 /// dsh `toTodoList` constraints, in its order: per-item trimmed non-empty
-/// content, then duplicate trimmed content. With the base deployment's
-/// `allowParallelInProgress: true`, several items may be `in_progress`.
+/// content, then duplicate trimmed content; both messages carry the current
+/// item index. With the base deployment's `allowParallelInProgress: true`,
+/// several items may be `in_progress`, so the third dsh template
+/// (`error_single_in_progress`) is unreachable here.
 fn validate(raw: []const Value) ?Invalid {
     for (raw, 0..) |entry, index| {
         const content = trimmedContent(entry);
-        if (content.len == 0) return .empty_content;
+        if (content.len == 0) return .{ .empty_content = index };
         for (raw[0..index]) |previous| {
             if (std.mem.eql(u8, trimmedContent(previous), content)) {
-                return .{ .duplicate = content };
+                return .{ .duplicate = .{ .index = index, .content = content } };
             }
         }
     }
@@ -149,20 +157,28 @@ fn encodeOutput(allocator: Allocator, snapshot: Snapshot) !Value {
     return .{ .object = output };
 }
 
-fn duplicateFailure(allocator: Allocator, content: []const u8) !registry.ToolResult {
+fn duplicateFailure(allocator: Allocator, index: usize, content: []const u8) !registry.ToolResult {
     const quoted = try std.json.Stringify.valueAlloc(allocator, content, .{});
     defer allocator.free(quoted);
-    const message = try std.fmt.allocPrint(allocator, render.todo_write.error_duplicate_content, .{quoted});
-    return failure(allocator, "INVALID_TODO", message);
+    const message = try std.fmt.allocPrint(allocator, render.todo_write.error_duplicate_content, .{ index, quoted });
+    return invalidFailure(allocator, message);
 }
 
-/// dsh wraps a thrown tool error as `Error: <message>` with no `error.info`.
-fn failure(allocator: Allocator, code: []const u8, message: []const u8) !registry.ToolResult {
-    const text = try std.fmt.allocPrint(allocator, "Error: {s}", .{message});
+/// dsh `ToolArgsError`: the constructor prefixes `invalid arguments: `, the
+/// pipeline renders `Error: <message>` and records the class and code.
+fn invalidFailure(allocator: Allocator, violation: []const u8) !registry.ToolResult {
+    const message = try std.fmt.allocPrint(allocator, "invalid arguments: {s}", .{violation});
+    return failure(allocator, "ToolArgsError", "INVALID_ARGS", message);
+}
+
+/// A dsh tool error keeps the bare message in `reason`; the model sees
+/// `Error: <reason>`.
+fn failure(allocator: Allocator, name: []const u8, code: []const u8, reason: []const u8) !registry.ToolResult {
+    const text = try std.fmt.allocPrint(allocator, "Error: {s}", .{reason});
     const blocks = try allocator.alloc(types.ContentBlock, 1);
     blocks[0] = .{ .text = text };
     return .{ .failure = .{
-        .error_info = .{ .name = "Error", .code = code, .reason = message },
+        .error_info = .{ .name = name, .code = code, .reason = reason },
         .content = blocks,
     } };
 }
@@ -182,12 +198,13 @@ fn expectSuccessText(result: registry.ToolResult, expected: []const u8) !void {
     try testing.expectEqualStrings(expected, result.content()[0].text);
 }
 
-fn expectFailure(result: registry.ToolResult, code: []const u8, text: []const u8) !void {
+fn expectFailure(result: registry.ToolResult, name: []const u8, code: []const u8, text: []const u8, reason: []const u8) !void {
     try testing.expect(result.isError());
     switch (result) {
         .failure => |failure_value| {
-            try testing.expectEqualStrings("Error", failure_value.error_info.name);
+            try testing.expectEqualStrings(name, failure_value.error_info.name);
             try testing.expectEqualStrings(code, failure_value.error_info.code);
+            try testing.expectEqualStrings(reason, failure_value.error_info.reason.?);
         },
         .success => return error.ExpectedFailure,
     }
@@ -355,6 +372,9 @@ fn expectSchemaFailure(result: registry.ToolResult) !void {
 }
 
 test "todo_write rejects empty and duplicate content without appending" {
+    // Regression: dsh 0.2.3-alpha.3 throws ToolArgsError with the item index
+    // (`todos[i].content …`); the port still returned the rc.1 INVALID_TODO
+    // messages without an index and without the `invalid arguments: ` prefix.
     var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
@@ -367,19 +387,42 @@ test "todo_write rejects empty and duplicate content without appending" {
     try context.register(&reg, testing.allocator);
 
     const empty = try execute.execute(&reg, arena, callArgs(
-        "{\"todos\":[{\"content\":\"  \\t  \",\"status\":\"pending\"}]}",
+        "{\"todos\":[{\"content\":\"first\",\"status\":\"pending\"},{\"content\":\"  \\t  \",\"status\":\"pending\"}]}",
     ));
-    try expectFailure(empty, "INVALID_TODO", "Error: invalid todo: `content` must be a non-empty string");
+    try expectFailure(
+        empty,
+        "ToolArgsError",
+        "INVALID_ARGS",
+        "Error: invalid arguments: todos[1].content must be a non-empty string",
+        "invalid arguments: todos[1].content must be a non-empty string",
+    );
 
-    // Duplicates compare after trimming, and the message quotes the content.
+    // Duplicates compare after trimming, quote the content, and name the
+    // current duplicate's index (0-based, like dsh `raw.entries()`).
     const duplicate = try execute.execute(&reg, arena, callArgs(
-        "{\"todos\":[{\"content\":\"task\",\"status\":\"pending\"},{\"content\":\" task \",\"status\":\"in_progress\"}]}",
+        "{\"todos\":[{\"content\":\"task\",\"status\":\"pending\"},{\"content\":\"other\",\"status\":\"pending\"},{\"content\":\" task \",\"status\":\"in_progress\"}]}",
     ));
-    try expectFailure(duplicate, "INVALID_TODO", "Error: invalid todos: duplicate content \"task\"");
+    try expectFailure(
+        duplicate,
+        "ToolArgsError",
+        "INVALID_ARGS",
+        "Error: invalid arguments: todos[2].content duplicates \"task\"",
+        "invalid arguments: todos[2].content duplicates \"task\"",
+    );
 
     var read = try readEvents(&fixture);
     defer read.deinit();
     try testing.expectEqual(@as(usize, 0), read.events.len);
+}
+
+test "todo_write's single-active template is anchored and unreachable" {
+    // junclaw keeps the base deployment's allowParallelInProgress: true, so the
+    // third dsh validation template is never emitted; the generated constant
+    // is still pinned byte for byte against the upstream source.
+    try testing.expectEqualStrings(
+        "at most one task may be in_progress (got {d})",
+        render.todo_write.error_single_in_progress,
+    );
 }
 
 test "todo_write accepts several in_progress todos like the reference deployment" {
@@ -424,13 +467,25 @@ test "todo_write requires an owning agent session after value validation" {
     const no_agent = try execute.execute(&reg, arena, callArgs(
         "{\"todos\":[{\"content\":\"task\",\"status\":\"pending\"}]}",
     ));
-    try expectFailure(no_agent, "NO_AGENT", "Error: todo_write requires an owning agent session");
+    try expectFailure(
+        no_agent,
+        "ToolContextUnavailableError",
+        "TOOL_CONTEXT_UNAVAILABLE",
+        "Error: todo_write requires an owning agent session",
+        "todo_write requires an owning agent session",
+    );
 
     // dsh runs `toTodoList` first, so a bad list still reports its own error.
     const empty = try execute.execute(&reg, arena, callArgs(
         "{\"todos\":[{\"content\":\"\",\"status\":\"pending\"}]}",
     ));
-    try expectFailure(empty, "INVALID_TODO", "Error: invalid todo: `content` must be a non-empty string");
+    try expectFailure(
+        empty,
+        "ToolArgsError",
+        "INVALID_ARGS",
+        "Error: invalid arguments: todos[0].content must be a non-empty string",
+        "invalid arguments: todos[0].content must be a non-empty string",
+    );
 }
 
 test "todo_write keeps a 64KB list intact without leaking" {

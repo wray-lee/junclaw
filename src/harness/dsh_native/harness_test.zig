@@ -3022,9 +3022,18 @@ test "dsh-native adapter: plan mode toggles the policy section and exit_plan_mod
 
     const third = try h.runTurn(turnInput("implement it"));
     allocator.free(third.reply);
-    try testing.expect(!contains(
-        lastSystemContent(fx.provider.requests.items[2]),
-        generated_system_prompt.plan_policy_text,
+    // Regression: alpha.3 keeps the plan:policy prefix after an exit (the
+    // mode has been entered) and swaps only the plan:status sentence; the
+    // pre-alpha.3 port dropped the whole policy text here.
+    const exited_system = lastSystemContent(fx.provider.requests.items[2]);
+    try testing.expect(contains(exited_system, generated_system_prompt.plan_policy_text));
+    try testing.expect(contains(exited_system, generated.plan_mode.policy_prefix));
+    try testing.expect(contains(exited_system, generated.plan_mode.status_inactive));
+    try testing.expect(!contains(exited_system, generated.plan_mode.status_active));
+    // The earlier in-plan request carried the active status sentence.
+    try testing.expect(contains(
+        lastSystemContent(fx.provider.requests.items[1]),
+        generated.plan_mode.status_active,
     ));
 
     const path = try fx.logPath(allocator, engine.session_id);
@@ -3142,10 +3151,12 @@ test "dsh-native adapter: a mid-turn /plan off commits at the next pre-step" {
         lastSystemContent(fx.provider.requests.items[1]),
         generated_system_prompt.plan_policy_text,
     ));
-    try testing.expect(!contains(
-        lastSystemContent(fx.provider.requests.items[2]),
-        generated_system_prompt.plan_policy_text,
-    ));
+    // Regression: the alpha.3 plan:policy prefix and the inactive status
+    // sentence stay after the queued exit commits; only the policy body drops.
+    const queued_exit_system = lastSystemContent(fx.provider.requests.items[2]);
+    try testing.expect(contains(queued_exit_system, generated_system_prompt.plan_policy_text));
+    try testing.expect(contains(queued_exit_system, generated.plan_mode.policy_prefix));
+    try testing.expect(contains(queued_exit_system, generated.plan_mode.status_inactive));
 
     const path = try fx.logPath(allocator, engine.session_id);
     defer allocator.free(path);
@@ -3243,10 +3254,12 @@ test "dsh-native adapter: exit_plan_mode approval defers plan/mode to the pre-st
         lastSystemContent(fx.provider.requests.items[1]),
         generated_system_prompt.plan_policy_text,
     ));
-    try testing.expect(!contains(
-        lastSystemContent(fx.provider.requests.items[2]),
-        generated_system_prompt.plan_policy_text,
-    ));
+    // The approval keeps plan mode for its own step; the next pre-step has
+    // entered=1, so the prefix and inactive status remain (alpha.3).
+    const approved_system = lastSystemContent(fx.provider.requests.items[2]);
+    try testing.expect(contains(approved_system, generated_system_prompt.plan_policy_text));
+    try testing.expect(contains(approved_system, generated.plan_mode.policy_prefix));
+    try testing.expect(contains(approved_system, generated.plan_mode.status_inactive));
 
     const path = try fx.logPath(allocator, engine.session_id);
     defer allocator.free(path);
@@ -3478,9 +3491,15 @@ test "dsh-native adapter: plan state survives a poisoned restore and reset" {
         lastSystemContent(fx.provider.requests.items[2]),
         generated_system_prompt.plan_policy_text,
     ));
+    // Regression: `entered` must survive a restart replay, so the inactive
+    // status section renders even when the folded mode is off.
+    try testing.expect(engine.plan_session.state.entered);
 
     h.reset();
+    // A fresh session has never entered plan mode: both sections drop.
     try testing.expect(!contains(engine.system_prompt, generated_system_prompt.plan_policy_text));
+    try testing.expect(!contains(engine.system_prompt, generated.plan_mode.policy_prefix));
+    try testing.expect(!engine.plan_session.state.entered);
     const fourth = try h.runTurn(turnInput("after reset"));
     allocator.free(fourth.reply);
     try testing.expect(!contains(

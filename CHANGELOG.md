@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- in-process dsh engine: model-visible text and tool-error classes re-anchored
+  to `dsh-v0.2.3-alpha.3`. The `read` guidance now names `sed`, `head` and
+  `tail` and the line-range wording; every custom argument check (`read`,
+  `write`, `edit`, `grep`, `glob`, `bash`, `exit_plan_mode`) is a
+  `ToolArgsError` (`Error: invalid arguments: ...`, `INVALID_ARGS`) and bash's
+  escalation pairing is a `SandboxEscalationError`; `todo_write` reports
+  indexed `todos[i].content ...` violations and `ToolContextUnavailableError`
+  without an owning session; `exit_plan_mode` reports `PlanModeError`
+  (`PLAN_NOT_ACTIVE`, `PLAN_REVISION_REQUESTED`) and
+  `ToolContextUnavailableError`. The plan prompt gains the alpha.3
+  `plan:policy` prefix and the `plan:status` section (active/inactive), kept
+  once plan mode has been entered.
+
 ## 1.1.2 - 2026-10-28
 
 The in-process dsh engine now matches the native engine: channel attachments,
