@@ -698,18 +698,33 @@ pub const DshNativeHarness = struct {
     }
 
     /// The verbatim dsh system prompt (persona slot, tool guidance, plan
-    /// policy). Runtime context is a per-step `user/message`, never mixed in:
-    /// dsh re-renders it on every pre-step (design B15/B16).
+    /// policy and the plan:status section). Runtime context is a per-step
+    /// `user/message`, never mixed in: dsh re-renders it on every pre-step
+    /// (design B15/B16).
     fn buildPrompt(self: *Self) !void {
         // free_all, not retain_capacity: a retained buffer kept stale prompt
         // bytes readable and hid dangling slices from PoisonAllocator.
         _ = self.prompt_arena.reset(.free_all);
         self.prompt_generation += 1;
         const perm = self.prompt_arena.allocator();
+        const view = self.plan_session.view(self.in_turn);
         const plan_active = self.planActive();
+        // dsh plan-mode/src/index.ts:203-229: plan:policy (fixed prefix plus
+        // the deployment body) renders once the mode has been entered or is
+        // pending, and stays for the session; the plan:status line is omitted
+        // until then and switches between the active and inactive sentences.
+        const policy: []const u8 = if (plan_mod.policyVisible(view))
+            try std.mem.concat(perm, u8, &.{ generated_interaction.plan_mode.policy_prefix, generated_system_prompt.plan_policy_text })
+        else
+            "";
+        const status: ?[]const u8 = if (plan_mod.statusFor(view)) |active|
+            (if (active) generated_interaction.plan_mode.status_active else generated_interaction.plan_mode.status_inactive)
+        else
+            null;
         self.system_prompt = try prompt.buildSystemPrompt(perm, .{
             .persona_prefix = self.opts.persona,
-            .plan_policy = if (plan_active) generated_system_prompt.plan_policy_text else "",
+            .plan_policy = policy,
+            .plan_status = status,
         });
         self.prompt_plan_active = plan_active;
     }

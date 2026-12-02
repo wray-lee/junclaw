@@ -63,7 +63,15 @@ const Args = struct {
     justification: ?[]const u8 = null,
 };
 
-const ParseIssue = struct { code: []const u8, message: []const u8 };
+/// One argument failure. `args` renders dsh's ToolArgsError (`Error: invalid
+/// arguments: …`, INVALID_ARGS); `escalation` renders SandboxEscalationError
+/// (`Error: <message>`, SANDBOX_ESCALATION_INVALID_ARGUMENT). The other codes
+/// are structural dsh errors with the message unchanged.
+const ParseIssue = struct {
+    kind: enum { args, escalation, structural } = .structural,
+    code: []const u8,
+    message: []const u8,
+};
 const ParseResult = union(enum) { ok: Args, invalid: ParseIssue };
 
 /// Wire name of a standing sandbox mode (dsh `SandboxMode`), shared with the
@@ -76,28 +84,40 @@ pub fn sandboxModeName(mode: context_mod.SandboxMode) []const u8 {
     };
 }
 
-fn invalid(message: []const u8) ParseResult {
-    return .{ .invalid = .{ .code = "INVALID_ARGUMENTS", .message = message } };
+/// dsh `validateBashArgs` throws ToolArgsError for these value checks
+/// (alpha.3); its constructor prefixes `invalid arguments: `.
+fn invalidArg(message: []const u8) ParseResult {
+    return .{ .invalid = .{ .kind = .args, .code = "INVALID_ARGS", .message = message } };
+}
+
+/// dsh `validateEscalationArgs` throws SandboxEscalationError
+/// `SANDBOX_ESCALATION_INVALID_ARGUMENT`; the message has no prefix.
+fn invalidEscalation(message: []const u8) ParseResult {
+    return .{ .invalid = .{ .kind = .escalation, .code = "SANDBOX_ESCALATION_INVALID_ARGUMENT", .message = message } };
+}
+
+fn invalidShape(message: []const u8) ParseResult {
+    return .{ .invalid = .{ .kind = .structural, .code = "INVALID_ARGUMENTS", .message = message } };
 }
 
 fn parseArgs(context: *const Context, value: Value) ParseResult {
     const obj = switch (value) {
         .object => |obj| obj,
-        else => return invalid("tool arguments must be a JSON object"),
+        else => return invalidShape("tool arguments must be a JSON object"),
     };
 
     // dsh validates command first, then description and timeout (`validateBashArgs`).
-    const command = switch (obj.get("command") orelse return invalid("invalid command: expected a non-empty string")) {
+    const command = switch (obj.get("command") orelse return invalidShape("invalid command: expected a non-empty string")) {
         .string => |text| text,
-        else => return invalid("invalid command: expected a non-empty string"),
+        else => return invalidShape("invalid command: expected a non-empty string"),
     };
-    if (std.mem.trim(u8, command, " \t\r\n").len == 0) return invalid("invalid command: expected a non-empty string");
+    if (std.mem.trim(u8, command, " \t\r\n").len == 0) return invalidArg("invalid command: expected a non-empty string");
 
-    const description = switch (obj.get("description") orelse return invalid("invalid description: expected a non-empty string")) {
+    const description = switch (obj.get("description") orelse return invalidShape("invalid description: expected a non-empty string")) {
         .string => |text| text,
-        else => return invalid("invalid description: expected a non-empty string"),
+        else => return invalidShape("invalid description: expected a non-empty string"),
     };
-    if (std.mem.trim(u8, description, " \t\r\n").len == 0) return invalid("invalid description: expected a non-empty string");
+    if (std.mem.trim(u8, description, " \t\r\n").len == 0) return invalidArg("invalid description: expected a non-empty string");
 
     var args: Args = .{ .command = command, .description = description };
 
@@ -105,45 +125,45 @@ fn parseArgs(context: *const Context, value: Value) ParseResult {
         const requested: f64 = switch (raw) {
             .integer => |number| @floatFromInt(number),
             .float => |number| number,
-            .number_string => |text| std.fmt.parseFloat(f64, text) catch return invalid("invalid timeoutMs: expected a positive number"),
-            else => return invalid("invalid timeoutMs: expected a positive number"),
+            .number_string => |text| std.fmt.parseFloat(f64, text) catch return invalidArg("invalid timeoutMs: expected a positive number"),
+            else => return invalidArg("invalid timeoutMs: expected a positive number"),
         };
-        if (!std.math.isFinite(requested) or requested <= 0) return invalid("invalid timeoutMs: expected a positive number");
+        if (!std.math.isFinite(requested) or requested <= 0) return invalidArg("invalid timeoutMs: expected a positive number");
         const capped = @min(requested, @as(f64, @floatFromInt(max_timeout_ms)));
         args.timeout_ms = @intFromFloat(@max(1.0, @floor(capped)));
     }
 
     if (obj.get("workdir")) |raw| switch (raw) {
         .string => |text| args.workdir = text,
-        else => return invalid("invalid workdir: expected a string"),
+        else => return invalidShape("invalid workdir: expected a string"),
     };
 
     if (obj.get("run_in_background")) |raw| switch (raw) {
         .bool => |flag| args.run_in_background = flag,
-        else => return invalid("invalid run_in_background: expected a boolean"),
+        else => return invalidShape("invalid run_in_background: expected a boolean"),
     };
 
     if (obj.get("sandbox_permissions")) |raw| switch (raw) {
         .string => |text| args.sandbox_permissions = text,
-        else => return invalid("invalid sandbox_permissions: expected a string"),
+        else => return invalidShape("invalid sandbox_permissions: expected a string"),
     };
     if (obj.get("justification")) |raw| switch (raw) {
         .string => |text| args.justification = text,
-        else => return invalid("invalid justification: expected a string"),
+        else => return invalidShape("invalid justification: expected a string"),
     };
     if (args.sandbox_permissions) |mode| {
         if (!std.mem.eql(u8, mode, "workspace-write") and !std.mem.eql(u8, mode, "danger-full-access")) {
-            return invalid("invalid sandbox_permissions: expected workspace-write or danger-full-access");
+            return invalidEscalation("invalid sandbox_permissions: expected workspace-write or danger-full-access");
         }
         // dsh `validateBashArgs`: repeating the standing mode is a normal call —
         // no justification, no approval — and keeps the accepted value as given.
         if (std.mem.eql(u8, mode, sandboxModeName(context.sandbox))) return .{ .ok = args };
-        const reason = args.justification orelse return invalid("invalid escalation: sandbox_permissions requires a justification");
-        if (std.mem.trim(u8, reason, " \t\r\n").len == 0) return invalid("invalid justification: expected a non-empty sentence");
+        const reason = args.justification orelse return invalidEscalation("invalid escalation: sandbox_permissions requires a justification");
+        if (std.mem.trim(u8, reason, " \t\r\n").len == 0) return invalidEscalation("invalid justification: expected a non-empty sentence");
     } else if (args.justification) |reason| {
         // dsh treats an omitted-or-blank justification as absent when no mode was requested.
         if (std.mem.trim(u8, reason, " \t\r\n").len != 0) {
-            return invalid("invalid escalation: justification is only valid together with sandbox_permissions");
+            return invalidEscalation("invalid escalation: justification is only valid together with sandbox_permissions");
         }
         args.justification = null;
     }
@@ -154,7 +174,11 @@ fn parseArgs(context: *const Context, value: Value) ParseResult {
 pub fn invoke(context: *const Context, allocator: Allocator, value: Value) anyerror!registry.ToolResult {
     const args = switch (parseArgs(context, value)) {
         .ok => |args| args,
-        .invalid => |issue| return failure(allocator, issue.code, issue.message),
+        .invalid => |issue| switch (issue.kind) {
+            .args => return invalidFailure(allocator, issue.message),
+            .escalation => return namedFailure(allocator, "SandboxEscalationError", issue.code, issue.message),
+            .structural => return failure(allocator, issue.code, issue.message),
+        },
     };
 
     if (args.run_in_background) {
@@ -186,13 +210,24 @@ const Outcome = struct {
 };
 
 fn failure(allocator: Allocator, code: []const u8, message: []const u8) !registry.ToolResult {
+    return namedFailure(allocator, "Error", code, message);
+}
+
+fn namedFailure(allocator: Allocator, name: []const u8, code: []const u8, message: []const u8) !registry.ToolResult {
     const text = try std.fmt.allocPrint(allocator, "Error: {s}", .{message});
     const content = try allocator.alloc(types.ContentBlock, 1);
     content[0] = .{ .text = text };
     return .{ .failure = .{
-        .error_info = .{ .name = "Error", .code = code, .reason = message },
+        .error_info = .{ .name = name, .code = code, .reason = message },
         .content = content,
     } };
+}
+
+/// dsh `ToolArgsError`: the constructor prefixes `invalid arguments: `; the
+/// pipeline renders `Error: <reason>` and records ToolArgsError/INVALID_ARGS.
+fn invalidFailure(allocator: Allocator, violation: []const u8) !registry.ToolResult {
+    const reason = try std.fmt.allocPrint(allocator, "invalid arguments: {s}", .{violation});
+    return namedFailure(allocator, "ToolArgsError", "INVALID_ARGS", reason);
 }
 
 /// Shell used to run the command. Android has no PATH `sh`; it lives at
@@ -628,6 +663,64 @@ test "bash validates optional argument types and escalation pairing" {
     defer parsed.deinit();
     if (comptime builtin.os.tag == .windows) return error.SkipZigTest; // command execution is POSIX-only
     _ = try expectText(try invoke(&context, allocator, parsed.value));
+}
+
+test "bash renders argument and escalation failures like dsh 0.2.3" {
+    // Regression: the port returned a bare `Error`/INVALID_ARGUMENTS text for
+    // every parse failure; dsh throws ToolArgsError for value checks and
+    // SandboxEscalationError for the escalation pair.
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+    var context: Context = .{};
+
+    const cases = [_]struct {
+        json: []const u8,
+        name: []const u8,
+        code: []const u8,
+        text: []const u8,
+    }{
+        .{
+            .json = "{\"description\":\"d\",\"command\":\"  \"}",
+            .name = "ToolArgsError",
+            .code = "INVALID_ARGS",
+            .text = "Error: invalid arguments: invalid command: expected a non-empty string",
+        },
+        .{
+            .json = "{\"description\":\" \",\"command\":\"echo ok\"}",
+            .name = "ToolArgsError",
+            .code = "INVALID_ARGS",
+            .text = "Error: invalid arguments: invalid description: expected a non-empty string",
+        },
+        .{
+            .json = "{\"description\":\"d\",\"command\":\"echo ok\",\"timeoutMs\":0}",
+            .name = "ToolArgsError",
+            .code = "INVALID_ARGS",
+            .text = "Error: invalid arguments: invalid timeoutMs: expected a positive number",
+        },
+        .{
+            .json = "{\"description\":\"d\",\"command\":\"echo ok\",\"justification\":\"because\"}",
+            .name = "SandboxEscalationError",
+            .code = "SANDBOX_ESCALATION_INVALID_ARGUMENT",
+            .text = "Error: invalid escalation: justification is only valid together with sandbox_permissions",
+        },
+    };
+    for (cases) |case| {
+        var parsed = try parse(allocator, case.json);
+        defer parsed.deinit();
+        const result = try invoke(&context, allocator, parsed.value);
+        const failure_result = switch (result) {
+            .failure => |value| value,
+            .success => return error.ExpectedFailure,
+        };
+        try testing.expectEqualStrings(case.name, failure_result.error_info.name);
+        try testing.expectEqualStrings(case.code, failure_result.error_info.code);
+        switch (failure_result.content[0]) {
+            .text => |value| try testing.expectEqualStrings(case.text, value),
+            else => return error.ExpectedText,
+        }
+        try testing.expectEqualStrings(case.text["Error: ".len..], failure_result.error_info.reason.?);
+    }
 }
 
 test "bash rejects run_in_background in the P1a foreground build" {

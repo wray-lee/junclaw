@@ -1,12 +1,19 @@
 //! `exit_plan_mode` tool (design §1.8 B35).
 //!
-//! Mirrors dsh 0.2.1-rc.2 `packages/plan/plan-mode/src/index.ts:277-372`:
+//! Mirrors dsh 0.2.3-alpha.3 `packages/plan/plan-mode/src/index.ts:333-401`:
 //! the plan must start with a `#` heading, review goes through the
 //! user-questions channel, approval returns dsh's rendered result sentence and
 //! queues a silent `plan/mode=false` for the next in-turn pre-step, and any
 //! failure is a model-visible error result (fail-closed without a channel). The
 //! tool stays registered while plan mode is inactive, matching dsh's stable
-//! catalog (live recording p2b-plan-off lists it).
+//! catalog (live recording p2b-plan-off lists it). Failure classes follow
+//! alpha.3: ToolContextUnavailableError/TOOL_CONTEXT_UNAVAILABLE (no agent, no
+//! channel), PlanModeError/PLAN_NOT_ACTIVE (inactive) and
+//! PlanModeError/PLAN_REVISION_REQUESTED (keep planning); the heading check is
+//! ToolArgsError/INVALID_ARGS with the `invalid arguments: ` prefix. The
+//! PLAN_REVIEW_INTERRUPTED and PLAN_STATE_UNAVAILABLE paths have no junclaw
+//! equivalent: the tool context is immutable per call and the plan state is
+//! already folded before any call runs.
 //!
 //! Keep-planning feedback comes from the additive
 //! `port.Interaction.planReviewDetailed`; hosts that only set the boolean
@@ -48,28 +55,28 @@ pub fn register(context: *Context, reg: *registry.Registry, allocator: Allocator
 }
 
 pub fn handle(context: ?*anyopaque, allocator: Allocator, args: Value) anyerror!registry.ToolResult {
-    const pointer = context orelse return failureFormat(allocator, "NO_AGENT", text.exit_requires_agent, .{schema.name});
+    const pointer = context orelse return failureFormat(allocator, "ToolContextUnavailableError", "TOOL_CONTEXT_UNAVAILABLE", text.exit_requires_agent, .{schema.name});
     const self: *Context = @ptrCast(@alignCast(pointer));
 
     if (!self.plan.state.active) {
-        return failureFormat(allocator, "PLAN_MODE_INACTIVE", text.exit_requires_plan_mode, .{schema.name});
+        return failureFormat(allocator, "PlanModeError", "PLAN_NOT_ACTIVE", text.exit_requires_plan_mode, .{schema.name});
     }
 
     const plan_text = planArgument(args) orelse
-        return failureFormat(allocator, "INVALID_PLAN", text.exit_requires_heading, .{schema.name});
+        return invalidArgFormat(allocator, text.exit_requires_heading, .{schema.name});
     if (!validHeading(plan_text)) {
-        return failureFormat(allocator, "INVALID_PLAN", text.exit_requires_heading, .{schema.name});
+        return invalidArgFormat(allocator, text.exit_requires_heading, .{schema.name});
     }
 
     const review = questions.reviewPlanDetailed(self.interaction, plan_text) catch |err| {
-        if (err == error.NoChannel) return failureLiteral(allocator, "NO_CHANNEL", text.exit_no_channel);
-        return failureFormat(allocator, "REVIEW_FAILED", "plan review failed: {s}", .{@errorName(err)});
+        if (err == error.NoChannel) return failureLiteral(allocator, "ToolContextUnavailableError", "TOOL_CONTEXT_UNAVAILABLE", text.exit_no_channel);
+        return failureFormat(allocator, "Error", "REVIEW_FAILED", "plan review failed: {s}", .{@errorName(err)});
     };
     if (!review.approved) {
         if (review.feedback.len != 0) {
-            return failureFormat(allocator, "PLAN_NOT_APPROVED", text.exit_keep_planning_feedback, .{review.feedback});
+            return failureFormat(allocator, "PlanModeError", "PLAN_REVISION_REQUESTED", text.exit_keep_planning_feedback, .{review.feedback});
         }
-        return failureLiteral(allocator, "PLAN_NOT_APPROVED", text.exit_keep_planning);
+        return failureLiteral(allocator, "PlanModeError", "PLAN_REVISION_REQUESTED", text.exit_keep_planning);
     }
 
     // dsh renders the tool output to this sentence; the stored result is that
@@ -104,29 +111,37 @@ fn validHeading(plan_text: []const u8) bool {
     return index < trimmed.len;
 }
 
-fn failureOwned(allocator: Allocator, code: []const u8, owned: []const u8) !registry.ToolResult {
+fn failureOwned(allocator: Allocator, name: []const u8, code: []const u8, owned: []const u8) !registry.ToolResult {
     errdefer allocator.free(owned);
     // dsh `toolErrorResult`: the model-visible content is `Error: <message>`;
-    // the structured error keeps the bare message.
+    // the structured error keeps the bare message and the class name.
     const content_text = try std.fmt.allocPrint(allocator, "Error: {s}", .{owned});
     errdefer allocator.free(content_text);
     const blocks = try allocator.alloc(types.ContentBlock, 1);
     errdefer allocator.free(blocks);
     blocks[0] = .{ .text = content_text };
     return .{ .failure = .{
-        .error_info = .{ .name = "Error", .code = code, .reason = owned },
+        .error_info = .{ .name = name, .code = code, .reason = owned },
         .content = blocks,
     } };
 }
 
-fn failureLiteral(allocator: Allocator, code: []const u8, message: []const u8) !registry.ToolResult {
+fn failureLiteral(allocator: Allocator, name: []const u8, code: []const u8, message: []const u8) !registry.ToolResult {
     const owned = try allocator.dupe(u8, message);
-    return failureOwned(allocator, code, owned);
+    return failureOwned(allocator, name, code, owned);
 }
 
-fn failureFormat(allocator: Allocator, code: []const u8, comptime format: []const u8, args: anytype) !registry.ToolResult {
+fn failureFormat(allocator: Allocator, name: []const u8, code: []const u8, comptime format: []const u8, args: anytype) !registry.ToolResult {
     const owned = try std.fmt.allocPrint(allocator, format, args);
-    return failureOwned(allocator, code, owned);
+    return failureOwned(allocator, name, code, owned);
+}
+
+/// dsh `ToolArgsError`: the constructor prefixes `invalid arguments: `.
+fn invalidArgFormat(allocator: Allocator, comptime format: []const u8, args: anytype) !registry.ToolResult {
+    const violation = try std.fmt.allocPrint(allocator, format, args);
+    defer allocator.free(violation);
+    const reason = try std.fmt.allocPrint(allocator, "invalid arguments: {s}", .{violation});
+    return failureOwned(allocator, "ToolArgsError", "INVALID_ARGS", reason);
 }
 
 // ── tests ───────────────────────────────────────────────────────────────────
@@ -200,7 +215,7 @@ test "exit_plan_mode requires a level-one heading" {
     var context = Context{ .plan = &plan_session, .interaction = interaction(&channel) };
 
     const heading = try std.fmt.allocPrint(a, text.exit_requires_heading, .{schema.name});
-    const heading_error = try std.fmt.allocPrint(a, "Error: {s}", .{heading});
+    const heading_error = try std.fmt.allocPrint(a, "Error: invalid arguments: {s}", .{heading});
     for ([_][]const u8{ "no heading", "## Second level", "#", "# \n", "" }) |invalid| {
         var result = try handle(&context, a, try planArgs(a, invalid));
         defer freeResult(a, result);
@@ -230,12 +245,21 @@ test "exit_plan_mode failure content carries the dsh Error prefix" {
     const raw = try std.fmt.allocPrint(a, text.exit_requires_heading, .{schema.name});
     const result = try handle(&context, a, try planArgs(a, "no heading"));
     defer freeResult(a, result);
+    // Regression: alpha.3 throws ToolArgsError for the heading check, so the
+    // reason carries the constructor's `invalid arguments: ` prefix.
     try testing.expectEqualStrings(
-        try std.fmt.allocPrint(a, "Error: {s}", .{raw}),
+        try std.fmt.allocPrint(a, "Error: invalid arguments: {s}", .{raw}),
         result.content()[0].text,
     );
     switch (result) {
-        .failure => |failure| try testing.expectEqualStrings(raw, failure.error_info.reason.?),
+        .failure => |failure| {
+            try testing.expectEqualStrings("ToolArgsError", failure.error_info.name);
+            try testing.expectEqualStrings("INVALID_ARGS", failure.error_info.code);
+            try testing.expectEqualStrings(
+                try std.fmt.allocPrint(a, "invalid arguments: {s}", .{raw}),
+                failure.error_info.reason.?,
+            );
+        },
         .success => return error.TestUnexpectedResult,
     }
 }
@@ -315,7 +339,10 @@ test "exit_plan_mode returns reviewer feedback to the model" {
         result.content()[0].text,
     );
     switch (result) {
-        .failure => |failure| try testing.expectEqualStrings("PLAN_NOT_APPROVED", failure.error_info.code),
+        .failure => |failure| {
+            try testing.expectEqualStrings("PlanModeError", failure.error_info.name);
+            try testing.expectEqualStrings("PLAN_REVISION_REQUESTED", failure.error_info.code);
+        },
         .success => return error.TestUnexpectedResult,
     }
     try testing.expect(plan_session.state.active);
@@ -337,6 +364,13 @@ test "exit_plan_mode fails closed without an interaction channel" {
         try std.fmt.allocPrint(a, "Error: {s}", .{text.exit_no_channel}),
         result.content()[0].text,
     );
+    switch (result) {
+        .failure => |failure| {
+            try testing.expectEqualStrings("ToolContextUnavailableError", failure.error_info.name);
+            try testing.expectEqualStrings("TOOL_CONTEXT_UNAVAILABLE", failure.error_info.code);
+        },
+        .success => return error.TestUnexpectedResult,
+    }
     try testing.expect(plan_session.pending == null);
 }
 
@@ -357,6 +391,13 @@ test "exit_plan_mode is unavailable outside plan mode" {
         try std.fmt.allocPrint(a, "Error: {s}", .{inactive}),
         result.content()[0].text,
     );
+    switch (result) {
+        .failure => |failure| {
+            try testing.expectEqualStrings("PlanModeError", failure.error_info.name);
+            try testing.expectEqualStrings("PLAN_NOT_ACTIVE", failure.error_info.code);
+        },
+        .success => return error.TestUnexpectedResult,
+    }
     try testing.expectEqual(@as(usize, 0), channel.calls);
 }
 

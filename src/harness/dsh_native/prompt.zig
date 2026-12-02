@@ -66,6 +66,9 @@ pub const Options = struct {
     persona_suffix: []const u8 = generated.persona_suffix_default,
     /// `plan:policy` text at the PLAN_POLICY order; empty drops the section.
     plan_policy: []const u8 = "",
+    /// `Plan mode is active. …` / `Plan mode is inactive. …` at
+    /// PLAN_POLICY + 1 (dsh `plan:status`); null omits the section.
+    plan_status: ?[]const u8 = null,
 };
 
 const Section = struct {
@@ -87,7 +90,7 @@ pub fn buildSystemPrompt(allocator: Allocator, opts: Options) ![]u8 {
         }
     }
 
-    var sections: [Tool.all.len + 4]Section = undefined;
+    var sections: [Tool.all.len + 5]Section = undefined;
     var count: usize = 0;
     sections[count] = .{
         .order = generated.section_orders.HARNESS_IDENTITY,
@@ -105,6 +108,12 @@ pub fn buildSystemPrompt(allocator: Allocator, opts: Options) ![]u8 {
         .order = generated.section_orders.PLAN_POLICY,
         .name = "plan:policy",
         .text = opts.plan_policy,
+    };
+    count += 1;
+    sections[count] = .{
+        .order = generated.section_orders.PLAN_POLICY + 1,
+        .name = "plan:status",
+        .text = opts.plan_status orelse "",
     };
     count += 1;
     for (opts.tools) |tool| {
@@ -195,6 +204,31 @@ pub fn orderTools(
 
 const testing = std.testing;
 
+test "read guidance is the dsh 0.2.3-alpha.3 byte sequence" {
+    // Regression: the rc.1 read guidance ("not shell commands like cat")
+    // missed the newer sed/head/tail clause and the line-range wording, so
+    // every request's system prompt drifted from dsh.
+    const expected = "Use the read tool — not shell commands like cat, sed, head, or tail — " ++
+        "to inspect text files. Use offset and limit to read a line range or continue a large file.";
+    try testing.expectEqualStrings(expected, generated.read_prompt);
+    // The assembled prompt carries those exact bytes once.
+    const actual = try buildSystemPrompt(testing.allocator, .{});
+    defer testing.allocator.free(actual);
+    try testing.expectEqual(@as(usize, 1), std.mem.count(u8, actual, expected));
+
+    // The B-6 pinned write/edit guidance still asks for a read first (the
+    // rc.2 parenthetical is a deliberate junclaw deviation).
+    try testing.expectEqualStrings(
+        "Read an existing file before overwriting it with write (the default fs-observation-policy requires it)" ++
+            " and prefer edit for targeted changes.",
+        generated.write_prompt,
+    );
+    try testing.expectEqualStrings(
+        "Read a file before editing it (the default fs-observation-policy requires it), unless you just created or edited it in this session.",
+        generated.edit_prompt,
+    );
+}
+
 test "system prompt matches generated sections byte-for-byte" {
     const expected = generated.identity_text ++ "\n\n" ++
         generated.bash_prompt ++ "\n\n" ++
@@ -231,6 +265,39 @@ test "tool guidance follows dsh section order regardless of input order" {
         generated.read_prompt ++ "\n\n" ++
         generated.grep_prompt;
     try testing.expectEqualStrings(expected, actual);
+}
+
+test "plan status section follows the policy at its own order" {
+    // Regression: the prompt had only plan:policy, so the alpha.3
+    // plan:status sentence ("Plan mode is active. …") never reached the model.
+    const actual = try buildSystemPrompt(testing.allocator, .{
+        .tools = &.{},
+        .plan_policy = "policy body",
+        .plan_status = "Plan mode is active. Follow the plan-mode instructions.",
+    });
+    defer testing.allocator.free(actual);
+    const expected = generated.identity_text ++ "\n\n" ++
+        "policy body\n\n" ++
+        "Plan mode is active. Follow the plan-mode instructions.";
+    try testing.expectEqualStrings(expected, actual);
+
+    // After an exit the same policy section keeps the inactive status line.
+    const inactive = try buildSystemPrompt(testing.allocator, .{
+        .tools = &.{},
+        .plan_policy = "policy body",
+        .plan_status = "Plan mode is inactive. The plan-mode instructions no longer apply.",
+    });
+    defer testing.allocator.free(inactive);
+    try testing.expectEqualStrings(
+        generated.identity_text ++ "\n\n" ++ "policy body\n\n" ++
+            "Plan mode is inactive. The plan-mode instructions no longer apply.",
+        inactive,
+    );
+
+    // A null status drops only that section and leaves the rest identical.
+    const before_entry = try buildSystemPrompt(testing.allocator, .{ .tools = &.{} });
+    defer testing.allocator.free(before_entry);
+    try testing.expectEqualStrings(generated.identity_text, before_entry);
 }
 
 test "duplicate tool sections are rejected" {

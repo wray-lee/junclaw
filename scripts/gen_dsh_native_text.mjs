@@ -27,7 +27,9 @@
 // todo_write composes DESCRIPTION_PARALLEL because the base bundle sets
 // allowParallelInProgress: true, and that is the description the reference
 // deployment advertises (snapshots/session/todo-write also accepts two
-// in_progress items). junclaw's executor accepts the same list.
+// in_progress items). junclaw's executor accepts the same list. The
+// single-in_progress template is anchored and byte-tested too, but the branch
+// that throws it is unreachable while the deployment keeps parallel on.
 //
 // If the source checkout is unavailable, run this against the mirror image
 // junclaw:full-dsh-test's /opt/dsh/node_modules instead (same relative paths).
@@ -426,13 +428,13 @@ function numberConst(name, ext) {
 // Manifest
 
 const sysEntries = [
-  E('identity_text', SYS, 460, 460),
-  E('persona_prefix_section', SYS, 197, 197),
-  E('persona_suffix_section', SYS, 200, 200),
-  E('persona_prefix_default', SYS, 467, 467),
-  E('persona_suffix_default', SYS, 472, 472),
-  E('tool_order_rest', SYS, 209, 209),
-  E('read_prompt', READ, 74, 74),
+  E('identity_text', SYS, 519, 519),
+  E('persona_prefix_section', SYS, 248, 248),
+  E('persona_suffix_section', SYS, 251, 251),
+  E('persona_prefix_default', SYS, 526, 526),
+  E('persona_suffix_default', SYS, 531, 531),
+  E('tool_order_rest', SYS, 260, 260),
+  E('read_prompt', READ, 73, 73),
   pinned('write_prompt', WRITE, 68, 70,
     'Read an existing file before overwriting it with write (the default fs-observation-policy requires it)'
       + ' and prefer edit for targeted changes.',
@@ -441,134 +443,134 @@ const sysEntries = [
     'Read a file before editing it (the default fs-observation-policy requires it), unless you just created or edited it in this session.',
     RC2_EDIT_SHA),
   E('glob_prompt', GLOB, 317, 317),
-  E('grep_prompt', GREP, 282, 283, { pick: [0, 3] }),
-  E('bash_prompt', BASH, 254, 254),
+  E('grep_prompt', GREP, 281, 281),
+  E('bash_prompt', BASH, 294, 294),
 ]
 
 const tools = [
   {
     module: 'read',
     file: READ,
-    name: E('read.name', READ, 78, 78),
-    description: E('read.description', READ, 79, 79),
-    schemaRange: [81, 83],
+    name: E('read.name', READ, 70, 70),
+    description: E('read.description', READ, 76, 76),
+    schemaRange: [77, 81],
     params: [
-      { name: 'file_path', type: 'string', required: true, desc: E('read.file_path.description', READ, 81, 81, { pick: [1] }) },
-      { name: 'offset', type: 'number', required: false, desc: E('read.offset.description', READ, 82, 82, { pick: [1] }) },
-      { name: 'limit', type: 'number', required: false, desc: E('read.limit.description', READ, 83, 83, { pick: [1], subs: { 'caps.limit': '2000' } }) },
+      { name: 'file_path', type: 'string', required: true, desc: E('read.file_path.description', READ, 78, 78, { pick: [1] }) },
+      { name: 'offset', type: 'number', required: false, desc: E('read.offset.description', READ, 79, 79, { pick: [1] }) },
+      { name: 'limit', type: 'number', required: false, desc: E('read.limit.description', READ, 80, 80, { pick: [1], subs: { 'caps.limit': '2000' } }) },
     ],
   },
   {
     module: 'write',
     file: WRITE,
-    name: E('write.name', WRITE, 74, 74),
-    description: E('write.description', WRITE, 75, 75),
-    schemaRange: [79, 82],
+    name: E('write.name', WRITE, 65, 65),
+    description: E('write.description', WRITE, 71, 71),
+    schemaRange: [72, 78],
     params: [
-      { name: 'file_path', type: 'string', required: true, desc: E('write.file_path.description', WRITE, 79, 80, { pick: [0, 1] }) },
-      { name: 'content', type: 'string', required: true, desc: E('write.content.description', WRITE, 82, 82, { pick: [1] }) },
+      { name: 'file_path', type: 'string', required: true, desc: E('write.file_path.description', WRITE, 75, 76, { pick: [0, 1] }) },
+      { name: 'content', type: 'string', required: true, desc: E('write.content.description', WRITE, 78, 78, { pick: [1] }) },
     ],
   },
   {
     module: 'edit',
     file: EDIT,
-    name: E('edit.name', EDIT, 86, 86),
-    description: E('edit.description', EDIT, 87, 87),
-    schemaRange: [90, 96],
+    name: E('edit.name', EDIT, 78, 78),
+    description: E('edit.description', EDIT, 84, 84),
+    schemaRange: [85, 93],
     params: [
-      { name: 'file_path', type: 'string', required: true, desc: E('edit.file_path.description', EDIT, 90, 92, { pick: [1, 2] }) },
-      { name: 'old_string', type: 'string', required: true, desc: E('edit.old_string.description', EDIT, 94, 94, { pick: [1] }) },
-      { name: 'new_string', type: 'string', required: true, desc: E('edit.new_string.description', EDIT, 95, 95, { pick: [1] }) },
-      { name: 'replace_all', type: 'boolean', required: false, desc: E('edit.replace_all.description', EDIT, 96, 96, { pick: [1] }) },
+      { name: 'file_path', type: 'string', required: true, desc: E('edit.file_path.description', EDIT, 88, 89, { pick: [0, 1] }) },
+      { name: 'old_string', type: 'string', required: true, desc: E('edit.old_string.description', EDIT, 91, 91, { pick: [1] }) },
+      { name: 'new_string', type: 'string', required: true, desc: E('edit.new_string.description', EDIT, 92, 92, { pick: [1] }) },
+      { name: 'replace_all', type: 'boolean', required: false, desc: E('edit.replace_all.description', EDIT, 93, 93, { pick: [1] }) },
     ],
   },
   {
     module: 'bash',
     file: BASH,
-    name: E('bash.name', BASH, 369, 369),
-    description: E('bash.description', BASH, 91, 98, { subs: { DSH_ENV_PREFIX: 'DSH_' } }),
-    schemaRange: [375, 388],
+    name: E('bash.name', BASH, 415, 415),
+    description: E('bash.description', BASH, 122, 130, { subs: { DSH_ENV_PREFIX: 'DSH_' } }),
+    schemaRange: [417, 434],
     params: [
-      { name: 'description', type: 'string', required: true, desc: E('bash.description_param.description', BASH, 375, 377, { pick: [0, 1, 2] }) },
-      { name: 'command', type: 'string', required: true, desc: E('bash.command.description', BASH, 379, 379, { pick: [1] }) },
-      { name: 'timeoutMs', type: 'number', required: false, desc: E('bash.timeoutMs.description', BASH, 383, 383) },
-      { name: 'workdir', type: 'string', required: false, desc: E('bash.workdir.description', BASH, 386, 386, { pick: [1] }) },
-      { name: 'run_in_background', type: 'boolean', required: false, desc: E('bash.run_in_background.description', BASH, 388, 388, { pick: [1] }) },
+      { name: 'description', type: 'string', required: true, desc: E('bash.description_param.description', BASH, 421, 423, { pick: [0, 1, 2] }) },
+      { name: 'command', type: 'string', required: true, desc: E('bash.command.description', BASH, 425, 425, { pick: [1] }) },
+      { name: 'timeoutMs', type: 'number', required: false, desc: E('bash.timeoutMs.description', BASH, 429, 429) },
+      { name: 'workdir', type: 'string', required: false, desc: E('bash.workdir.description', BASH, 432, 432, { pick: [1] }) },
+      { name: 'run_in_background', type: 'boolean', required: false, desc: E('bash.run_in_background.description', BASH, 434, 434, { pick: [1] }) },
     ],
   },
   {
     module: 'grep',
     file: GREP,
-    name: E('grep.name', GREP, 287, 287),
-    description: E('grep.description', GREP, 288, 289, { subs: { 'caps.maxMatches': '250' } }),
-    schemaRange: [291, 293],
+    name: E('grep.name', GREP, 278, 278),
+    description: E('grep.description', GREP, 284, 285, { subs: { 'caps.maxMatches': '250' } }),
+    schemaRange: [286, 290],
     params: [
-      { name: 'pattern', type: 'string', required: true, desc: E('grep.pattern.description', GREP, 291, 291, { pick: [1] }) },
-      { name: 'path', type: 'string', required: false, desc: E('grep.path.description', GREP, 292, 292, { pick: [1] }) },
-      { name: 'include', type: 'string', required: false, desc: E('grep.include.description', GREP, 293, 293, { pick: [1] }) },
+      { name: 'pattern', type: 'string', required: true, desc: E('grep.pattern.description', GREP, 287, 287, { pick: [1] }) },
+      { name: 'path', type: 'string', required: false, desc: E('grep.path.description', GREP, 288, 288, { pick: [1] }) },
+      { name: 'include', type: 'string', required: false, desc: E('grep.include.description', GREP, 289, 289, { pick: [1] }) },
     ],
   },
   {
     module: 'glob',
     file: GLOB,
-    name: E('glob.name', GLOB, 322, 322),
-    description: E('glob.description', GLOB, 323, 325, {
+    name: E('glob.name', GLOB, 314, 314),
+    description: E('glob.description', GLOB, 320, 322, {
       subs: { 'caps.maxResults': '100', overCapDescription: 'keeps the first paths' },
     }),
-    schemaRange: [327, 333],
+    schemaRange: [323, 331],
     params: [
-      { name: 'pattern', type: 'string', required: true, desc: E('glob.pattern.description', GLOB, 330, 331, { pick: [0, 1] }) },
-      { name: 'path', type: 'string', required: false, desc: E('glob.path.description', GLOB, 333, 333, { pick: [1] }) },
+      { name: 'pattern', type: 'string', required: true, desc: E('glob.pattern.description', GLOB, 327, 328, { pick: [0, 1] }) },
+      { name: 'path', type: 'string', required: false, desc: E('glob.path.description', GLOB, 330, 330, { pick: [1] }) },
     ],
   },
   {
     module: 'get_goal',
     file: GOAL_TOOL,
-    name: E('get_goal.name', GOAL_TOOL, 196, 196),
+    name: E('get_goal.name', GOAL_TOOL, 197, 197),
     description: E('get_goal.description', GOAL_TOOL, 56, 56),
-    schemaRange: [198, 198],
+    schemaRange: [199, 199],
     params: [],
   },
   {
     module: 'create_goal',
     file: GOAL_TOOL,
-    name: E('create_goal.name', GOAL_TOOL, 208, 208),
+    name: E('create_goal.name', GOAL_TOOL, 209, 209),
     description: E('create_goal.description', GOAL_TOOL, 51, 54),
-    schemaRange: [210, 220],
+    schemaRange: [211, 221],
     params: [
-      { name: 'objective', type: 'string', required: true, desc: E('create_goal.objective.description', GOAL_TOOL, 211, 214, { pick: [1] }) },
-      { name: 'max_goal_rounds', type: 'number', required: false, desc: E('create_goal.max_goal_rounds.description', GOAL_TOOL, 216, 219, { pick: [1] }) },
+      { name: 'objective', type: 'string', required: true, desc: E('create_goal.objective.description', GOAL_TOOL, 212, 215, { pick: [1] }) },
+      { name: 'max_goal_rounds', type: 'number', required: false, desc: E('create_goal.max_goal_rounds.description', GOAL_TOOL, 217, 220, { pick: [1] }) },
     ],
   },
   {
     module: 'update_goal',
     file: GOAL_TOOL,
-    name: E('update_goal.name', GOAL_TOOL, 235, 235),
-    description: E('update_goal.description', GOAL_TOOL, 236, 236),
-    schemaRange: [237, 253],
+    name: E('update_goal.name', GOAL_TOOL, 236, 236),
+    description: E('update_goal.description', GOAL_TOOL, 237, 237),
+    schemaRange: [238, 254],
     params: [
-      { name: 'goal_id', type: 'string', required: true, desc: E('update_goal.goal_id.description', GOAL_TOOL, 238, 238, { pick: [1] }) },
-      { name: 'revision', type: 'number', required: true, desc: E('update_goal.revision.description', GOAL_TOOL, 239, 239, { pick: [1] }) },
+      { name: 'goal_id', type: 'string', required: true, desc: E('update_goal.goal_id.description', GOAL_TOOL, 239, 239, { pick: [1] }) },
+      { name: 'revision', type: 'number', required: true, desc: E('update_goal.revision.description', GOAL_TOOL, 240, 240, { pick: [1] }) },
       {
         name: 'action',
         type: 'string',
         required: true,
         enum: ['edit', 'pause', 'resume', 'complete', 'blocked'],
-        desc: E('update_goal.action.description', GOAL_TOOL, 240, 246, { pick: [1, 2] }),
+        desc: E('update_goal.action.description', GOAL_TOOL, 241, 247, { pick: [1, 2] }),
       },
-      { name: 'objective', type: 'string', required: false, desc: E('update_goal.objective.description', GOAL_TOOL, 247, 247, { pick: [1] }) },
-      { name: 'max_goal_rounds', type: 'number', required: false, desc: E('update_goal.max_goal_rounds.description', GOAL_TOOL, 248, 248, { pick: [1] }) },
-      { name: 'blocked_reason', type: 'string', required: false, desc: E('update_goal.blocked_reason.description', GOAL_TOOL, 249, 252, { pick: [1] }) },
+      { name: 'objective', type: 'string', required: false, desc: E('update_goal.objective.description', GOAL_TOOL, 248, 248, { pick: [1] }) },
+      { name: 'max_goal_rounds', type: 'number', required: false, desc: E('update_goal.max_goal_rounds.description', GOAL_TOOL, 249, 249, { pick: [1] }) },
+      { name: 'blocked_reason', type: 'string', required: false, desc: E('update_goal.blocked_reason.description', GOAL_TOOL, 250, 253, { pick: [1] }) },
     ],
   },
   {
     module: 'exit_plan_mode',
     file: PLAN_MODE,
-    name: E('exit_plan_mode.name', PLAN_MODE, 64, 64),
-    description: E('exit_plan_mode.description', PLAN_MODE, 82, 84),
-    schemaRange: [283, 285],
+    name: E('exit_plan_mode.name', PLAN_MODE, 70, 70),
+    description: E('exit_plan_mode.description', PLAN_MODE, 87, 90),
+    schemaRange: [315, 317],
     params: [
-      { name: 'plan', type: 'string', required: true, desc: E('exit_plan_mode.plan.description', PLAN_MODE, 284, 284, { pick: [1] }) },
+      { name: 'plan', type: 'string', required: true, desc: E('exit_plan_mode.plan.description', PLAN_MODE, 316, 316, { pick: [1] }) },
     ],
   },
 ]
@@ -612,19 +614,19 @@ const renderGroups = [
       E('read.line_truncated', READ_RENDER, 70, 70, {
         subs: { 'line.substring(0, maxLineLength)': '{s}', maxLineLength: '{d}' },
       }),
-      E('read.out_of_range', READ_RENDER, 97, 97, {
+      E('read.out_of_range', READ_RENDER, 102, 102, {
         pick: [0], subs: { 'request.offset': '{d}', displayPath: '{s}', 'acc.totalLines': '{d}' },
       }),
-      E('read.capped_footer', READ_RENDER, 156, 156, {
+      E('read.capped_footer', READ_RENDER, 176, 176, {
         subs: { 'outcome.offset': '{d}', endLine: '{d}', 'endLine + 1': '{d}' },
       }),
-      E('read.showing_footer', READ_RENDER, 158, 158, {
+      E('read.showing_footer', READ_RENDER, 178, 178, {
         subs: {
           'outcome.offset': '{d}', endLine: '{d}', 'outcome.totalLines': '{d}', 'endLine + 1': '{d}',
         },
       }),
-      E('read.eof_footer', READ_RENDER, 160, 160, { subs: { 'outcome.totalLines': '{d}' } }),
-      E('read.envelope', READ_RENDER, 165, 169, { subs: { displayPath: '{s}', body: '{s}' } }),
+      E('read.eof_footer', READ_RENDER, 180, 180, { subs: { 'outcome.totalLines': '{d}' } }),
+      E('read.envelope', READ_RENDER, 185, 189, { subs: { displayPath: '{s}', body: '{s}' } }),
       E('read.error_positive_integer', READ, 44, 44, { subs: { name: '{s}' } }),
       E('read.error_limit_max', READ, 59, 59, { subs: { maxLimit: '{d}' } }),
     ],
@@ -708,7 +710,7 @@ const renderGroups = [
   {
     name: 'spill',
     consts: [
-      E('spill.retrieval_hint', SPILL_LOCAL, 159, 159),
+      E('spill.retrieval_hint', SPILL_LOCAL, 160, 160),
     ],
   },
   {
@@ -718,18 +720,25 @@ const renderGroups = [
   {
     name: 'todo_write',
     consts: [
-      E('todo_write.success', TOOL_TODO, 190, 190, {
+      E('todo_write.success', TOOL_TODO, 227, 227, {
         subs: {
           'value.counts.pending': '{d}',
           'value.counts.inProgress': '{d}',
           'value.counts.completed': '{d}',
         },
       }),
-      E('todo_write.error_empty_content', TOOL_TODO, 87, 87),
-      E('todo_write.error_duplicate_content', TOOL_TODO, 90, 90, {
-        subs: { 'JSON.stringify(content)': '{s}' },
+      E('todo_write.error_empty_content', TOOL_TODO, 127, 127, {
+        subs: { index: '{d}' },
       }),
-      E('todo_write.error_requires_agent', TOOL_TODO, 198, 198),
+      E('todo_write.error_duplicate_content', TOOL_TODO, 130, 130, {
+        subs: { 'JSON.stringify(content)': '{s}', index: '{d}' },
+      }),
+      E('todo_write.error_requires_agent', TOOL_TODO, 235, 235),
+      // The base deployment keeps allowParallelInProgress: true, so this
+      // template is anchored and byte-tested but unreachable at runtime.
+      E('todo_write.error_single_in_progress', TOOL_TODO, 137, 137, {
+        subs: { active: '{d}' },
+      }),
     ],
   },
 ]
@@ -747,7 +756,7 @@ const compactionNumberEntries = [
 function sectionOrders() {
   const source = readSource(SYS)
   const out = []
-  for (let line = 136; line <= 172; line++) {
+  for (let line = 189; line <= 229; line++) {
     const match = source.lines[line - 1].match(/^\s*([A-Z][A-Z0-9_]*):\s*(-?\d+),/)
     if (match === null) continue
     out.push({ name: match[1], value: match[2], line, source_sha256: source.sha })
@@ -779,7 +788,7 @@ function generateSystemPrompt() {
   // Deployment-owned plan:policy text from the base bundle, appended while plan
   // mode is active (PLAN_POLICY order below).
   out += moduleConst('system_prompt', 'plan_policy_text',
-    yamlBlockScalar('plan_policy_text', BASE_BUNDLE, 339, 350))
+    yamlBlockScalar('plan_policy_text', BASE_BUNDLE, 351, 362))
   const orders = sectionOrders()
   out += '\npub const section_orders = struct {\n'
   for (const order of orders) out += `    pub const ${order.name}: i32 = ${order.value};\n`
@@ -823,27 +832,27 @@ function generateToolSchemas() {
   // todo_write's nested item schema is beyond the flat parameter DSL, so its
   // JSON is composed here. The description uses DESCRIPTION_PARALLEL (see the
   // todo policy note at the top of this file).
-  const todoHead = extract(E('todo_write.head', TOOL_TODO, 45, 47)).value
-  const todoParallel = extract(E('todo_write.parallel_clause', TOOL_TODO, 49, 50)).value
-  const todoTail = extract(E('todo_write.tail', TOOL_TODO, 55, 55)).value
-  const todoDescription = C('todo_write.description', TOOL_TODO, 45, 55, todoHead + todoParallel + todoTail)
+  const todoHead = extract(E('todo_write.head', TOOL_TODO, 85, 87)).value
+  const todoParallel = extract(E('todo_write.parallel_clause', TOOL_TODO, 89, 90)).value
+  const todoTail = extract(E('todo_write.tail', TOOL_TODO, 95, 95)).value
+  const todoDescription = C('todo_write.description', TOOL_TODO, 85, 95, todoHead + todoParallel + todoTail)
   const todoSchema = JSON.stringify({
     type: 'object',
     properties: {
       todos: {
         type: 'array',
-        description: extract(E('todo_write.todos.description', TOOL_TODO, 143, 143)).value,
+        description: extract(E('todo_write.todos.description', TOOL_TODO, 180, 180)).value,
         items: {
           type: 'object',
           additionalProperties: false,
           properties: {
             content: {
               type: 'string',
-              description: extract(E('todo_write.content.description', TOOL_TODO, 148, 148, { pick: [1] })).value,
+              description: extract(E('todo_write.content.description', TOOL_TODO, 185, 185, { pick: [1] })).value,
             },
             status: {
               type: 'string',
-              description: extract(E('todo_write.status.description', TOOL_TODO, 153, 153)).value,
+              description: extract(E('todo_write.status.description', TOOL_TODO, 190, 190)).value,
               enum: ['pending', 'in_progress', 'completed'],
             },
           },
@@ -854,13 +863,14 @@ function generateToolSchemas() {
     required: ['todos'],
   })
   out += '\npub const todo_write = struct {\n'
-  out += structConst('tool_schemas', 'todo_write', 'name', extract(E('todo_write.name', TOOL_TODO, 137, 137)))
+  out += structConst('tool_schemas', 'todo_write', 'name',
+    C('todo_write.name', TOOL_TODO, 174, 174, 'todo_write'))
   out += structConst('tool_schemas', 'todo_write', 'description', todoDescription)
   out += structConst('tool_schemas', 'todo_write', 'input_schema_json', {
     id: 'todo_write.input_schema_json',
     file: TOOL_TODO,
-    start: 140,
-    end: 157,
+    start: 177,
+    end: 194,
     value: todoSchema,
     source_sha256: readSource(TOOL_TODO).sha,
     content_sha256: sha256hex(Buffer.from(todoSchema, 'utf8')),
@@ -884,17 +894,17 @@ function generateToolRender() {
 function generateCompaction() {
   let out = header('compaction summary instruction/framing and tool-result pruner defaults', 'B30, B31')
   out += '\n'
-  const open = extract(E('compaction.summary_open_tag', SUMMARIZER, 22, 22))
+  const open = extract(E('compaction.summary_open_tag', SUMMARIZER, 25, 25))
   out += moduleConst('compaction', 'summary_open_tag', open)
-  out += moduleConst('compaction', 'summary_close_tag', extract(E('compaction.summary_close_tag', SUMMARIZER, 23, 23)))
-  out += moduleConst('compaction', 'instruction', extract(E('compaction.instruction', SUMMARIZER, 33, 66, {
+  out += moduleConst('compaction', 'summary_close_tag', extract(E('compaction.summary_close_tag', SUMMARIZER, 26, 26)))
+  out += moduleConst('compaction', 'instruction', extract(E('compaction.instruction', SUMMARIZER, 36, 69, {
     join: '\n',
     subs: { SUMMARY_OPEN_TAG: open.value },
   })))
-  const preamble = extract(E('compaction.checkpoint_preamble', SUMMARIZER, 70, 71))
+  const preamble = extract(E('compaction.checkpoint_preamble', SUMMARIZER, 73, 74))
   out += moduleConst('compaction', 'checkpoint_preamble', preamble)
   out += '/// Replacement user message: replacement_prefix, then the summary, then summary_close_tag.\n'
-  out += moduleConst('compaction', 'replacement_prefix', extract(E('compaction.replacement_prefix', SUMMARIZER, 190, 190, {
+  out += moduleConst('compaction', 'replacement_prefix', extract(E('compaction.replacement_prefix', SUMMARIZER, 188, 188, {
     pick: 1,
     subs: { CHECKPOINT_PREAMBLE: preamble.value, SUMMARY_OPEN_TAG: open.value },
   })))
@@ -955,25 +965,25 @@ function generateInteraction() {
   let out = header('approval policy text, ask_user_question tool schema, /plan command/narration text, and exit_plan_mode result/error text', 'B26, B27, B34, B35')
   out += '\npub const approval = struct {\n'
   out += structConst('interaction', 'approval', 'never_sentence',
-    extract(E('approval.never_sentence', USER_APPROVAL, 74, 74)))
+    extract(E('approval.never_sentence', USER_APPROVAL, 75, 75)))
   out += structConst('interaction', 'approval', 'ask_sentence',
-    extract(E('approval.ask_sentence', USER_APPROVAL, 76, 76)))
+    extract(E('approval.ask_sentence', USER_APPROVAL, 77, 77)))
   out += structConst('interaction', 'approval', 'policy_change_notice',
-    extract(E('approval.policy_change_notice', USER_APPROVAL, 218, 218, {
+    extract(E('approval.policy_change_notice', USER_APPROVAL, 219, 219, {
       subs: { 'POLICY_NOTICE_NAMES[previous]': '{s}', 'POLICY_NOTICE_NAMES[policy]': '{s}' },
     })))
   // rc.1 moved the approval denials from core/tools/src/index.ts to pipeline.ts.
   const denials = [
-    ['deny_no_service', 439],
-    ['deny_no_agent', 445],
-    ['deny_rejected', 460],
-    ['deny_cancelled', 464],
-    ['deny_no_channel', 468],
+    ['deny_no_service', 529],
+    ['deny_no_agent', 535],
+    ['deny_rejected', 550],
+    ['deny_cancelled', 554],
+    ['deny_no_channel', 558],
   ]
   for (const [name, line] of denials) {
     out += structConst('interaction', 'approval', name,
       extract(E(`approval.${name}`, PIPELINE, line, line, {
-        pick: 1, subs: { 'exec.name': '{s}' },
+        pick: 0, subs: { 'exec.name': '{s}' },
       })))
   }
   out += '};\n'
@@ -1001,28 +1011,36 @@ function generateInteraction() {
   // Settlement lines also carry the command/done kind literal; pick only the
   // text.
   const planTexts = [
-    ['command_name', 235],
-    ['command_description', 236],
-    ['command_hint', 237],
-    ['off_attachments_error', 241, 1],
-    ['off_committed', 246, 1],
-    ['off_queued', 248, 1],
-    ['off_cancelled', 250, 1],
-    ['off_already_inactive', 257, 1],
-    ['on_committed', 273],
-    ['on_queued', 274],
-    ['narration_on', 473],
-    ['narration_off', 474],
+    ['command_name', 267],
+    ['command_description', 268],
+    ['command_hint', 269],
+    ['off_attachments_error', 273, 1],
+    ['off_committed', 278, 1],
+    ['off_queued', 280, 1],
+    ['off_cancelled', 282, 1],
+    ['off_already_inactive', 289, 1],
+    ['on_committed', 305],
+    ['on_queued', 306],
+    ['narration_on', 522],
+    ['narration_off', 523],
+    // plan:status section text (alpha.3 `<PLAN_POLICY> + 1`).
+    ['status_active', 226],
+    ['status_inactive', 227],
     // exit_plan_mode model-visible result and failure text (B35).
-    ['exit_approved_result', 297],
-    ['exit_dismissed_result', 298],
-    ['exit_requires_plan_mode', 305, undefined, { EXIT_PLAN_MODE: '{s}' }],
-    ['exit_requires_heading', 308, undefined, { EXIT_PLAN_MODE: '{s}' }],
-    ['exit_no_channel', 312],
-    ['exit_reloaded', 348],
-    ['exit_keep_planning', 355],
-    ['exit_keep_planning_feedback', 356, undefined, { feedback: '{s}' }],
+    ['exit_approved_result', 329],
+    ['exit_dismissed_result', 330],
+    ['exit_requires_plan_mode', 340, 0, { EXIT_PLAN_MODE: '{s}' }],
+    ['exit_requires_heading', 343, undefined, { EXIT_PLAN_MODE: '{s}' }],
+    ['exit_no_channel', 348],
+    ['exit_reloaded', 386],
+    ['exit_keep_planning', 395],
+    ['exit_keep_planning_feedback', 396, 0, { feedback: '{s}' }],
   ]
+  // The plan:policy body gains this deployment-owned prefix while the mode has
+  // been entered (or a selection is pending); the check runs in plan.zig.
+  out += structConst('interaction', 'plan_mode', 'policy_prefix',
+    C('plan_mode.policy_prefix', PLAN_MODE, 210, 211,
+      'The following instructions apply only while plan mode is active.\n\n'))
   for (const [name, line, pick, subs] of planTexts) {
     const opts = {}
     if (pick !== undefined) opts.pick = pick

@@ -74,6 +74,11 @@
       false,
       true,
       true
+    ],
+    "planStatus": [
+      null,
+      "active",
+      "active"
     ]
   },
   "planProjection": {

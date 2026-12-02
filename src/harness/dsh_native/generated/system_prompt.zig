@@ -10,13 +10,13 @@ pub const persona_suffix_section = "deployment:persona-suffix";
 pub const persona_prefix_default = "";
 pub const persona_suffix_default = "";
 pub const tool_order_rest = "<unlisted-tools>";
-pub const read_prompt = "Use the read tool — not shell commands like cat — to inspect text files. Use offset and limit to continue reading large files.";
+pub const read_prompt = "Use the read tool — not shell commands like cat, sed, head, or tail — to inspect text files. Use offset and limit to read a line range or continue a large file.";
 pub const write_prompt = "Read an existing file before overwriting it with write (the default fs-observation-policy requires it) and prefer edit for targeted changes.";
 pub const edit_prompt = "Read a file before editing it (the default fs-observation-policy requires it), unless you just created or edited it in this session.";
 pub const glob_prompt = "Use the glob tool — not shell find — to discover files by path pattern.";
 pub const grep_prompt = "Use the grep tool — not shell grep or rg — to search file contents. Use read on a matched file when you need surrounding context.";
 pub const bash_prompt = "Check the [exit code: N] marker on every bash result; investigate failures before moving on.";
-pub const plan_policy_text = "You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.\n\nExplore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.\n\nThe tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed only to keep the request shape stable. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.\n\nResolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.\n\nMake the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.\n\nWhen ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask \"should I proceed?\" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.\n";
+pub const plan_policy_text = "You are in plan mode. Stay in plan mode until the user approves your plan through exit_plan_mode or switches the session mode. Imperative language to implement changes means plan the implementation, not execute it. A user's conversational agreement — including an answer confirming something you asked — approves nothing and does not end plan mode; fold the confirmed decision into the plan and submit it through exit_plan_mode.\n\nExplore first. Use non-mutating reads, searches, static analysis, and checks to ground the plan in the actual repository. Do not edit or write files, change configuration, run formatters or code generation that rewrites tracked files, commit, or otherwise carry out the plan. Prefer existing functions and patterns over new machinery.\n\nThe tool catalog stays the same across modes for request-cache stability. These plan-mode rules override any later tool description or guidance that suggests using mutation tools; those tools remain listed to keep the tool catalog unchanged. Do not use todo_write to track this planning phase: it tracks implementation after an approved plan, while the plan itself belongs in exit_plan_mode.\n\nResolve discoverable facts by inspection. Use ask_user_question only for user-owned choices or material ambiguity that inspection cannot answer. Do not ask the user where code lives or how current behavior works when you can find out.\n\nMake the plan decision-complete: state the goal and success criteria; group implementation changes by subsystem; identify public API, schema, and data-flow changes; cover edge cases, failure modes, tests, acceptance criteria, and explicit assumptions. Keep it concise enough to review but detailed enough that another engineer can implement it without making design decisions.\n\nWhen ready, call exit_plan_mode with the complete plan markdown, starting with a # title. Make exit_plan_mode the only and final tool call in that assistant response: it presents the plan for approval, and implementation begins only in a later step after approval. Do not paste the final plan as a plain reply or ask \"should I proceed?\" through prose or ask_user_question. If review rejects it, incorporate the feedback and present again. If the review channel is unavailable or aborted, stay in plan mode and ask the user to switch modes manually; do not proceed with implementation.\n";
 
 pub const section_orders = struct {
     pub const HARNESS_IDENTITY: i32 = -1000;
@@ -35,6 +35,7 @@ pub const section_orders = struct {
     pub const TOOL_GREP: i32 = 1500;
     pub const TOOL_JOBS: i32 = 1600;
     pub const TOOL_PTY: i32 = 1700;
+    pub const TOOL_PTY_PANEL: i32 = 1710;
     pub const TOOL_WEB_SEARCH: i32 = 2000;
     pub const TOOL_WEB_FETCH: i32 = 2100;
     pub const TOOL_LSP: i32 = 2200;
@@ -65,38 +66,39 @@ pub const SectionOrderSource = struct {
 };
 
 pub const section_order_sources = [_]SectionOrderSource{
-    .{ .name = "HARNESS_IDENTITY", .line_start = 137, .line_end = 137, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "DEPLOYMENT_PERSONA_PREFIX", .line_start = 138, .line_end = 138, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "PLAN_POLICY", .line_start = 139, .line_end = 139, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TEAM_POLICY", .line_start = 140, .line_end = 140, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "PTC_ONLY", .line_start = 141, .line_end = 141, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "FILE_REFERENCE", .line_start = 142, .line_end = 142, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_BASH", .line_start = 143, .line_end = 143, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_PWSH", .line_start = 144, .line_end = 144, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_READ", .line_start = 145, .line_end = 145, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_WRITE", .line_start = 146, .line_end = 146, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_EDIT", .line_start = 147, .line_end = 147, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_APPLY_PATCH", .line_start = 148, .line_end = 148, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_GLOB", .line_start = 149, .line_end = 149, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_GREP", .line_start = 150, .line_end = 150, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_JOBS", .line_start = 151, .line_end = 151, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_PTY", .line_start = 152, .line_end = 152, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_WEB_SEARCH", .line_start = 153, .line_end = 153, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_WEB_FETCH", .line_start = 154, .line_end = 154, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_LSP", .line_start = 155, .line_end = 155, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_SESSION_QUERY", .line_start = 156, .line_end = 156, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_GOAL", .line_start = 157, .line_end = 157, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_SCHEDULE", .line_start = 158, .line_end = 158, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_WORKFLOW", .line_start = 159, .line_end = 159, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_RALPH", .line_start = 160, .line_end = 160, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_SUBAGENT", .line_start = 161, .line_end = 161, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_REPORT", .line_start = 162, .line_end = 162, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOL_COMPUTER_USE", .line_start = 163, .line_end = 163, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "MCP_SERVERS", .line_start = 164, .line_end = 164, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "TOOLS_SDK", .line_start = 165, .line_end = 165, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "DELIVERABLE_FILE_REFERENCES", .line_start = 166, .line_end = 166, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "STRUCTURED_OUTPUT", .line_start = 167, .line_end = 167, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "HARNESS_SOURCE", .line_start = 169, .line_end = 169, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "WEB_SURFACE", .line_start = 170, .line_end = 170, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
-    .{ .name = "DEPLOYMENT_PERSONA_SUFFIX", .line_start = 171, .line_end = 171, .source_sha256 = "1c12dce4d2781be211695b199560602fa2fc7cc86f68672e656ea61d1ceda1a9" },
+    .{ .name = "HARNESS_IDENTITY", .line_start = 192, .line_end = 192, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "DEPLOYMENT_PERSONA_PREFIX", .line_start = 193, .line_end = 193, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "PLAN_POLICY", .line_start = 194, .line_end = 194, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TEAM_POLICY", .line_start = 195, .line_end = 195, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "PTC_ONLY", .line_start = 196, .line_end = 196, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "FILE_REFERENCE", .line_start = 197, .line_end = 197, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_BASH", .line_start = 198, .line_end = 198, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_PWSH", .line_start = 199, .line_end = 199, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_READ", .line_start = 200, .line_end = 200, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_WRITE", .line_start = 201, .line_end = 201, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_EDIT", .line_start = 202, .line_end = 202, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_APPLY_PATCH", .line_start = 203, .line_end = 203, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_GLOB", .line_start = 204, .line_end = 204, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_GREP", .line_start = 205, .line_end = 205, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_JOBS", .line_start = 206, .line_end = 206, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_PTY", .line_start = 207, .line_end = 207, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_PTY_PANEL", .line_start = 208, .line_end = 208, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_WEB_SEARCH", .line_start = 209, .line_end = 209, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_WEB_FETCH", .line_start = 210, .line_end = 210, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_LSP", .line_start = 211, .line_end = 211, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_SESSION_QUERY", .line_start = 212, .line_end = 212, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_GOAL", .line_start = 213, .line_end = 213, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_SCHEDULE", .line_start = 214, .line_end = 214, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_WORKFLOW", .line_start = 215, .line_end = 215, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_RALPH", .line_start = 216, .line_end = 216, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_SUBAGENT", .line_start = 217, .line_end = 217, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_REPORT", .line_start = 218, .line_end = 218, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOL_COMPUTER_USE", .line_start = 219, .line_end = 219, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "MCP_SERVERS", .line_start = 220, .line_end = 220, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "TOOLS_SDK", .line_start = 221, .line_end = 221, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "DELIVERABLE_FILE_REFERENCES", .line_start = 222, .line_end = 222, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "STRUCTURED_OUTPUT", .line_start = 223, .line_end = 223, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "HARNESS_SOURCE", .line_start = 225, .line_end = 225, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "WEB_SURFACE", .line_start = 226, .line_end = 226, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
+    .{ .name = "DEPLOYMENT_PERSONA_SUFFIX", .line_start = 227, .line_end = 227, .source_sha256 = "a925813cae3cafc135f5086995d94d41e28562b7d9020d22e8de01dcf12c7f35" },
 };

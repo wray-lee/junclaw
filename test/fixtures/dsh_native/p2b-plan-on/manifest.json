@@ -65,6 +65,10 @@
     "planPolicy": [
       false,
       true
+    ],
+    "planStatus": [
+      null,
+      "active"
     ]
   },
   "planProjection": {

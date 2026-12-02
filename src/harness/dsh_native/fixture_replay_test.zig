@@ -1848,6 +1848,13 @@ fn expectPlanProjection(manifest: Value, projection: plan_mod.Projection) !void 
 /// `modelVisible.planTools` / `planPolicy` list one expectation per provider
 /// call, so a delayed mode switch (queued or exit-approved) is visible even
 /// though the log masks the prompt and tool catalog with tokens.
+///
+/// `planPolicy` checks the alpha.3 plan:policy section: the fixed
+/// `The following instructions apply only while plan mode is active.\n\n`
+/// prefix plus the deployment body. `planStatus` optionally checks the
+/// plan:status sentence on the same last system message (`"active"`,
+/// `"inactive"`, or null for omitted), so an entered-then-exited session is
+/// pinned by bytes instead of only by the policy body.
 fn expectModelVisible(manifest: Value, provider: *HarnessProvider) !void {
     const group = manifestGroup(manifest, "modelVisible") orelse return;
     const requests = provider.requests.items;
@@ -1884,11 +1891,47 @@ fn expectModelVisible(manifest: Value, provider: *HarnessProvider) !void {
             for (captured.roles, 0..) |role, message_index| {
                 if (role == .system) last_system = message_index;
             }
-            const has = if (last_system) |message_index|
-                std.mem.indexOf(u8, captured.contents[message_index], generated_system_prompt.plan_policy_text) != null
-            else
-                false;
+            const prefix = generated_interaction.plan_mode.policy_prefix;
+            const has = if (last_system) |message_index| blk: {
+                const system = captured.contents[message_index];
+                const at = std.mem.indexOf(u8, system, prefix) orelse break :blk false;
+                // The body follows the prefix directly (dsh concatenates).
+                break :blk std.mem.startsWith(u8, system[at + prefix.len ..], generated_system_prompt.plan_policy_text);
+            } else false;
             try std.testing.expectEqual(want, has);
+        }
+    }
+    if (group.get("planStatus")) |value| {
+        const expected = switch (value) {
+            .array => |array| array.items,
+            else => return error.InvalidManifest,
+        };
+        try std.testing.expectEqual(expected.len, requests.len);
+        for (expected, requests) |item, captured| {
+            var last_system: ?usize = null;
+            for (captured.roles, 0..) |role, message_index| {
+                if (role == .system) last_system = message_index;
+            }
+            const system = if (last_system) |message_index| captured.contents[message_index] else "";
+            const active = std.mem.indexOf(u8, system, generated_interaction.plan_mode.status_active) != null;
+            const inactive = std.mem.indexOf(u8, system, generated_interaction.plan_mode.status_inactive) != null;
+            switch (item) {
+                .null => {
+                    try std.testing.expect(!active and !inactive);
+                },
+                .string => |want| {
+                    // Entries are exclusive: a request shows one status line.
+                    try std.testing.expect(!(active and inactive));
+                    if (std.mem.eql(u8, want, "active")) {
+                        try std.testing.expect(active);
+                    } else if (std.mem.eql(u8, want, "inactive")) {
+                        try std.testing.expect(inactive);
+                    } else {
+                        return error.InvalidManifest;
+                    }
+                },
+                else => return error.InvalidManifest,
+            }
         }
     }
 }
@@ -2137,6 +2180,8 @@ test "hook abort cause serializes as kind hook and reason" {
 
 // Regression: the summary's shadowedTokenCount was 502 when the checkout path
 // was longer than /src, because the runtime-context prompt embeds the cwd.
+// dsh 0.2.3-alpha.3 re-anchored the read guidance and plan policy text, so the
+// frozen figure moved from 346 to 354; the fixture records the new bytes.
 test "dsh native p2a compaction pressure matches normalized v4 fixture" {
     try runEventFixture("p2a-compaction-pressure");
 }

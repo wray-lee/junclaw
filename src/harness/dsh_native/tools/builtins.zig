@@ -148,16 +148,32 @@ fn globHandler(context: ?*anyopaque, allocator: Allocator, args: Value) anyerror
 // Result and argument helpers
 
 fn failure(allocator: Allocator, name: []const u8, code: []const u8, text: []const u8) !registry.ToolResult {
+    return failureWithContent(allocator, name, code, text, text);
+}
+
+fn failureWithContent(
+    allocator: Allocator,
+    name: []const u8,
+    code: []const u8,
+    reason: []const u8,
+    text: []const u8,
+) !registry.ToolResult {
     const blocks = try allocator.alloc(types.ContentBlock, 1);
     blocks[0] = .{ .text = text };
     return .{ .failure = .{
-        .error_info = .{ .name = name, .code = code, .reason = text },
+        .error_info = .{ .name = name, .code = code, .reason = reason },
         .content = blocks,
     } };
 }
 
-fn invalidArg(allocator: Allocator, text: []const u8) !registry.ToolResult {
-    return failure(allocator, "Error", "INVALID_ARGUMENT", text);
+/// dsh custom argument validation throws `ToolArgsError`, whose constructor
+/// prefixes `invalid arguments: ` and whose pipeline result is
+/// `Error: <reason>` with error_info `ToolArgsError`/`INVALID_ARGS`
+/// (`packages/core/tools/src/schema.ts:462-468`, `pipeline.ts:779-787`).
+fn invalidArg(allocator: Allocator, violation: []const u8) !registry.ToolResult {
+    const reason = try std.fmt.allocPrint(allocator, "invalid arguments: {s}", .{violation});
+    const text = try std.fmt.allocPrint(allocator, "Error: {s}", .{reason});
+    return failureWithContent(allocator, "ToolArgsError", "INVALID_ARGS", reason, text);
 }
 
 fn fsFailure(allocator: Allocator, code: []const u8, text: []const u8) !registry.ToolResult {
@@ -1209,6 +1225,72 @@ fn callGlob(tools: *Builtins, allocator: Allocator, args: Value) !registry.ToolR
     return globHandler(@ptrCast(tools), allocator, args);
 }
 
+test "custom argument validation renders dsh's ToolArgsError envelope" {
+    // Regression: the port returned a bare Error/INVALID_ARGUMENT text for
+    // read/edit/write/grep/glob value checks; dsh 0.2.3 throws ToolArgsError,
+    // so the model sees `Error: invalid arguments: …` with INVALID_ARGS and a
+    // reason that omits the `Error: ` prefix.
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var tools = try TestTools.init(arena, &tmp);
+
+    const Case = struct {
+        call: *const fn (*Builtins, Allocator, Value) anyerror!registry.ToolResult,
+        args: []const struct { []const u8, Value },
+        text: []const u8,
+    };
+    const cases = [_]Case{
+        .{
+            .call = callRead,
+            .args = &.{.{ "file_path", .{ .string = "  " } }},
+            .text = "Error: invalid arguments: file_path must be a non-empty string",
+        },
+        .{
+            .call = callRead,
+            .args = &.{ .{ "file_path", .{ .string = "note.txt" } }, .{ "offset", .{ .integer = 0 } } },
+            .text = "Error: invalid arguments: offset must be a positive integer",
+        },
+        .{
+            .call = callEdit,
+            .args = &.{
+                .{ "file_path", .{ .string = "note.txt" } },
+                .{ "old_string", .{ .string = "" } },
+                .{ "new_string", .{ .string = "x" } },
+            },
+            .text = "Error: invalid arguments: old_string must be a non-empty string",
+        },
+        .{
+            .call = callWrite,
+            .args = &.{ .{ "file_path", .{ .string = "" } }, .{ "content", .{ .string = "x" } } },
+            .text = "Error: invalid arguments: file_path must be a non-empty string",
+        },
+        .{
+            .call = callGrep,
+            .args = &.{ .{ "pattern", .{ .string = "x" } }, .{ "path", .{ .string = "  " } } },
+            .text = "Error: invalid arguments: path must be a non-empty string when given",
+        },
+        .{
+            .call = callGlob,
+            .args = &.{.{ "pattern", .{ .string = "  " } }},
+            .text = "Error: invalid arguments: pattern must be a non-empty string",
+        },
+    };
+    for (cases) |case| {
+        const result = try case.call(&tools.builtins, arena, try objectWith(arena, case.args));
+        const failed = switch (result) {
+            .failure => |value| value,
+            .success => return error.ExpectedFailure,
+        };
+        try testing.expectEqualStrings("ToolArgsError", failed.error_info.name);
+        try testing.expectEqualStrings("INVALID_ARGS", failed.error_info.code);
+        try testing.expectEqualStrings(case.text, resultText(result));
+        try testing.expectEqualStrings(case.text["Error: ".len..], failed.error_info.reason.?);
+    }
+}
+
 test "builtins register the five generated filesystem schemas" {
     var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena_state.deinit();
@@ -1295,11 +1377,14 @@ test "read caps long lines and the 50 KiB output budget" {
     try testing.expect(std.mem.indexOf(u8, capped, "Use offset=") != null);
     try testing.expect(std.mem.indexOf(u8, capped, "(End of file") == null);
 
+    // Regression: the rc.1 port rendered custom argument failures as a bare
+    // `Error`/INVALID_ARGUMENT text; dsh 0.2.3 throws ToolArgsError, so the
+    // model sees `Error: invalid arguments: …` with INVALID_ARGS.
     const invalid_limit = try expectFailure(try callRead(&tools.builtins, arena, try objectWith(arena, &.{
         .{ "file_path", .{ .string = "big.txt" } },
         .{ "limit", .{ .integer = 2001 } },
-    })), "INVALID_ARGUMENT");
-    try testing.expect(std.mem.indexOf(u8, invalid_limit, "limit must be less than or equal to 2000") != null);
+    })), "INVALID_ARGS");
+    try testing.expectEqualStrings("Error: invalid arguments: limit must be less than or equal to 2000", invalid_limit);
 }
 
 test "read strips the CR of a CRLF terminator from every line" {
@@ -1479,17 +1564,22 @@ test "edit replaces one exact match, reports ambiguity, and rejects bad argument
     })), "FS_EDIT_NOT_FOUND");
     try testing.expect(std.mem.indexOf(u8, missing, "old_string was not found in") != null);
 
-    _ = try expectFailure(try callEdit(&tools.builtins, arena, try objectWith(arena, &.{
+    // Regression: dsh 0.2.3 wraps edit's custom validation in ToolArgsError;
+    // the port emitted a bare Error/INVALID_ARGUMENT content without the
+    // `invalid arguments: ` prefix.
+    const empty_old = try expectFailure(try callEdit(&tools.builtins, arena, try objectWith(arena, &.{
         .{ "file_path", .{ .string = "edit me.txt" } },
         .{ "old_string", .{ .string = "" } },
         .{ "new_string", .{ .string = "x" } },
-    })), "INVALID_ARGUMENT");
+    })), "INVALID_ARGS");
+    try testing.expectEqualStrings("Error: invalid arguments: old_string must be a non-empty string", empty_old);
 
-    _ = try expectFailure(try callEdit(&tools.builtins, arena, try objectWith(arena, &.{
+    const equal = try expectFailure(try callEdit(&tools.builtins, arena, try objectWith(arena, &.{
         .{ "file_path", .{ .string = "edit me.txt" } },
         .{ "old_string", .{ .string = "same" } },
         .{ "new_string", .{ .string = "same" } },
-    })), "INVALID_ARGUMENT");
+    })), "INVALID_ARGS");
+    try testing.expectEqualStrings("Error: invalid arguments: old_string and new_string must differ", equal);
 
     const escaped = try expectFailure(try callEdit(&tools.builtins, arena, try objectWith(arena, &.{
         .{ "file_path", .{ .string = "../outside.txt" } },
@@ -1608,8 +1698,8 @@ test "grep treats an exact empty include as omitted and still rejects blank" {
     const blank_include = try expectFailure(try callGrep(&tools.builtins, arena, try objectWith(arena, &.{
         .{ "pattern", .{ .string = "needle" } },
         .{ "include", .{ .string = "   " } },
-    })), "INVALID_ARGUMENT");
-    try testing.expectEqualStrings("include must be a non-empty glob when given", blank_include);
+    })), "INVALID_ARGS");
+    try testing.expectEqualStrings("Error: invalid arguments: include must be a non-empty glob when given", blank_include);
 
     const filtered = try expectSuccess(try callGrep(&tools.builtins, arena, try objectWith(arena, &.{
         .{ "pattern", .{ .string = "needle" } },
