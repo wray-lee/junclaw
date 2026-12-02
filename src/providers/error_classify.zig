@@ -2,6 +2,8 @@ const std = @import("std");
 const api_error_details = @import("api_error_details.zig");
 const text_helpers = @import("text_helpers.zig");
 
+const log = std.log.scoped(.error_classify);
+
 pub const ApiErrorKind = enum {
     rate_limited,
     context_exhausted,
@@ -546,7 +548,13 @@ pub fn userErrorMessage(
 ) []const u8 {
     var detail_buf: [256]u8 = undefined;
     const detail = api_error_details.snapshotInto(&detail_buf);
-    return formatUserError(buf, classifyUserError(err, detail), retries_used, with_fresh_hint);
+    const kind = classifyUserError(err, detail);
+    // The user copy hides the upstream reason on purpose, and the streaming
+    // path never logged it, so a generic "An error occurred" left nothing to
+    // diagnose. The stored detail is already scrubbed by the provider that set
+    // it. (Log-only change: nothing here is assertable without a log sink.)
+    log.warn("provider failure: err={s} class={s} detail={s}", .{ @errorName(err), @tagName(kind), detail orelse "-" });
+    return formatUserError(buf, kind, retries_used, with_fresh_hint);
 }
 
 test "classifyUserError uses provider detail for rate limits" {
