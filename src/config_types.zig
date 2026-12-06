@@ -473,12 +473,15 @@ pub const HarnessKind = enum {
     /// dsh sidecar over the Remote API (config value `dsh-sidecar`, needs
     /// `-Dharness_dsh=true`).
     dsh_sidecar,
+    /// FreeHand minimal single-bash harness.
+    freehand,
 
     pub fn toSlice(self: HarnessKind) []const u8 {
         return switch (self) {
             .native => "native",
             .dsh => "dsh",
             .dsh_sidecar => "dsh-sidecar",
+            .freehand => "freehand",
         };
     }
 
@@ -488,6 +491,7 @@ pub const HarnessKind = enum {
         // Pre-rename spelling of the in-process engine.
         if (std.ascii.eqlIgnoreCase(s, "dsh-native")) return .dsh;
         if (std.ascii.eqlIgnoreCase(s, "dsh-sidecar")) return .dsh_sidecar;
+        if (std.ascii.eqlIgnoreCase(s, "freehand")) return .freehand;
         return null;
     }
 };

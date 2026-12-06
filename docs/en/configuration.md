@@ -235,8 +235,12 @@ Example:
 
 ### `agent.harness`
 
-- Selects the turn engine for newly created sessions: `dsh` (default, in-process), `native`, or `dsh-sidecar` (DeepSeek-Harness sidecar). Omitting the key keeps `dsh`. `dsh-native` is accepted as an alias for `dsh`; saving the config writes `dsh`.
+- Selects the turn engine for newly created sessions: `dsh` (default, in-process), `native`, `dsh-sidecar` (DeepSeek-Harness sidecar), or `freehand` (the minimal Microsoft FreeHand engine). Omitting the key keeps `dsh`. `dsh-native` is accepted as an alias for `dsh`; saving the config writes `dsh`.
 - `dsh` is a Zig reimplementation that runs in the nullclaw process; it needs no build flag and no `NULLCLAW_DSH_BIN`, and is configured by the `agent.dsh_*` keys below. `native` keeps the original engine. Neither path changes the other.
+- `freehand` is opt-in; `dsh` remains the default. It uses the minimal, approximately 200-word [Microsoft FreeHand](https://github.com/microsoft/FreeHand) prompt and exposes one `bash` tool. The tool still passes junclaw's `security`/`autonomy` policy, `allowed_commands` checks, and workspace boundary; it runs through POSIX `sh` and is unavailable on Windows.
+- Each turn appends a `[harness]` meter line with the turn number, context size (and context window when known), cumulative input/output tokens, the estimated cost (the field is omitted when the model has no known price), and elapsed time. The model can edit its JSON transcript at `<config dir>/freehand-sessions/<session>/transcript.json`; edits are validated, written atomically, and secret-redacted on disk. Any provider rejection of a pending edit (anything that is not a transient rate-limit, timeout, auth or transport failure, which say nothing about the edit) restores `transcript.last_good.json` and retries once.
+- FreeHand images must be base64 `data:image/png`, `jpeg`, `gif`, or `webp` content parts (`image_url` or `input_image`). The whole transcript is limited to 4 MiB, so a base64 payload that large is rejected first; each decoded image is additionally limited to 5 MiB. Remote URLs and other MIME types are rejected. Vision models receive the image bytes, while non-vision models get an omission notice instead.
+- Upstream FreeHand recommends frontier models. Weaker models may work better with `dsh` or `native`; choose `freehand` when you want its smaller prompt and model-managed context.
 - `dsh-sidecar` runs the DeepSeek-Harness Node sidecar over its Remote API and requires a binary built with `-Dharness_dsh=true`. A default build ignores the value, logs one warning, and keeps running the native engine; it never starts a dsh sidecar. A config written for the old sidecar spelling (`"dsh"`) must change to `"dsh-sidecar"`.
 - In a `-Dharness_dsh=true` build, one dsh sidecar is shared by the whole process and starts lazily on the first sidecar turn, outside the session-table lock. Session creation therefore stays fast, and all `dsh-sidecar` sessions use the same sidecar.
 - `NULLCLAW_DSH_BIN` must point at dsh's `lib/bin.js`. If it is unset or the sidecar fails to boot, that turn returns an error (shown to the user) and the next turn retries the boot. The sidecar uses the configured agent workspace, keeps its profile in `<config dir>/.dsh`, and persists each session's dsh id in `<config dir>/dsh-sessions/`.
@@ -255,7 +259,7 @@ Example:
 
 ### `agent.dsh_*` (in-process dsh engine)
 
-These keys only affect sessions whose `agent.harness` is `dsh` (or the `dsh-native` alias); `native` and the `dsh-sidecar` sidecar ignore them.
+These keys only affect sessions whose `agent.harness` is `dsh` (or the `dsh-native` alias); `native`, `freehand`, and the `dsh-sidecar` sidecar ignore them.
 
 - `agent.dsh_home` (string, default `<config dir>/.dsh`): dsh home root. Session JSONL logs live under it; the session-key mapping lives under `agent.dsh_session_dir`.
 - `agent.dsh_session_dir` (string, default `<config dir>/dsh-sessions`): where each host session key's dsh session id is persisted.

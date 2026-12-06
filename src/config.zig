@@ -7124,6 +7124,24 @@ test "parse agent.harness" {
     try std.testing.expectEqual(config_types.HarnessKind.dsh_sidecar, cfg.agent.harness);
 }
 
+test "agent.harness freehand parses and roundtrips without changing the dsh default" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const allocator = arena.allocator();
+    var cfg = Config{ .workspace_dir = "/tmp/yc", .config_path = "/tmp/yc/config.json", .allocator = allocator };
+    try cfg.parseJson("{}");
+    try std.testing.expectEqual(config_types.HarnessKind.dsh, cfg.agent.harness);
+    try cfg.parseJson("{\"agent\":{\"harness\":\"freehand\"}}");
+    try std.testing.expectEqual(config_types.HarnessKind.freehand, cfg.agent.harness);
+    try std.testing.expectEqualStrings("freehand", cfg.agent.harness.toSlice());
+    try std.testing.expectEqual(config_types.HarnessKind.freehand, config_types.HarnessKind.fromSlice("FrEeHaNd").?);
+    const json = try std.json.Stringify.valueAlloc(allocator, .{ .harness = cfg.agent.harness }, .{});
+    try std.testing.expect(std.mem.indexOf(u8, json, "\"harness\":\"freehand\"") != null);
+    var loaded = Config{ .workspace_dir = "/tmp/yc", .config_path = "/tmp/yc/config.json", .allocator = allocator };
+    try loaded.parseJson("{\"agent\":{\"harness\":\"freehand\"}}");
+    try std.testing.expectEqual(config_types.HarnessKind.freehand, loaded.agent.harness);
+}
+
 test "agent.harness rejects invalid values" {
     const allocator = std.testing.allocator;
     var cfg = Config{ .workspace_dir = "/tmp/yc", .config_path = "/tmp/yc/config.json", .allocator = allocator };

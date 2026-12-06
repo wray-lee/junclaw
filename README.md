@@ -54,6 +54,7 @@ junclaw adds an agent-engine layer (1.0.0) and browser-ready images (1.1.0) on t
 | `dsh` (default) | In-process Zig port of the [dsh](https://github.com/deepseek-ai/deepseek-harness) agent loop: JSONL session log, compaction, `/goal`, `/plan`, approvals, live streaming and reasoning display, junclaw tools bridged in, junclaw security policy enforced on its file and shell tools. `dsh-native` is accepted as an alias. |
 | `native` | The original upstream `Agent.turn` engine, unchanged. Set `"harness": "native"` to go back. |
 | `dsh-sidecar` | The real dsh run as a Node child process behind the same interface. Needs a `-Dharness_dsh=true` build and the full image. |
+| `freehand` | Opt-in minimal engine adapted from [Microsoft FreeHand](https://github.com/microsoft/FreeHand): a small prompt, one policy-governed `bash` tool, a per-turn usage/cost meter, and a model-editable JSON transcript. `dsh` remains the default. |
 
 Upgrading from an earlier fork build: configs that set `"harness": "dsh"` meant the sidecar and must now say `"dsh-sidecar"`. Existing chats are seeded from the stored history the first time the new engine opens them.
 
@@ -480,7 +481,7 @@ Config: `~/.nullclaw/config.json` (created by `onboard`)
 > `models.providers.vertex.base_url` can be set explicitly (`.../projects/<id>/locations/<loc>/publishers/google/models`), or omitted when service-account JSON is used (nullclaw will derive it from `project_id`, with `VERTEX_LOCATION` defaulting to `global`).
 > Service-account mode requires `openssl` available in `$PATH` for RS256 JWT signing.
 
-The turn engine is selected by `agent.harness`: `dsh` (default, in-process), `native` (the upstream engine) or `dsh-sidecar` (a `-Dharness_dsh=true` build plus Node). A config written for the old sidecar spelling (`"dsh"`) must change to `"dsh-sidecar"`. See [docs/en/configuration.md](docs/en/configuration.md#agentharness).
+The turn engine is selected by `agent.harness`: `dsh` (default, in-process), `native` (the upstream engine), `dsh-sidecar` (a `-Dharness_dsh=true` build plus Node), or opt-in `freehand` (the minimal Microsoft FreeHand engine). A config written for the old sidecar spelling (`"dsh"`) must change to `"dsh-sidecar"`. See [docs/en/configuration.md](docs/en/configuration.md#agentharness).
 
 ```json
 {
