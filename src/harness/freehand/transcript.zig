@@ -326,7 +326,14 @@ fn readChecked(store: *const Store, path: []const u8) ![]u8 {
     const stat = try fs_compat.stat(file);
     if (stat.size > MAX_TRANSCRIPT_BYTES) return error.TranscriptTooLarge;
     if (stat.kind != .file) return error.InvalidTranscriptFile;
-    return file.readToEndAlloc(store.allocator, MAX_TRANSCRIPT_BYTES);
+    // Regression: Windows reports INVALID_PARAMETER for streaming reads from
+    // no-follow handles, so read the stat-sized file positionally instead.
+    if (stat.size == 0) return try store.allocator.alloc(u8, 0);
+    const contents = try store.allocator.alloc(u8, @intCast(stat.size));
+    errdefer store.allocator.free(contents);
+    const n = try file.readAllPositional(contents);
+    if (n != contents.len) return error.InvalidTranscriptFile;
+    return contents;
 }
 
 fn objectOf(value: std.json.Value) ?std.json.ObjectMap {
