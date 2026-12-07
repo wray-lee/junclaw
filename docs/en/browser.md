@@ -354,7 +354,7 @@ not use the built-in `browser` tool: the existing MCP client described in
 ### What the Lightpanda Variant Contains
 
 - An additive `lightpanda` Dockerfile target; the release target is unchanged.
-- Lightpanda 1.0.2, official glibc binary, downloaded per architecture and
+- Lightpanda 1.0.7, official glibc binary, downloaded per architecture and
   verified against a pinned SHA-256 at build time.
 - A Debian 13 runtime for Lightpanda plus the static musl junclaw binary from
   the normal build.
@@ -412,7 +412,7 @@ Add this to `~/.nullclaw/config.json`:
 
 ### Lightpanda Tool Allowlist and Token Cost
 
-The full `tools/list` of Lightpanda 1.0.2 is about 39 KB, roughly 10k tokens.
+The full `tools/list` of Lightpanda 1.0.7 is about 50 KB (40 tools), roughly 13k tokens.
 Registering every tool adds that payload to every model request. The allowlist
 above keeps only these ten schemas:
 
@@ -487,7 +487,7 @@ To expose the browser only on turns that need it, add a `dynamic` filter group:
 
 - **Private networks and SSRF.** `--block-private-networks` defaults to false
   upstream; the recommended config turns it on. Lightpanda resolves DNS and
-  refuses page requests to private/internal addresses. On 1.0.2 this includes
+  refuses page requests to private/internal addresses. On 1.0.7 this includes
   loopback: with the flag, requests to `http://127.0.0.1:<port>/` and
   `http://localhost:<port>/` fail with `CouldntConnect`; without it, local
   pages load. The flag does not block the stdio MCP transport, and an MCP
@@ -499,15 +499,15 @@ To expose the browser only on turns that need it, add a `dynamic` filter group:
     (RFC 1918, link-local, CGNAT, Docker and host management interfaces), and
     a negative CIDR wider than `/32` reopens the whole range it covers. Use a
     separate, disposable config and never point it at untrusted pages.
-- **Cloud metadata.** On 1.0.2, `169.254.169.254` is refused while
+- **Cloud metadata.** On 1.0.7, `169.254.169.254` is refused while
   `--block-private-networks` is on, so the default config omits the redundant
   `--block-cidrs 169.254.169.254/32`. The loopback exception above keeps the
   main flag, so the metadata address stays blocked there too. IPv6 metadata
   ranges were not separately probed; add the CIDRs you need on clouds that
   expose IPv6 metadata.
-- **Telemetry.** Lightpanda 1.0.2 collects usage telemetry by default and can
+- **Telemetry.** Lightpanda 1.0.7 collects usage telemetry by default and can
   be opted out with `LIGHTPANDA_DISABLE_TELEMETRY=true`. The image sets that
-  variable. Verified on the shipped binary: the default environment sent DNS
+  variable. Verified on 1.0.2 (1.0.7 still reads the variable): the default environment sent DNS
   and TLS traffic to the Lightpanda telemetry endpoint, while `fetch`, `serve`
   and `mcp` runs with the image environment produced zero telemetry packets.
   Set the variable yourself if you run the binary outside the image.
@@ -519,9 +519,9 @@ To expose the browser only on turns that need it, add a `dynamic` filter group:
   the tool allowlist narrow and leave `evaluate` out when browsing untrusted
   sites.
 - **AGPL-3.0.** Lightpanda is licensed AGPL-3.0. The image redistributes the
-  official, unmodified 1.0.2 binary. The compliance artifacts are in
+  official, unmodified 1.0.7 binary. The compliance artifacts are in
   `/usr/share/doc/lightpanda/`: `AGPL-3.0.txt` with the full license, and
-  `NOTICE.txt` with the version, the source URL for the 1.0.2 tag, an
+  `NOTICE.txt` with the version, the source URL for the 1.0.7 tag, an
   unmodified-binary declaration, and the per-architecture SHA-256 values.
   junclaw itself remains MIT. The image is an aggregate of two separate
   programs: Lightpanda is not linked into junclaw and does not relicense it.
@@ -553,7 +553,7 @@ services:
     opt-in.
 - CI builds and verifies `linux/amd64`. The Dockerfile carries an aarch64
   binary hash, but the arm64 image has not been built or tested.
-- If you run junclaw outside the image, install the Lightpanda 1.0.2 binary and
+- If you run junclaw outside the image, install the Lightpanda 1.0.7 binary and
   put `lightpanda` on `PATH`.
 
 ## Related

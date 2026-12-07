@@ -109,7 +109,7 @@ FROM debian:13-slim AS lightpanda
 LABEL org.opencontainers.image.source=https://github.com/nullclaw/nullclaw
 
 ARG TARGETARCH
-ARG LIGHTPANDA_VERSION=1.0.2
+ARG LIGHTPANDA_VERSION=1.0.7
 
 # Runtime packages match the alpine release image.
 RUN apt-get update \
@@ -120,8 +120,8 @@ RUN apt-get update \
 # download does not match, so a changed asset cannot ship silently.
 RUN set -eu; \
     case "${TARGETARCH:-amd64}" in \
-      amd64) lp_arch="x86_64"; lp_sha="ae7d01d261efb9e480e18ce3424533332883863bcf70b12a4321b5733f37e19e" ;; \
-      arm64) lp_arch="aarch64"; lp_sha="ac546dfc43c533430da92b75ab36f2a29da7d6324d5d38baf606ef2e0d849345" ;; \
+      amd64) lp_arch="x86_64"; lp_sha="955491863b0eec8c92a2093697205d331a8944174965ba3f772c67492e3a4d16" ;; \
+      arm64) lp_arch="aarch64"; lp_sha="ab128c4ee3e4892781be117f0c1efe7ba00b71922fd12e507568ab4f48610511" ;; \
       *) echo "Unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
     esac; \
     curl -fsSL -o /usr/local/bin/lightpanda \
