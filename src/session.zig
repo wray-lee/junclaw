@@ -47,6 +47,7 @@ const thread_stacks = @import("thread_stacks.zig");
 const cost_mod = @import("cost.zig");
 const harness_port = @import("harness/port.zig");
 const native_harness = @import("harness/native.zig");
+const freehand_mod = @import("harness/freehand/harness.zig");
 const capabilities_mod = @import("capabilities.zig");
 /// The in-process dsh engine (`agent.harness = "dsh"`, legacy alias
 /// `"dsh-native"`). No build flag gates it, so the import is unconditional.
@@ -278,6 +279,80 @@ const DshNativeState = struct {
         self.harness.setCallConfig(self.model, agent.reasoning_effort, agent.reasoning_mode);
     }
 };
+
+/// Per-session FreeHand engine. Only the live model copy and image roots
+/// are owned here; policy, provider and redactor remain the session Agent's.
+const FreehandState = struct {
+    harness: freehand_mod.FreehandHarness,
+    data_dir: []u8,
+    /// Owned because /model frees the Agent's previous model string.
+    model: []u8,
+    image_dirs: []const []const u8 = &.{},
+    reported_total_tokens: u64 = 0,
+    usage_events: u64 = 0,
+
+    fn init(allocator: Allocator, config: *const Config, session: *Session) !FreehandState {
+        const config_dir = std_compat.fs.path.dirname(config.config_path) orelse ".";
+        const data_dir = try std_compat.fs.path.join(allocator, &.{ config_dir, "freehand-sessions" });
+        errdefer allocator.free(data_dir);
+        const model = try allocator.dupe(u8, session.agent.model_name);
+        errdefer allocator.free(model);
+        const image_dirs = try buildImageDirs(allocator, &session.agent);
+        errdefer freeImageDirs(allocator, image_dirs);
+        return .{
+            .harness = freehand_mod.FreehandHarness.init(allocator, .{
+                .data_root = data_dir,
+                .model = model,
+                .policy = session.agent.policy,
+                .allowed_paths = session.agent.allowed_paths,
+                .redactor = session.agent.redactor,
+                .provider = session.agent.provider,
+                .max_tool_iterations = session.agent.max_tool_iterations,
+                .max_tokens = session.agent.max_tokens_override,
+                .temperature = session.agent.temperature,
+                .reasoning_effort = session.agent.reasoning_effort,
+                .reasoning_mode = session.agent.reasoning_mode,
+                .context_window = session.agent.token_limit,
+                .image_ingestion = freehandImageIngestion(&session.agent, image_dirs),
+            }),
+            .data_dir = data_dir,
+            .model = model,
+            .image_dirs = image_dirs,
+        };
+    }
+
+    fn deinit(self: *FreehandState, allocator: Allocator) void {
+        self.harness.harness().deinit(allocator);
+        freeImageDirs(allocator, self.image_dirs);
+        allocator.free(self.model);
+        allocator.free(self.data_dir);
+    }
+
+    fn syncCallConfig(self: *FreehandState, allocator: Allocator, agent: *Agent) !void {
+        self.harness.setImageIngestion(freehandImageIngestion(agent, self.image_dirs));
+        if (!std.mem.eql(u8, self.model, agent.model_name)) {
+            const next = try allocator.dupe(u8, agent.model_name);
+            self.harness.setCallConfig(next, agent.reasoning_effort, agent.reasoning_mode, agent.max_tokens_override, agent.token_limit);
+            allocator.free(self.model);
+            self.model = next;
+            return;
+        }
+        self.harness.setCallConfig(self.model, agent.reasoning_effort, agent.reasoning_mode, agent.max_tokens_override, agent.token_limit);
+    }
+};
+
+fn freehandImageIngestion(agent: *const Agent, dirs: []const []const u8) freehand_mod.ImageIngestion {
+    if (agent.isVisionDisabled(agent.model_name) or
+        !agent.provider.supportsVisionForModel(agent.model_name))
+    {
+        return .strip;
+    }
+    return .{ .attach = .{
+        .allowed_dirs = dirs,
+        .skip_dir_check = agent.multimodal_unrestricted,
+        .allow_remote_fetch = agent.multimodal_unrestricted,
+    } };
+}
 
 /// dsh persona slot = the named agent's `## Agent Profile` block (native
 /// format, same bytes as `Agent.turn`) followed by `agent.dsh_persona`.
@@ -815,6 +890,8 @@ pub const Session = struct {
     /// Set only when `agent.harness = "dsh"` (or its `"dsh-native"` alias);
     /// `turnHarness()` prefers it over everything else.
     dsh_native: ?DshNativeState = null,
+    /// Set only when agent.harness = "freehand".
+    freehand: ?FreehandState = null,
     provider_holder: ?providers.ProviderHolder = null,
     owned_provider_api_key: ?[]u8 = null,
     owned_memory_session_id: ?[]u8 = null,
@@ -855,11 +932,12 @@ pub const Session = struct {
         return &self.agent;
     }
 
-    /// The engine this session's turns run on: dsh-native or dsh when
-    /// selected, otherwise the native adapter. The dsh handles own immutable
-    /// key copies; the native adapter still refreshes its key because a legacy
-    /// key can be canonicalized after session creation.
+    /// The engine this session's turns run on: FreeHand, dsh-native or dsh
+    /// when selected, otherwise the native adapter. The engine handles own
+    /// immutable key copies; the native adapter still refreshes its key because
+    /// a legacy key can be canonicalized after session creation.
     fn turnHarness(self: *Session) harness_port.Harness {
+        if (self.freehand) |*f| return f.harness.harness();
         if (self.dsh_native) |*d| {
             return d.harness.harness();
         }
@@ -879,6 +957,16 @@ pub const Session = struct {
     /// would run every native command twice, because that adapter *is* the
     /// agent call.
     fn handleLocalCommand(self: *Session, content: []const u8) !?[]const u8 {
+        if (self.freehand) |*f| {
+            if (agent_mod.commands.planTurnInput(content).clear_session) {
+                f.harness.harness().reset();
+                f.reported_total_tokens = 0;
+                f.usage_events = 0;
+            }
+            const reply = try self.agent.handleSlashCommand(content);
+            try f.syncCallConfig(self.agent.allocator, &self.agent);
+            return reply;
+        }
         if (self.dsh_native) |*d| {
             // `/compact` runs outside a turn, where `runTurn` is the only other
             // place that hands the engine the flush handles.
@@ -924,6 +1012,10 @@ pub const Session = struct {
     /// Interrupt the engine that owns this session's turns. Native resolves to
     /// the same `Agent` call, so the default path is unchanged.
     pub fn requestInterrupt(self: *Session) void {
+        if (self.freehand) |*f| {
+            f.harness.harness().requestInterrupt();
+            return;
+        }
         if (self.dsh_native) |*d| {
             d.harness.harness().requestInterrupt();
             return;
@@ -940,6 +1032,10 @@ pub const Session = struct {
     /// Clear an interrupt that no turn consumed, e.g. a `/stop` that landed
     /// during reply delivery. Native resolves to the same `Agent` call.
     pub fn clearInterrupt(self: *Session) void {
+        if (self.freehand) |*f| {
+            f.harness.harness().clearInterrupt();
+            return;
+        }
         if (self.dsh_native) |*d| {
             d.harness.harness().clearInterrupt();
             return;
@@ -954,6 +1050,7 @@ pub const Session = struct {
     }
 
     pub fn deinit(self: *Session, allocator: Allocator) void {
+        if (self.freehand) |*f| f.deinit(allocator);
         if (self.dsh_native) |*d| d.deinit(allocator);
         if (self.dsh) |*d| d.deinit();
         self.agent.deinit();
@@ -2648,6 +2745,9 @@ pub const SessionManager = struct {
         key_owned_by_session = true;
         session_initialized = true;
 
+        if (selected_config.agent.harness == .freehand) {
+            session.freehand = try FreehandState.init(self.allocator, selected_config, session);
+        }
         if (selected_config.agent.harness == .dsh) {
             session.dsh_native = try DshNativeState.init(self.allocator, selected_config, session);
         }
@@ -2668,6 +2768,7 @@ pub const SessionManager = struct {
         // Bound the restored window so a long-lived session cannot re-inflate the
         // per-request context beyond max_history_messages on restore.
         var dsh_native_restored = false;
+        var freehand_restored = false;
         if (selected_session_store) |store| {
             const maybe_entries = store.loadMessages(self.allocator, session_key) catch null;
             if (maybe_entries) |entries| {
@@ -2686,10 +2787,22 @@ pub const SessionManager = struct {
                         .dsh_home = session.dsh_native.?.dsh_home,
                     });
                     dsh_native_restored = true;
-                } else if (restored.len > 0) {
+                } else if ((selected_config.agent.harness == .native or
+                    selected_config.agent.harness == .dsh_sidecar) and restored.len > 0)
+                {
                     // The native engine has no JSONL of its own; replaying store
                     // rows rebuilds its history.
                     restorePersistedSessionState(session, restored);
+                }
+                if (selected_config.agent.harness == .freehand) {
+                    // Existing disk state wins; otherwise seed from the store
+                    // while its rows are still owned by this scope.
+                    try session.freehand.?.harness.harness().restore(.{
+                        .messages = restored,
+                        .session_key = owned_key,
+                        .workspace_dir = session.agent.workspace_dir,
+                    });
+                    freehand_restored = true;
                 }
                 if (try store.loadUsage(session_key)) |total_tokens| {
                     session.agent.total_tokens = total_tokens;
@@ -2701,6 +2814,20 @@ pub const SessionManager = struct {
                 session.agent.compaction_count = count;
             }
         }
+        if (selected_config.agent.harness == .freehand and !freehand_restored) {
+            // No store rows: still resume FreeHand's own transcript.
+            try session.freehand.?.harness.harness().restore(.{
+                .messages = &.{},
+                .session_key = owned_key,
+                .workspace_dir = session.agent.workspace_dir,
+            });
+        }
+        if (selected_config.agent.harness == .freehand) {
+            // Engine counters start at zero on restore; the Agent keeps the
+            // persisted lifetime total separately.
+            session.freehand.?.reported_total_tokens = 0;
+        }
+
         if (selected_config.agent.harness == .dsh and !dsh_native_restored) {
             // No readable store: still resume the engine's own JSONL. The
             // mapping is the resume source, exactly like the sidecar.
@@ -2737,6 +2864,11 @@ pub const SessionManager = struct {
     /// Wipe the state a reset must clear. Shared by maybeResetLocked and the
     /// restore-time check so both paths clear exactly the same things.
     fn clearSessionForReset(session: *Session) void {
+        if (session.freehand) |*f| {
+            f.harness.harness().reset();
+            f.reported_total_tokens = 0;
+            f.usage_events = 0;
+        }
         if (session.dsh_native) |*d| {
             // New dsh session id + JSONL, atomically rewritten mapping.
             d.harness.harness().reset();
@@ -2830,7 +2962,7 @@ pub const SessionManager = struct {
                     if (self.progress) |sink| sink.emit(hint);
                 },
                 .usage => |record| {
-                    if (self.session.dsh_native != null) {
+                    if (self.session.dsh_native != null or self.session.freehand != null) {
                         self.manager.recordHarnessUsage(self.session, record);
                     }
                 },
@@ -2942,7 +3074,7 @@ pub const SessionManager = struct {
     /// redaction failure skips the row instead of persisting plaintext, like
     /// native's assistant autosave.
     fn autosaveDshText(self: *SessionManager, session: *Session, role: AutosaveRole, text: []const u8) void {
-        if (session.dsh_native == null or !session.agent.auto_save) return;
+        if ((session.dsh_native == null and session.freehand == null) or !session.agent.auto_save) return;
         const mem = session.agent.mem orelse return;
         const payload = switch (role) {
             .user => text,
@@ -2967,16 +3099,16 @@ pub const SessionManager = struct {
         } else |_| {}
     }
 
-    /// dsh-native usage: the in-process engine never calls
-    /// `usage_record_callback`, so its `Event.usage` goes through the same
+    /// In-process harness usage: these engines never call
+    /// `usage_record_callback`, so their `Event.usage` goes through the same
     /// ledger path here. Native and sidecar sessions never take this branch.
     fn recordHarnessUsage(self: *SessionManager, session: *Session, record: Agent.UsageRecord) void {
-        const d = if (session.dsh_native) |*value| value else return;
+        if (session.freehand) |*f| f.usage_events += 1;
+        if (session.dsh_native) |*d| d.usage_events += 1;
         var usage = record.usage;
         if (usage.total_tokens == 0 and (usage.prompt_tokens > 0 or usage.completion_tokens > 0)) {
             usage.total_tokens = usage.prompt_tokens +| usage.completion_tokens;
         }
-        d.usage_events += 1;
         session.agent.total_tokens +|= usage.total_tokens;
         session.agent.last_turn_usage = usage;
         session.agent.total_cost_usd += cost_mod.TokenUsage.fromProviders(record.model, usage).cost();
@@ -2998,6 +3130,20 @@ pub const SessionManager = struct {
     /// `TurnResult.total_tokens` delta once. When events were seen the ledger
     /// already has them, so only the baseline moves.
     fn reconcileHarnessUsage(self: *SessionManager, session: *Session, total: u64, events_before: u64) void {
+        if (session.freehand) |*f| {
+            if (f.usage_events == events_before and total > f.reported_total_tokens) {
+                const delta: u32 = @intCast(@min(total - f.reported_total_tokens, std.math.maxInt(u32)));
+                self.recordHarnessUsage(session, .{
+                    .ts = std_compat.time.timestamp(),
+                    .provider = session.agent.provider.getName(),
+                    .model = session.agent.model_name,
+                    .usage = .{ .total_tokens = delta },
+                    .success = true,
+                });
+            }
+            f.reported_total_tokens = total;
+            return;
+        }
         const d = if (session.dsh_native) |*value| value else return;
         if (d.usage_events == events_before and total > d.reported_total_tokens) {
             const delta: u32 = @intCast(@min(total - d.reported_total_tokens, std.math.maxInt(u32)));
@@ -3369,7 +3515,7 @@ pub const SessionManager = struct {
         // message cannot inherit it and answer "Interrupted by /stop" without
         // ever calling the provider.
         defer session.clearInterrupt();
-        const usage_events_before = if (session.dsh_native) |*d| d.usage_events else 0;
+        const usage_events_before = if (session.freehand) |*f| f.usage_events else if (session.dsh_native) |*d| d.usage_events else 0;
         var harness_ran = false;
         var turn_result = blk: {
             // `Agent.turn` is native-only: an engine that owns turns receives
@@ -3377,6 +3523,16 @@ pub const SessionManager = struct {
             // Answer known commands on the engine instead. A pre-turn /stop
             // still wins like native's: leave it for runTurn, which aborts
             // before the prompt.
+            if (session.freehand) |*f| {
+                if (!f.harness.interruptPending() and
+                    agent_mod.commands.isKnownSlashCommand(turn_input.user_message))
+                {
+                    break :blk harness_port.TurnResult{
+                        .reply = try session.handleLocalCommand(turn_input.user_message) orelse
+                            return error.SlashCommandDispatchMismatch,
+                    };
+                }
+            }
             if (session.dsh_native) |*d| {
                 if (!d.harness.interruptPending() and
                     agent_mod.commands.isKnownSlashCommand(turn_input.user_message))
@@ -3405,6 +3561,10 @@ pub const SessionManager = struct {
             var input = turn_input;
             input.drain = drain;
             input.drain_ctx = drain_ctx;
+            if (session.freehand != null) {
+                input.session_key = session.session_key;
+                input.workspace_dir = session.agent.workspace_dir;
+            }
             var dsh_active_skill: ?[]const u8 = null;
             defer if (dsh_active_skill) |text| self.allocator.free(text);
             var dsh_capabilities: ?[]const u8 = null;
@@ -3430,6 +3590,19 @@ pub const SessionManager = struct {
             }
             const result = session.turnHarness().runTurn(input) catch |err| {
                 finalizeSteerRefs(steer_sink, self.allocator, refs, .failed);
+                if (session.freehand != null) {
+                    var buf: [512]u8 = undefined;
+                    const text = providers.userErrorMessage(&buf, err, true);
+                    const safe = try providers.sanitizeApiError(self.allocator, text);
+                    defer self.allocator.free(safe);
+                    const clean = if (session.agent.redactor) |r|
+                        r.redact(self.allocator, safe) catch return err
+                    else
+                        try self.allocator.dupe(u8, safe);
+                    defer self.allocator.free(clean);
+                    session.agent.last_turn_interrupted = false;
+                    return std.fmt.allocPrint(self.allocator, "FreeHand turn failed: {s}", .{clean});
+                }
                 // A dsh engine failure is a reply the user can act on; native
                 // errors keep propagating to the existing classification path.
                 if (comptime dsh_enabled) {
@@ -3448,7 +3621,7 @@ pub const SessionManager = struct {
         // Regression: the port's failure text was only freed, so a dsh turn
         // that ended with an upstream 500/429 surfaced as an empty reply. The
         // in-process engine reports failures the same way.
-        if (session.dsh != null or session.dsh_native != null) {
+        if (session.freehand != null or session.dsh != null or session.dsh_native != null) {
             if (turn_result.@"error") |message| {
                 defer self.allocator.free(message);
                 defer self.allocator.free(turn_result.reply);
@@ -3465,7 +3638,7 @@ pub const SessionManager = struct {
         session.agent.last_turn_interrupted = turn_result.end_reason == .interrupted or
             (session.dsh_native != null and turn_result.end_reason == .aborted);
         if (session.dsh_native != null) session.agent.last_turn_compacted = turn_result.compacted;
-        if (harness_ran and session.dsh_native != null) {
+        if (harness_ran and (session.dsh_native != null or session.freehand != null)) {
             self.reconcileHarnessUsage(session, turn_result.total_tokens, usage_events_before);
             // Native `composeFinalReply` appends the `/usage` footer to the
             // delivered reply; the in-process engine composes its own reply,
@@ -3479,7 +3652,7 @@ pub const SessionManager = struct {
                 turn_result.reply = try self.appendDshUsageFooter(&session.agent, turn_result.reply);
             }
         }
-        if (harness_ran and session.dsh_native != null) {
+        if (harness_ran and (session.dsh_native != null or session.freehand != null)) {
             // Native autosaves the delivered reply once the turn completes and
             // drains the durable memory outbox afterwards. `persisted_reply` is
             // the clean final text; `reply` carries the `.on` reasoning quote.
@@ -3875,7 +4048,7 @@ pub const SessionManager = struct {
         // dsh-native reports usage only through the sink, so it is installed
         // even when the channel has no live stream to feed.
         const port_sink: ?harness_port.Sink =
-            if (stream_sink != null or progress_sink != null or session.dsh_native != null)
+            if (stream_sink != null or progress_sink != null or session.dsh_native != null or session.freehand != null)
                 suppressing_sink.sink()
             else
                 null;
@@ -4417,30 +4590,31 @@ pub const SessionManager = struct {
         const legacy_session = self.sessions.get(legacy_session_key) orelse return;
         if (legacy_session.turn_running.load(.acquire)) return;
 
+        self.sessions.ensureUnusedCapacity(self.allocator, 1) catch return;
         const new_key = self.allocator.dupe(u8, canonical_session_key) catch return;
         if (self.sessions.fetchRemove(legacy_session_key)) |entry| {
             const session = entry.value;
             const old_key = session.session_key;
 
-            session.session_key = new_key;
-            if (session.owned_memory_session_id == null) {
-                session.agent.memory_session_id = session.session_key;
-            }
-
-            self.sessions.put(self.allocator, session.session_key, session) catch {
-                session.session_key = old_key;
-                if (session.owned_memory_session_id == null) {
-                    session.agent.memory_session_id = session.session_key;
-                }
+            // Rebind before the map insert, whose capacity is reserved above.
+            // A failed copy leaves the map and harness on the legacy key.
+            if (session.freehand) |*f| f.harness.rebindSessionKey(new_key) catch |err| {
                 self.sessions.put(self.allocator, old_key, session) catch {
                     log.err("failed to restore live session after canonical key migration rollback", .{});
                 };
+                log.warn("failed to rebind freehand session key: {}", .{err});
                 self.allocator.free(new_key);
                 return;
             };
 
+            session.session_key = new_key;
+            if (session.owned_memory_session_id == null) {
+                session.agent.memory_session_id = session.session_key;
+            }
+            self.sessions.put(self.allocator, session.session_key, session) catch unreachable;
+
             // Regression: the dsh-native harness borrowed this slice, so
-            // freeing `old_key` below left it dangling and the next mapping
+            // freeing the old key below left it dangling and the next mapping
             // write hashed freed memory (or a restart under the canonical key
             // found no mapping at all).
             if (session.dsh_native) |*d| d.harness.rebindSessionKey(new_key);
@@ -7902,6 +8076,332 @@ test "dsh upstream turn error reaches the user instead of an empty reply" {
     const reply = try sm.processMessageStreaming("cli:main:dsh-upstream-error", "hello", null, null, null);
     defer testing.allocator.free(reply);
     try testing.expectEqualStrings("上游模型服务返回错误：upstream provider returned 429", reply);
+}
+
+// ── FreeHand session integration (agent.harness = "freehand") ──
+
+const FreehandFixture = struct {
+    tmp: std.testing.TmpDir,
+    base: []u8,
+    config_path: []u8,
+    cfg: Config,
+
+    fn init() !FreehandFixture {
+        var tmp = testing.tmpDir(.{});
+        errdefer tmp.cleanup();
+        const base = try std_compat.fs.Dir.wrap(tmp.dir).realpathAlloc(testing.allocator, ".");
+        errdefer testing.allocator.free(base);
+        const config_path = try std.fs.path.join(testing.allocator, &.{ base, "config.json" });
+        errdefer testing.allocator.free(config_path);
+        var cfg = testConfig();
+        cfg.workspace_dir = base;
+        cfg.config_path = config_path;
+        cfg.agent.harness = .freehand;
+        return .{ .tmp = tmp, .base = base, .config_path = config_path, .cfg = cfg };
+    }
+
+    fn deinit(self: *FreehandFixture) void {
+        testing.allocator.free(self.config_path);
+        testing.allocator.free(self.base);
+        self.tmp.cleanup();
+    }
+
+    fn manager(self: *FreehandFixture, provider: Provider, store: ?memory_mod.SessionStore) SessionManager {
+        var noop = observability.NoopObserver{};
+        return SessionManager.init(
+            testing.allocator,
+            &self.cfg,
+            provider,
+            &.{},
+            null,
+            noop.observer(),
+            store,
+            null,
+        );
+    }
+};
+
+test "freehand session dispatches turns through FreehandHarness" {
+    var fixture = try FreehandFixture.init();
+    defer fixture.deinit();
+    var provider = DshNativeScriptedProvider.init(testing.allocator, &.{
+        .{ .text = "freehand answer", .prompt_tokens = 10, .completion_tokens = 5 },
+    });
+    defer provider.deinit();
+    var sm = fixture.manager(provider.provider(), null);
+    defer sm.deinit();
+
+    const session = try sm.getOrCreate("cli:main:freehand-dispatch");
+    const f = &session.freehand.?;
+    try testing.expectEqual(config_types.HarnessKind.freehand, session.turnHarness().info().harness_kind);
+    try testing.expect(f.harness.opts.provider.ptr == provider.provider().ptr);
+    try testing.expect(f.harness.opts.policy == session.agent.policy);
+    try testing.expect(f.harness.opts.redactor == session.agent.redactor);
+    try testing.expectEqualStrings(session.agent.model_name, f.harness.opts.model);
+
+    const reply = try sm.processMessage("cli:main:freehand-dispatch", "hello", null);
+    defer testing.allocator.free(reply);
+    try testing.expectEqualStrings("freehand answer", reply);
+    try testing.expectEqual(@as(usize, 1), provider.chat_calls);
+    try testing.expectEqual(@as(usize, 0), session.agent.history.items.len);
+    try testing.expectEqual(@as(u64, 15), session.agent.total_tokens);
+    try testing.expectEqual(@as(u64, 1), f.usage_events);
+    const transcript_path = f.harness.store.?.transcript_path;
+    const transcript = try fs_compat.readFileAlloc(std_compat.fs.cwd(), testing.allocator, transcript_path, 1 << 20);
+    defer testing.allocator.free(transcript);
+    try testing.expect(std.mem.indexOf(u8, transcript, "freehand answer") != null);
+}
+
+test "freehand default harness remains dsh when agent.harness is omitted" {
+    var fixture = try FreehandFixture.init();
+    defer fixture.deinit();
+    var mock = MockProvider{ .response = "unused" };
+    var cfg = Config{
+        .workspace_dir = fixture.base,
+        .config_path = fixture.config_path,
+        .default_model = "test/mock-model",
+        .allocator = testing.allocator,
+    };
+    try testing.expectEqual(config_types.HarnessKind.dsh, cfg.agent.harness);
+    var sm = testSessionManager(testing.allocator, &mock, &cfg);
+    defer sm.deinit();
+
+    const session = try sm.getOrCreate("cli:main:default-dsh");
+    try testing.expect(session.dsh_native != null);
+    try testing.expect(session.freehand == null);
+    try testing.expectEqual(config_types.HarnessKind.dsh, session.turnHarness().info().harness_kind);
+}
+
+test "freehand new and clearSessionForReset remove the transcript and counters" {
+    var fixture = try FreehandFixture.init();
+    defer fixture.deinit();
+    var mem = try memory_mod.SqliteMemory.init(testing.allocator, ":memory:");
+    defer mem.deinit();
+    var provider = DshNativeScriptedProvider.init(testing.allocator, &.{
+        .{ .text = "before reset", .prompt_tokens = 10, .completion_tokens = 5 },
+        .{ .text = "after reset", .prompt_tokens = 10, .completion_tokens = 5 },
+    });
+    defer provider.deinit();
+    var sm = fixture.manager(provider.provider(), mem.sessionStore());
+    defer sm.deinit();
+
+    const key = "cli:main:freehand-reset";
+    const first = try sm.processMessage(key, "before", null);
+    defer testing.allocator.free(first);
+    const session = try sm.getOrCreate(key);
+    const transcript_path = try testing.allocator.dupe(u8, session.freehand.?.harness.store.?.transcript_path);
+    defer testing.allocator.free(transcript_path);
+    try testing.expect(try session.freehand.?.harness.store.?.exists());
+
+    const ack = try sm.processMessage(key, "/new", null);
+    defer testing.allocator.free(ack);
+    try testing.expectEqualStrings("Session cleared.", ack);
+    try testing.expectEqual(@as(usize, 1), provider.chat_calls);
+    try testing.expect(!try session.freehand.?.harness.store.?.exists());
+    try testing.expectEqual(@as(usize, 0), session.freehand.?.harness.store.?.items.items.len);
+    try testing.expectEqual(@as(u64, 0), session.freehand.?.reported_total_tokens);
+    try testing.expectEqual(@as(u64, 0), session.agent.total_tokens);
+    const entries = try mem.loadMessages(testing.allocator, key);
+    defer memory_mod.freeMessages(testing.allocator, entries);
+    try testing.expectEqual(@as(usize, 0), entries.len);
+
+    const second = try sm.processMessage(key, "after", null);
+    defer testing.allocator.free(second);
+    try testing.expectEqualStrings("after reset", second);
+    const transcript = try fs_compat.readFileAlloc(std_compat.fs.cwd(), testing.allocator, transcript_path, 1 << 20);
+    defer testing.allocator.free(transcript);
+    try testing.expect(std.mem.indexOf(u8, transcript, "before") == null);
+    try testing.expect(std.mem.indexOf(u8, transcript, "after reset") != null);
+
+    SessionManager.clearSessionForReset(session);
+    try testing.expect(!try session.freehand.?.harness.store.?.exists());
+    try testing.expectEqual(@as(usize, 0), session.freehand.?.harness.store.?.items.items.len);
+    try testing.expectEqual(@as(u64, 0), session.agent.total_tokens);
+}
+
+test "freehand session read_only policy blocks bash execution" {
+    var fixture = try FreehandFixture.init();
+    defer fixture.deinit();
+    var provider = DshNativeScriptedProvider.init(testing.allocator, &.{
+        .{ .tool_calls = &.{.{ .id = "call-1", .name = "bash", .arguments = "{\"command\":\"echo never\",\"description\":\"Print text\"}" }} },
+        .{ .text = "blocked" },
+    });
+    defer provider.deinit();
+    var sm = fixture.manager(provider.provider(), null);
+    defer sm.deinit();
+    var policy = SecurityPolicy{ .autonomy = .read_only };
+    sm.policy = &policy;
+
+    const key = "cli:main:freehand-read-only";
+    const session = try sm.getOrCreate(key);
+    try testing.expect(session.freehand.?.harness.opts.policy.? == &policy);
+    const reply = try sm.processMessage(key, "run", null);
+    defer testing.allocator.free(reply);
+    try testing.expectEqualStrings("blocked", reply);
+    try testing.expectEqual(@as(usize, 2), provider.chat_calls);
+    try testing.expect(std.mem.indexOf(u8, provider.users.items, "read-only") != null);
+}
+
+test "freehand session forwards allowed_paths to bash execution" {
+    if (comptime @import("builtin").os.tag == .windows) return error.SkipZigTest;
+    var fixture = try FreehandFixture.init();
+    defer fixture.deinit();
+    var provider = DshNativeScriptedProvider.init(testing.allocator, &.{
+        .{ .tool_calls = &.{.{ .id = "call-1", .name = "bash", .arguments = "{\"command\":\"pwd\",\"description\":\"Show workspace\"}" }} },
+        .{ .text = "allowed" },
+    });
+    defer provider.deinit();
+    const allowed = try testing.allocator.dupe(u8, fixture.base);
+    defer testing.allocator.free(allowed);
+    var cfg = fixture.cfg;
+    cfg.autonomy.allowed_paths = &.{allowed};
+    var noop = observability.NoopObserver{};
+    var sm = SessionManager.init(testing.allocator, &cfg, provider.provider(), &.{}, null, noop.observer(), null, null);
+    defer sm.deinit();
+
+    const key = "cli:main:freehand-allowed-paths";
+    const session = try sm.getOrCreate(key);
+    try testing.expectEqual(@as(usize, 1), session.agent.allowed_paths.len);
+    try testing.expectEqualStrings(fixture.base, session.freehand.?.harness.opts.allowed_paths[0]);
+
+    const reply = try sm.processMessage(key, "run", null);
+    defer testing.allocator.free(reply);
+    try testing.expectEqualStrings("allowed", reply);
+    try testing.expectEqual(@as(usize, 2), provider.chat_calls);
+    try testing.expect(std.mem.indexOf(u8, provider.users.items, "[exit 0,") != null);
+    try testing.expect(std.mem.indexOf(u8, provider.users.items, fixture.base) != null);
+}
+
+test "freehand session redacts PII in provider requests and transcript" {
+    var fixture = try FreehandFixture.init();
+    defer fixture.deinit();
+    var provider = DshNativeScriptedProvider.init(testing.allocator, &.{.{ .text = "ok" }});
+    defer provider.deinit();
+    var sm = fixture.manager(provider.provider(), null);
+    defer sm.deinit();
+
+    const key = "cli:main:freehand-redaction";
+    const session = try sm.getOrCreate(key);
+    const redactor = session.agent.redactor.?;
+    try testing.expect(session.freehand.?.harness.opts.redactor == redactor);
+    const reply = try sm.processMessage(key, "contact user@example.com", null);
+    defer testing.allocator.free(reply);
+    try testing.expectEqualStrings("ok", reply);
+    try testing.expect(std.mem.indexOf(u8, provider.users.items, "user@example.com") == null);
+    try testing.expect(std.mem.indexOf(u8, provider.users.items, "[EMAIL_") != null);
+    const transcript = try fs_compat.readFileAlloc(std_compat.fs.cwd(), testing.allocator, session.freehand.?.harness.store.?.transcript_path, 1 << 20);
+    defer testing.allocator.free(transcript);
+    try testing.expect(std.mem.indexOf(u8, transcript, "user@example.com") == null);
+    try testing.expect(std.mem.indexOf(u8, transcript, "[EMAIL_") != null);
+}
+
+test "freehand canonical key migration preserves the active transcript" {
+    var fixture = try FreehandFixture.init();
+    defer fixture.deinit();
+    var provider = DshNativeScriptedProvider.init(testing.allocator, &.{
+        .{ .text = "first answer" },
+        .{ .text = "second answer" },
+    });
+    defer provider.deinit();
+    var sm = fixture.manager(provider.provider(), null);
+    defer sm.deinit();
+
+    const legacy = "agent:main:telegram:group:-100123#topic:77";
+    const canonical = "agent:main:telegram:group:-100123:thread:77";
+    const first = try sm.processMessage(legacy, "first", null);
+    defer testing.allocator.free(first);
+    const session = try sm.getOrCreate(legacy);
+    const legacy_path = try testing.allocator.dupe(u8, session.freehand.?.harness.store.?.transcript_path);
+    defer testing.allocator.free(legacy_path);
+
+    sm.migrateLegacySessionKey(canonical, legacy);
+    const canonical_path = session.freehand.?.harness.store.?.transcript_path;
+    try testing.expect(!std.mem.eql(u8, legacy_path, canonical_path));
+    const migrated = try fs_compat.readFileAlloc(std_compat.fs.cwd(), testing.allocator, canonical_path, 1 << 20);
+    defer testing.allocator.free(migrated);
+    try testing.expect(std.mem.indexOf(u8, migrated, "first answer") != null);
+
+    const second = try sm.processMessage(canonical, "second", null);
+    defer testing.allocator.free(second);
+    const current = try fs_compat.readFileAlloc(std_compat.fs.cwd(), testing.allocator, canonical_path, 1 << 20);
+    defer testing.allocator.free(current);
+    try testing.expect(std.mem.indexOf(u8, current, "first answer") != null);
+    try testing.expect(std.mem.indexOf(u8, current, "second answer") != null);
+}
+
+test "freehand restore seeds the store while rows are alive and resumes disk state" {
+    var fixture = try FreehandFixture.init();
+    defer fixture.deinit();
+    var mem = try memory_mod.SqliteMemory.init(testing.allocator, ":memory:");
+    defer mem.deinit();
+    var provider = DshNativeScriptedProvider.init(testing.allocator, &.{
+        .{ .text = "first answer" },
+        .{ .text = "second answer" },
+    });
+    defer provider.deinit();
+    const key = "cli:main:freehand-restore";
+    try mem.saveMessage(key, "user", "seeded-user");
+    try mem.saveMessage(key, "assistant", "seeded-assistant");
+    var sm = fixture.manager(provider.provider(), mem.sessionStore());
+    var sm_live = true;
+    errdefer if (sm_live) sm.deinit();
+    const session = try sm.getOrCreate(key);
+    try testing.expectEqual(@as(usize, 2), session.freehand.?.harness.store.?.items.items.len);
+
+    const first = try sm.processMessage(key, "first", null);
+    defer testing.allocator.free(first);
+    const rows = try mem.loadMessages(testing.allocator, key);
+    defer memory_mod.freeMessages(testing.allocator, rows);
+    try testing.expectEqual(@as(usize, 4), rows.len);
+    try testing.expectEqualStrings("first", rows[2].content);
+
+    // A new manager resumes the FreeHand transcript instead of replaying the
+    // store window into native history or duplicating it in the transcript.
+    sm.deinit();
+    sm_live = false;
+    var restarted = fixture.manager(provider.provider(), mem.sessionStore());
+    defer restarted.deinit();
+    const resumed = try restarted.getOrCreate(key);
+    try testing.expectEqual(@as(usize, 0), resumed.agent.history.items.len);
+    try testing.expectEqual(@as(usize, 5), resumed.freehand.?.harness.store.?.items.items.len);
+    const seeded_seen = for (resumed.freehand.?.harness.store.?.items.items) |item| {
+        if (std.mem.eql(u8, item.object.get("content").?.string, "seeded-user")) break true;
+    } else false;
+    try testing.expect(seeded_seen);
+    const second = try restarted.processMessage(key, "second", null);
+    defer testing.allocator.free(second);
+    try testing.expectEqualStrings("second answer", second);
+    try testing.expectEqual(@as(usize, 2), provider.chat_calls);
+    const transcript = try fs_compat.readFileAlloc(std_compat.fs.cwd(), testing.allocator, resumed.freehand.?.harness.store.?.transcript_path, 1 << 20);
+    defer testing.allocator.free(transcript);
+    try testing.expectEqual(@as(usize, 1), std.mem.count(u8, transcript, "first answer"));
+}
+
+test "freehand session syncs model and reasoning slash commands" {
+    var fixture = try FreehandFixture.init();
+    defer fixture.deinit();
+    var provider = DshNativeScriptedProvider.init(testing.allocator, &.{.{ .text = "ok" }});
+    defer provider.deinit();
+    var sm = fixture.manager(provider.provider(), null);
+    defer sm.deinit();
+    const session = try sm.getOrCreate("cli:main:freehand-call-config");
+
+    const think = (try session.handleLocalCommand("/think high")).?;
+    defer testing.allocator.free(think);
+    const reasoning = (try session.handleLocalCommand("/reasoning on")).?;
+    defer testing.allocator.free(reasoning);
+    try testing.expectEqualStrings("high", session.freehand.?.harness.opts.reasoning_effort.?);
+    try testing.expectEqual(config_types.ReasoningMode.on, session.freehand.?.harness.opts.reasoning_mode);
+    const model = (try session.handleLocalCommand("/model test/next-model")).?;
+    defer testing.allocator.free(model);
+    try testing.expectEqualStrings("test/next-model", session.freehand.?.harness.opts.model);
+    try testing.expectEqualStrings(session.agent.model_name, session.freehand.?.model);
+
+    const reply = try sm.processMessage("cli:main:freehand-call-config", "hello", null);
+    defer testing.allocator.free(reply);
+    try testing.expectEqualStrings("test/next-model", provider.last_model.?);
+    try testing.expectEqualStrings("high", provider.last_reasoning_effort.?);
+    try testing.expectEqual(@as(?bool, true), provider.last_include_reasoning);
 }
 
 // ── dsh in-process integration (agent.harness = "dsh", alias "dsh-native") ──

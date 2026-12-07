@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Optional `agent.harness = "freehand"` engine adapted from Microsoft FreeHand: minimal prompt, one policy-governed `bash` tool, per-turn usage/cost meter, and a validated, secret-redacted model-editable transcript. `dsh` remains the default.
+
 - in-process dsh engine: model-visible text and tool-error classes re-anchored
   to `dsh-v0.2.3-alpha.3`. The `read` guidance now names `sed`, `head` and
   `tail` and the line-range wording; every custom argument check (`read`,

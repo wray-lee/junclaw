@@ -215,8 +215,12 @@ NullClaw 内置了原生的 Anthropic provider，可直接连接 Anthropic API�
 
 ### `agent.harness`
 
-- 选择新建会话使用的回合引擎，可选值为 `dsh`（默认，进程内）、`native` 和 `dsh-sidecar`（DeepSeek-Harness sidecar）。省略该键即保持 `dsh`；`dsh-native` 作为 `dsh` 的别名继续接受，保存配置时统一写为 `dsh`。
+- 选择新建会话使用的回合引擎，可选值为 `dsh`（默认，进程内）、`native`、`dsh-sidecar`（DeepSeek-Harness sidecar）和 `freehand`（Microsoft FreeHand 极简引擎）。省略该键即保持 `dsh`；`dsh-native` 作为 `dsh` 的别名继续接受，保存配置时统一写为 `dsh`。
 - `dsh` 是用 Zig 重写、在 nullclaw 进程内运行的实现，不需要构建开关，也不需要 `NULLCLAW_DSH_BIN`，由下面一组 `agent.dsh_*` 键配置。`native` 保留原来的引擎。两者互不改变对方路径。
+- `freehand` 为 opt-in，默认仍为 `dsh`。它使用约 200 词的 [Microsoft FreeHand](https://github.com/microsoft/FreeHand) 极简 prompt，只暴露一个 `bash` 工具。该工具仍受 junclaw 的 `security`/`autonomy` 策略、`allowed_commands` 检查和工作区边界约束，通过 POSIX `sh` 运行，Windows 上不可用。
+- 每个 turn 会追加一行 `[harness]` meter，包含 turn 序号、context 大小（已知时附 context window）、累计输入/输出 token、估算成本（model 没有已知价格时该字段省略）以及耗时。模型可编辑 `<配置目录>/freehand-sessions/<session>/transcript.json`；修改会经过校验、原子写入和磁盘 secret redaction。只要 provider 拒绝一个待接受的编辑，harness 就恢复 `transcript.last_good.json` 并重试一次；rate limit、超时、认证和网络这类瞬时错误会保留编辑，因为这些错误与编辑内容无关。
+- FreeHand 图片必须是 base64 `data:image/png`、`jpeg`、`gif` 或 `webp` content part（`image_url` 或 `input_image`）。整个 transcript 上限 4 MiB，因此更大的 base64 内容会先在这一步被拒绝；单张解码后的图片另有 5 MiB 上限。remote URL 和其他 MIME 类型会被拒绝。vision model 收到图片字节，非 vision model 收到省略提示。
+- 上游 FreeHand 推荐 frontier model。能力较弱的 model 可能更适合 `dsh` 或 `native`；需要更小的 prompt 和由模型管理 context 时再选择 `freehand`。
 - `dsh-sidecar` 通过 Remote API 驱动 DeepSeek-Harness 的 Node sidecar，需要以 `-Dharness_dsh=true` 构建的二进制。默认构建会忽略该值、记录一条警告并继续使用 native 引擎，绝不会启动 dsh sidecar。旧配置里用 `"dsh"` 表示 sidecar 的，必须改为 `"dsh-sidecar"`。
 - 在 `-Dharness_dsh=true` 构建中，整个进程共用一个 dsh sidecar，并在第一个 sidecar 回合惰性启动，启动过程不在会话表锁内。因此会话创建保持很快，所有 `dsh-sidecar` 会话共用同一个 sidecar。
 - `NULLCLAW_DSH_BIN` 必须指向 dsh 的 `lib/bin.js`。未设置或 sidecar 启动失败时，该回合返回错误（呈现给用户），下一个回合会重试启动。sidecar 使用配置的 agent 工作目录，profile 保存在 `<配置目录>/.dsh`，每个会话的 dsh 会话 id 持久化到 `<配置目录>/dsh-sessions/`。
@@ -235,7 +239,7 @@ NullClaw 内置了原生的 Anthropic provider，可直接连接 Anthropic API�
 
 ### `agent.dsh_*`（进程内 dsh 引擎）
 
-以下键只对 `agent.harness` 为 `dsh`（或别名 `dsh-native`）的会话生效；`native` 和 `dsh-sidecar` sidecar 会忽略它们。
+以下键只对 `agent.harness` 为 `dsh`（或别名 `dsh-native`）的会话生效；`native`、`freehand` 和 `dsh-sidecar` sidecar 会忽略它们。
 
 - `agent.dsh_home`（字符串，默认 `<配置目录>/.dsh`）：dsh home 根目录。会话 JSONL 日志放在它下面；会话键映射放在 `agent.dsh_session_dir` 下。
 - `agent.dsh_session_dir`（字符串，默认 `<配置目录>/dsh-sessions`）：每个宿主会话键对应的 dsh 会话 id 的持久化目录。

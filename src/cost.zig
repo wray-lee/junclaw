@@ -66,14 +66,19 @@ pub const pricing_table = [_]struct { []const u8, ModelPricing }{
     .{ "claude-3-haiku", .{ .input_usd_per_1m = 0.25, .output_usd_per_1m = 1.25 } },
 };
 
-pub fn resolvePricing(model: []const u8) ModelPricing {
+/// Table pricing only; null means the model has no known price.
+pub fn knownPricing(model: []const u8) ?ModelPricing {
     for (pricing_table) |entry| {
         if (std.ascii.indexOfIgnoreCase(model, entry[0]) != null) {
             return entry[1];
         }
     }
+    return null;
+}
+
+pub fn resolvePricing(model: []const u8) ModelPricing {
     // Default/fallback pricing (conservative estimate for unknown models)
-    return .{ .input_usd_per_1m = 0.50, .output_usd_per_1m = 1.50 };
+    return knownPricing(model) orelse .{ .input_usd_per_1m = 0.50, .output_usd_per_1m = 1.50 };
 }
 
 /// Time period for cost aggregation.
