@@ -8243,6 +8243,7 @@ test "freehand session read_only policy blocks bash execution" {
 }
 
 test "freehand session forwards allowed_paths to bash execution" {
+    if (comptime @import("builtin").os.tag == .windows) return error.SkipZigTest;
     var fixture = try FreehandFixture.init();
     defer fixture.deinit();
     var provider = DshNativeScriptedProvider.init(testing.allocator, &.{
