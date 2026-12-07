@@ -47,6 +47,8 @@ fn defaultClock() i64 {
 
 /// One ReAct loop, one bash tool, and one model-editable JSON transcript.
 /// The instance must remain at a stable address for the port VTable.
+const empty_reply_note = "[harness] your previous reply was empty. Reply to the user, or call a tool if work remains.";
+
 pub const FreehandHarness = struct {
     allocator: std.mem.Allocator,
     opts: Options,
@@ -184,6 +186,7 @@ pub const FreehandHarness = struct {
         try store.save(!store.edited_pending);
         var iterations: usize = 0;
         var retried_edit = false;
+        var retried_empty = false;
         while (iterations < self.opts.max_tool_iterations) {
             if (self.interrupted.load(.acquire)) return self.result("", .interrupted, iterations);
             if (try store.loadIfEdited(allocator)) |note| try store.appendNote(note);
@@ -238,6 +241,18 @@ pub const FreehandHarness = struct {
             }
             if (response.tool_calls.len == 0) {
                 try self.finishRound(allocator);
+                // Regression: an empty completion (gemini-flash after a tool
+                // round) ended the turn with a blank reply. Nudge once like the
+                // native loop, then fail loudly instead of sending nothing.
+                if (!response.truncated and std.mem.trim(u8, response.content orelse "", " \t\r\n").len == 0) {
+                    if (!retried_empty and iterations < self.opts.max_tool_iterations) {
+                        retried_empty = true;
+                        try store.appendNote(empty_reply_note);
+                        try store.save(!store.edited_pending);
+                        continue;
+                    }
+                    return error.NoResponseContent;
+                }
                 return self.result(response.content orelse "", .completed, iterations);
             }
             for (response.tool_calls, 0..) |call, call_index| {
@@ -1097,4 +1112,30 @@ test "freehand completes parallel tool calls in a tool loop" {
     try std.testing.expectEqualStrings("finished", result.reply);
     try std.testing.expect(std.mem.indexOf(u8, mock.request(1), "one") != null);
     try std.testing.expect(std.mem.indexOf(u8, mock.request(1), "two") != null);
+}
+
+test "freehand nudges once after an empty reply" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const root = try testRoot(&tmp);
+    defer std.testing.allocator.free(root);
+    var mock = MockProvider{ .responses = &.{ .{ .text = " \n" }, .{ .text = "done" } } };
+    var engine = FreehandHarness.init(std.testing.allocator, .{ .provider = mock.provider(), .data_root = root, .model = "test-model" });
+    defer engine.harness().deinit(std.testing.allocator);
+    const result = try engine.harness().runTurn(.{ .user_message = "hello", .session_key = "session", .workspace_dir = root });
+    defer std.testing.allocator.free(result.reply);
+    try std.testing.expectEqualStrings("done", result.reply);
+    try std.testing.expect(std.mem.indexOf(u8, mock.request(1), empty_reply_note) != null);
+}
+
+test "freehand fails a turn that stays empty after the nudge" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const root = try testRoot(&tmp);
+    defer std.testing.allocator.free(root);
+    var mock = MockProvider{ .responses = &.{.{ .text = "" }} };
+    var engine = FreehandHarness.init(std.testing.allocator, .{ .provider = mock.provider(), .data_root = root, .model = "test-model" });
+    defer engine.harness().deinit(std.testing.allocator);
+    try std.testing.expectError(error.NoResponseContent, engine.harness().runTurn(.{ .user_message = "hello", .session_key = "session", .workspace_dir = root }));
+    try std.testing.expectEqual(@as(usize, 2), mock.calls);
 }
