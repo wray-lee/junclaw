@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- `main-lightpanda` image: Lightpanda 1.0.2 -> 1.0.7 (pinned SHA-256 per architecture; the ten allowlisted MCP tools are unchanged, the full `tools/list` grew to 40 tools, about 50 KB).
+
 ### Added
 
 - Optional `agent.harness = "freehand"` engine adapted from Microsoft FreeHand: minimal prompt, one policy-governed `bash` tool, per-turn usage/cost meter, and a validated, secret-redacted model-editable transcript. `dsh` remains the default.

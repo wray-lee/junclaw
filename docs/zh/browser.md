@@ -296,7 +296,7 @@ junclaw 以额外的 `main-lightpanda` 镜像变体发布这条路线。
 ### 变体包含什么
 
 - 追加式 `lightpanda` Dockerfile target；release target 保持不变。
-- Lightpanda 1.0.2 官方 glibc 二进制，按架构下载，并在构建时用固定的 SHA-256
+- Lightpanda 1.0.7 官方 glibc 二进制，按架构下载，并在构建时用固定的 SHA-256
   校验。
 - 供 Lightpanda 使用的 Debian 13 运行时，加上正常构建出的静态 musl junclaw
   二进制。
@@ -350,7 +350,7 @@ agent 看到的工具名是 `mcp_lightpanda_<tool>`（例如 `mcp_lightpanda_got
 
 ### Lightpanda 工具白名单与 token 成本
 
-Lightpanda 1.0.2 的完整 `tools/list` 约 39 KB，约合 1 万 token。注册全部工具
+Lightpanda 1.0.7 的完整 `tools/list` 约 50 KB（40 个工具），约合 1.3 万 token。注册全部工具
 会让每次模型请求都带上这份载荷。上面的白名单只保留以下十个 schema：
 
 | 工具 | 用途 |
@@ -418,7 +418,7 @@ Lightpanda 1.0.2 的完整 `tools/list` 约 39 KB，约合 1 万 token。注册�
 ### Lightpanda 安全模型
 
 - **内网与 SSRF。** `--block-private-networks` 上游默认 false；推荐配置会开启。
-  Lightpanda 在 DNS 解析后拒绝发往私有/内部地址的页面请求。1.0.2 实测包含
+  Lightpanda 在 DNS 解析后拒绝发往私有/内部地址的页面请求。1.0.7 实测包含
   loopback：开启后访问 `http://127.0.0.1:<port>/` 和
   `http://localhost:<port>/` 都会以 `CouldntConnect` 失败；不开启则本地页面
   可以加载。该标记不拦 stdio MCP 传输，`--port` 模式下的 MCP `initialize`
@@ -428,14 +428,14 @@ Lightpanda 1.0.2 的完整 `tools/list` 约 39 KB，约合 1 万 token。注册�
     `-::1/128`）。去掉主开关会放行其余所有内网（RFC 1918、link-local、
     CGNAT、Docker 与宿主机管理接口）；负 CIDR 只要比 `/32` 宽，就会重新打开
     对应整段网络。使用一次性配置，并且绝不要用它访问不可信页面。
-- **云元数据。** 1.0.2 实测 `169.254.169.254` 在开启
+- **云元数据。** 1.0.7 实测 `169.254.169.254` 在开启
   `--block-private-networks` 时会被拒绝，所以默认配置省略冗余的
   `--block-cidrs 169.254.169.254/32`；上面的 loopback 例外保留主开关，
   元数据地址同样被拦住。IPv6 元数据网段未单独实测；在暴露 IPv6 元数据的
   云上按需补充 CIDR。
-- **遥测。** Lightpanda 1.0.2 默认收集使用遥测，可用
-  `LIGHTPANDA_DISABLE_TELEMETRY=true` 关闭。镜像已设置该变量。对镜像内二进制
-  实测：默认环境会向 Lightpanda 遥测端点发送 DNS 与 TLS 流量；使用镜像环境
+- **遥测。** Lightpanda 1.0.7 默认收集使用遥测，可用
+  `LIGHTPANDA_DISABLE_TELEMETRY=true` 关闭。镜像已设置该变量。1.0.2 上
+  实测（1.0.7 仍读取该变量）：默认环境会向 Lightpanda 遥测端点发送 DNS 与 TLS 流量；使用镜像环境
   变量后，`fetch`、`serve`、`mcp` 均未产生遥测包。在镜像外直接运行二进制时
   要自己设置。
 - **非 root。** 容器以 uid/gid 65534 运行。
@@ -443,9 +443,9 @@ Lightpanda 1.0.2 的完整 `tools/list` 约 39 KB，约合 1 万 token。注册�
   保存（`--cookie-jar`）cookie 都会扩大泄露面；只在确有需要时开启。
 - **不可信的页面内容。** 网页可能包含 prompt injection 文本。保持工具白名单
   精简；抓不可信站点时不要加入 `evaluate`。
-- **AGPL-3.0。** Lightpanda 以 AGPL-3.0 授权。镜像分发官方、未修改的 1.0.2
+- **AGPL-3.0。** Lightpanda 以 AGPL-3.0 授权。镜像分发官方、未修改的 1.0.7
   二进制。合规材料在 `/usr/share/doc/lightpanda/`：`AGPL-3.0.txt` 为完整
-  许可证，`NOTICE.txt` 含版本、1.0.2 tag 的源码地址、未修改声明，以及各架构
+  许可证，`NOTICE.txt` 含版本、1.0.7 tag 的源码地址、未修改声明，以及各架构
   的 SHA-256。junclaw 自身仍是 MIT。镜像是两个独立程序的聚合：Lightpanda
   没有链接进 junclaw，也不会改变 junclaw 的许可。若你修改 Lightpanda，AGPL
   的源码提供义务适用于你修改后的二进制；本镜像未做修改。
@@ -473,7 +473,7 @@ services:
   - `latest` 仍指向瘦 release 镜像；浏览器变体需显式选用。
 - CI 构建并校验 `linux/amd64`。Dockerfile 里有 aarch64 二进制的哈希，但
   arm64 镜像尚未构建或测试。
-- 在镜像外运行 junclaw 时，请自行安装 Lightpanda 1.0.2 二进制并把
+- 在镜像外运行 junclaw 时，请自行安装 Lightpanda 1.0.7 二进制并把
   `lightpanda` 放到 `PATH`。
 
 ## 相关页面
