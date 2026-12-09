@@ -259,7 +259,7 @@ Example:
 
 ### `agent.dsh_*` (in-process dsh engine)
 
-These keys only affect sessions whose `agent.harness` is `dsh` (or the `dsh-native` alias); `native`, `freehand`, and the `dsh-sidecar` sidecar ignore them.
+These keys only affect sessions whose `agent.harness` is `dsh` (or the `dsh-native` alias); `native`, `freehand`, and the `dsh-sidecar` sidecar ignore them. The built-in `dsh` engine's model-visible text and retry behavior now align with `dsh-v0.2.3-alpha.4`: a tool call whose arguments are not valid JSON is retried before execution up to 5 times; the `dsh-sidecar` sidecar stays pinned to `0.2.1-rc.2`.
 
 - `agent.dsh_home` (string, default `<config dir>/.dsh`): dsh home root. Session JSONL logs live under it; the session-key mapping lives under `agent.dsh_session_dir`.
 - `agent.dsh_session_dir` (string, default `<config dir>/dsh-sessions`): where each host session key's dsh session id is persisted.

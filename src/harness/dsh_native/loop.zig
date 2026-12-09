@@ -1140,6 +1140,7 @@ const Harness = struct {
     pre_kind_once: bool = false,
     pre_hook: ?*const fn (h: *Harness) void = null,
     on_event: ?*const fn (h: *Harness, attempt: usize, index: usize) void = null,
+    abort_on_assistant_attempt: bool = false,
     on_start: ?*const fn (h: *Harness) void = null,
     begin_error: ?anyerror = null,
     begin_errors: []const ?anyerror = &.{},
@@ -1297,6 +1298,7 @@ fn emitEvent(context: *anyopaque, event: Event) anyerror!u64 {
                 .interrupted = payload.settlement.interrupted,
                 .finish = payload.settlement.finish,
             };
+            if (h.abort_on_assistant_attempt) h.loop.?.abort(.user);
         },
         .assistant_closer => |payload| {
             record = .{
@@ -2583,6 +2585,34 @@ test "abort during an invalid tool-argument attempt does not retry" {
     try testing.expect(isTag(reasonOf(outcome), .aborted));
     try testing.expectEqual(@as(usize, 1), h.requests.items.len);
     try testing.expectEqual(@as(usize, 0), h.dispatches);
+    try testing.expectEqual(@as(usize, 0), h.count(.llm_retry));
+    try testing.expectEqual(@as(usize, 0), h.count(.llm_retry_started));
+}
+
+test "abort landing while the invalid-argument attempt settles does not retry" {
+    // Regression: an abort landing during emit(.assistant_attempt) (after the
+    // stream-pump abort check, before the :825 guard) used to schedule an
+    // llm_retry and issue a second request instead of returning .aborted.
+    var h = Harness.init(std.testing.allocator);
+    defer h.deinit();
+    var loop = try newLoop(&h, testConfig());
+    h.loop = &loop;
+    defer loop.deinit();
+
+    h.abort_on_assistant_attempt = true;
+
+    const bad = [_]types.ToolCall{
+        .{ .id = "call-bad", .name = "tool-a", .arguments = "not-json" },
+    };
+    const bad_events = [_]stream.Event{.{ .done = .{ .finish = .tool_calls, .tool_calls = &bad } }};
+    try h.script(&.{Harness.attempt(&bad_events)});
+    try steerText(&h, &loop, "m1", "go");
+
+    const outcome = try loop.runTurn();
+    try testing.expect(isTag(reasonOf(outcome), .aborted));
+    try testing.expectEqual(@as(usize, 1), h.requests.items.len);
+    try testing.expectEqual(@as(usize, 0), h.dispatches);
+    try testing.expectEqual(@as(usize, 1), h.count(.assistant_attempt));
     try testing.expectEqual(@as(usize, 0), h.count(.llm_retry));
     try testing.expectEqual(@as(usize, 0), h.count(.llm_retry_started));
 }

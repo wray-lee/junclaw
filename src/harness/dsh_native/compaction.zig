@@ -1399,3 +1399,20 @@ test "summary output must be text-only, non-blank, and smaller than the span" {
         .trigger = .manual,
     }, .{ .call = OversizedSummary.call }));
 }
+
+test "alpha.4 compaction instruction matches the generated root record" {
+    // Regression: alpha.4 rewrote COMPACTION_INSTRUCTION; a stale generated
+    // copy would drift from the root manifest record (content + hash).
+    try testing.expect(std.mem.indexOf(u8, compaction_text.instruction, "CONTEXT CHECKPOINT COMPACTION") != null);
+    try testing.expectEqual(@as(usize, 665), compaction_text.instruction.len);
+    var found = false;
+    for (generated.sources) |source| {
+        if (!std.mem.eql(u8, source.id, "compaction.instruction")) continue;
+        found = true;
+        try testing.expectEqualStrings(compaction_text.instruction, source.content);
+        try testing.expectEqualStrings("1ae7e26f69afaf696dc64931ef12b99a0dc0be0cbce6a50e251e9cf0e6e0d57e", source.content_sha256);
+        try testing.expectEqual(@as(u32, 36), source.line_start);
+        try testing.expectEqual(@as(u32, 48), source.line_end);
+    }
+    try testing.expect(found);
+}

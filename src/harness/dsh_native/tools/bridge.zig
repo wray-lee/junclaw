@@ -177,11 +177,12 @@ fn retain(allocator: Allocator, spill_dir: []const u8, name: []const u8, text: [
     // Never hand the model a split code point.
     while (start < text.len and (text[start] & 0xC0) == 0x80) start += 1;
     const spill_path = writeSpill(allocator, spill_dir, name, text) catch null;
-    const notice = try std.fmt.allocPrint(allocator, render.bash.output_truncated, .{
+    if (text[start..].len == 0) return std.fmt.allocPrint(allocator, render.bash.output_truncated, .{
         spill_path orelse "(unavailable)",
     });
-    if (text[start..].len == 0) return notice;
-    return std.fmt.allocPrint(allocator, "{s}\n{s}", .{ text[start..], notice });
+    return std.fmt.allocPrint(allocator, "{s}\n" ++ render.bash.output_truncated, .{
+        text[start..], spill_path orelse "(unavailable)",
+    });
 }
 
 fn writeSpill(allocator: Allocator, spill_dir: []const u8, name: []const u8, text: []const u8) ![]const u8 {

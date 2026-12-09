@@ -461,11 +461,12 @@ fn render(allocator: Allocator, args: Args, outcome: Outcome) ![]const u8 {
 
 fn streamText(allocator: Allocator, stream: Stream) ![]const u8 {
     if (!stream.truncated) return stream.text;
-    const notice = try std.fmt.allocPrint(allocator, generated.bash.output_truncated, .{
+    if (stream.text.len == 0) return std.fmt.allocPrint(allocator, generated.bash.output_truncated, .{
         stream.spill_path orelse "(unavailable)",
     });
-    if (stream.text.len == 0) return notice;
-    return std.fmt.allocPrint(allocator, "{s}\n{s}", .{ stream.text, notice });
+    return std.fmt.allocPrint(allocator, "{s}\n" ++ generated.bash.output_truncated, .{
+        stream.text, stream.spill_path orelse "(unavailable)",
+    });
 }
 
 /// One newline between the body and the first marker, then between markers
