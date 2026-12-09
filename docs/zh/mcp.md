@@ -1,6 +1,6 @@
 # MCP（模型上下文协议）
 
-NullClaw 支持 [Model Context Protocol](https://modelcontextprotocol.io/)，通过外部工具和服务扩展 agent 能力。
+Junclaw 支持 [Model Context Protocol](https://modelcontextprotocol.io/)，通过外部工具和服务扩展 agent 能力。
 
 ## 传输方式
 
@@ -9,7 +9,7 @@ NullClaw 支持 [Model Context Protocol](https://modelcontextprotocol.io/)，通
 
 ## 配置
 
-在 `~/.nullclaw/config.json` 的 `mcp_servers` 下添加：
+在 `~/.junclaw/config.json` 的 `mcp_servers` 下添加：
 
 ```json
 {
@@ -67,9 +67,9 @@ NullClaw 支持 [Model Context Protocol](https://modelcontextprotocol.io/)，通
 
 ## 工作原理
 
-启动时，nullclaw 连接每个 MCP 服务器，执行 `initialize` 握手，通过 `tools/list` 发现工具，以 `mcp_<服务器>_<工具>` 前缀暴露给 agent。
+启动时，junclaw 连接每个 MCP 服务器，执行 `initialize` 握手，通过 `tools/list` 发现工具，以 `mcp_<服务器>_<工具>` 前缀暴露给 agent。
 
-工具发现仅在启动时执行一次，重启 nullclaw 以加载新工具。
+工具发现仅在启动时执行一次，重启 junclaw 以加载新工具。
 
 ## 安全
 

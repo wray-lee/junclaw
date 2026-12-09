@@ -2,6 +2,7 @@ const std = @import("std");
 const std_compat = @import("compat");
 const config_mod = @import("config.zig");
 const config_paths = @import("config_paths.zig");
+const env_compat = @import("env_compat.zig");
 const platform = @import("platform.zig");
 
 pub const MutationAction = enum {
@@ -12,7 +13,7 @@ pub const MutationAction = enum {
 pub const MutationOptions = struct {
     apply: bool = false,
     /// Explicit config file for embedded runtimes and tests; null uses the
-    /// normal NULLCLAW_HOME/default resolution.
+    /// normal JUNCLAW_HOME/NULLCLAW_HOME/default resolution.
     config_path: ?[]const u8 = null,
 };
 
@@ -77,10 +78,11 @@ pub fn freeMutationResult(allocator: std.mem.Allocator, result: *MutationResult)
     if (result.backup_path) |p| allocator.free(p);
 }
 
-fn defaultConfigDir(allocator: std.mem.Allocator, nullclaw_home_override: ?[]const u8) ![]u8 {
+fn defaultConfigDir(allocator: std.mem.Allocator, config_home_override: ?[]const u8) ![]u8 {
+    if (config_home_override) |dir| return allocator.dupe(u8, dir);
     const home = try platform.getHomeDir(allocator);
     defer allocator.free(home);
-    return config_paths.defaultConfigDirFromInputs(allocator, nullclaw_home_override, home);
+    return config_paths.defaultConfigDirForHome(allocator, home);
 }
 
 fn defaultConfigPathFromDir(allocator: std.mem.Allocator, config_dir: []const u8) ![]u8 {
@@ -88,13 +90,10 @@ fn defaultConfigPathFromDir(allocator: std.mem.Allocator, config_dir: []const u8
 }
 
 pub fn defaultConfigPath(allocator: std.mem.Allocator) ![]u8 {
-    const nullclaw_home = std_compat.process.getEnvVarOwned(allocator, "NULLCLAW_HOME") catch |err| switch (err) {
-        error.EnvironmentVariableNotFound => null,
-        else => return err,
-    };
-    defer if (nullclaw_home) |config_dir| allocator.free(config_dir);
+    const config_home = try env_compat.getEnvVarOwned(allocator, "JUNCLAW_HOME", "NULLCLAW_HOME");
+    defer if (config_home) |config_dir| allocator.free(config_dir);
 
-    const config_dir = try defaultConfigDir(allocator, nullclaw_home);
+    const config_dir = try defaultConfigDir(allocator, config_home);
     defer allocator.free(config_dir);
 
     return try defaultConfigPathFromDir(allocator, config_dir);

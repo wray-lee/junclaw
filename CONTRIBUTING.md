@@ -1,6 +1,6 @@
-# Contributing to NullClaw
+# Contributing to Junclaw
 
-Thanks for contributing to NullClaw.
+Thanks for contributing to Junclaw.
 
 For detailed contributor workflows, validation expectations, and PR preparation, see [`docs/en/development.md`](docs/en/development.md) ([中文](docs/zh/development.md)).
 

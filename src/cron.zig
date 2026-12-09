@@ -4064,7 +4064,7 @@ test "tick reschedules anchored recurring job using cron expression" {
 // Regression: #691 — NULLCLAW_HOME must override the HOME-based fallback.
 test "resolveConfigDir prefers NULLCLAW_HOME override" {
     const allocator = std.testing.allocator;
-    const dir = try config_paths.defaultConfigDirFromInputs(allocator, "test-nullclaw-data", "ignored-home");
+    const dir = try config_paths.defaultConfigDirFromInputs(allocator, "test-nullclaw-data", "ignored-home", false, false);
     defer allocator.free(dir);
     try std.testing.expectEqualStrings("test-nullclaw-data", dir);
 }
@@ -4072,7 +4072,7 @@ test "resolveConfigDir prefers NULLCLAW_HOME override" {
 // Regression: #691 — without NULLCLAW_HOME, cron.zig must use HOME/.nullclaw.
 test "resolveConfigDir falls back to HOME/.nullclaw when NULLCLAW_HOME unset" {
     const allocator = std.testing.allocator;
-    const dir = try config_paths.defaultConfigDirFromInputs(allocator, null, "test-home");
+    const dir = try config_paths.defaultConfigDirFromInputs(allocator, null, "test-home", false, true);
     defer allocator.free(dir);
 
     const expected = try std_compat.fs.path.join(allocator, &.{ "test-home", ".nullclaw" });
@@ -4094,7 +4094,7 @@ test "cronJsonPath appends cron.json to resolved config dir" {
 }
 
 test "resolveConfigDir reports missing home when no config directory inputs exist" {
-    try std.testing.expectError(error.HomeDirNotFound, config_paths.defaultConfigDirFromInputs(std.testing.allocator, null, null));
+    try std.testing.expectError(error.HomeDirNotFound, config_paths.defaultConfigDirFromInputs(std.testing.allocator, null, null, false, false));
 }
 
 test "buildJobsJson serializes cron jobs for CLI read-side" {

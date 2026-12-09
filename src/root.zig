@@ -7,6 +7,7 @@
 
 // Shared utilities
 pub const json_util = @import("json_util.zig");
+pub const env_compat = @import("env_compat.zig");
 pub const admin_output = @import("admin_output.zig");
 pub const fs_compat = @import("fs_compat.zig");
 pub const http_util = @import("http_util.zig");

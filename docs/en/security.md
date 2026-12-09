@@ -1,12 +1,12 @@
 # Security
 
-NullClaw follows secure-by-default behavior: local bind by default, pairing auth, sandbox isolation, and least privilege.
+Junclaw follows secure-by-default behavior: local bind by default, pairing auth, sandbox isolation, and least privilege.
 
 ## Page Guide
 
 **Who this page is for**
 
-- Operators hardening a local or tunneled NullClaw deployment
+- Operators hardening a local or tunneled Junclaw deployment
 - Reviewers checking whether config or runtime changes widen trust boundaries
 - Contributors touching gateway, tool, sandbox, or exposure-sensitive paths
 
@@ -37,7 +37,7 @@ NullClaw follows secure-by-default behavior: local bind by default, pairing auth
 
 ## Privacy Redaction Boundary
 
-When PII redaction is enabled, NullClaw replaces detected sensitive values with
+When PII redaction is enabled, Junclaw replaces detected sensitive values with
 deterministic placeholders such as `[EMAIL_1]`, `[PHONE_1]`, or `[CARD_1]`
 before provider calls, local session persistence, memory autosave, diagnostics,
 and vector embedding sync.
@@ -60,13 +60,13 @@ this boundary unless another tool extracts them as text first.
 
 ## Governed Memory Workflows
 
-Use `nullclaw memory export-jsonl` when memory needs to become a DS artifact.
+Use `junclaw memory export-jsonl` when memory needs to become a DS artifact.
 The command emits JSONL with a stable schema and excludes bootstrap/autosave
 internal entries by default. Content is PII-redacted by default. Use
 `--include-pii` only when exporting inside a trusted local boundary; the older
 `--redact-pii` flag is still accepted as a compatibility no-op.
 
-Use `nullclaw memory hygiene-report` before cleanup work. The command is always
+Use `junclaw memory hygiene-report` before cleanup work. The command is always
 a dry run: it reports exact and normalized duplicate groups without deleting,
 rewriting, or reindexing memory entries.
 
@@ -178,7 +178,7 @@ These settings significantly widen trust boundaries and should be used only in c
 
 ## Workspace Secret Audit
 
-`nullclaw workspace audit` scans the workspace, a staged Git diff, or a Git revision range for likely secret leaks. Detection runs entirely on the local machine and emits findings in a stable JSON shape suitable for CI integration.
+`junclaw workspace audit` scans the workspace, a staged Git diff, or a Git revision range for likely secret leaks. Detection runs entirely on the local machine and emits findings in a stable JSON shape suitable for CI integration.
 
 ### What is detected
 
@@ -228,7 +228,7 @@ To pin audit triage to a smaller/local model without changing the normal agent m
 
 This config does not enable external LLM calls by itself; the operator still has to pass `--llm-triage external`. CLI flags `--llm-provider`, `--llm-model`, and `--llm-max-calls` override these config values for a single run. Unknown provider names are rejected unless that provider has an explicit `models.providers.<name>.base_url`, so a typo cannot silently route audit envelopes through a fallback provider.
 
-Every `external` request is appended to `<config-dir>/audit-log.jsonl`. NullClaw writes a `sent` event containing the envelope before the LLM call, then a `verdict` event keyed by `envelope_hash` after the response. The log is append-only and intended for after-the-fact verification of what metadata was sent.
+Every `external` request is appended to `<config-dir>/audit-log.jsonl`. Junclaw writes a `sent` event containing the envelope before the LLM call, then a `verdict` event keyed by `envelope_hash` after the response. The log is append-only and intended for after-the-fact verification of what metadata was sent.
 
 ### Operator notes
 

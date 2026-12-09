@@ -9,6 +9,7 @@ const onboard = @import("onboard.zig");
 const channel_catalog = @import("channel_catalog.zig");
 const config_mod = @import("config.zig");
 const config_paths = @import("config_paths.zig");
+const env_compat = @import("env_compat.zig");
 const Config = config_mod.Config;
 
 const WizardAnswers = struct {
@@ -20,7 +21,7 @@ const WizardAnswers = struct {
     autonomy: ?[]const u8 = null,
     gateway_port: ?u16 = null,
     /// Override config/workspace directory (used by nullhub for instance isolation).
-    /// Falls back to NULLCLAW_HOME env, then ~/.nullclaw/.
+    /// Falls back to JUNCLAW_HOME/NULLCLAW_HOME env, then the default config dir.
     home: ?[]const u8 = null,
 };
 
@@ -499,10 +500,10 @@ pub fn run(allocator: std.mem.Allocator, args: []const []const u8) !void {
     ) catch null;
     defer if (raw_parsed) |rp| rp.deinit();
 
-    const env_home = std_compat.process.getEnvVarOwned(allocator, "NULLCLAW_HOME") catch null;
+    const env_home = env_compat.getEnvVarOwned(allocator, "JUNCLAW_HOME", "NULLCLAW_HOME") catch null;
     defer if (env_home) |v| allocator.free(v);
 
-    // Resolve home directory: JSON home > NULLCLAW_HOME env > default (~/.nullclaw/)
+    // Resolve home directory: JSON home > JUNCLAW_HOME/NULLCLAW_HOME env > default config dir
     const custom_home: ?[]const u8 = answers.home orelse env_home;
 
     // Load config. For custom home, read/write only that home path.

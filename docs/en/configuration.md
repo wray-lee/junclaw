@@ -1,6 +1,6 @@
 # Configuration
 
-NullClaw is compatible with OpenClaw config structure and uses `snake_case` keys.
+Junclaw is compatible with OpenClaw config structure and uses `snake_case` keys.
 
 ## Page Guide
 
@@ -8,7 +8,7 @@ NullClaw is compatible with OpenClaw config structure and uses `snake_case` keys
 
 - Users creating or editing the main `config.json`
 - Operators tuning channels, gateway behavior, and autonomy limits
-- Migrators mapping existing OpenClaw-style settings into NullClaw
+- Migrators mapping existing OpenClaw-style settings into Junclaw
 
 **Read this next**
 
@@ -19,19 +19,21 @@ NullClaw is compatible with OpenClaw config structure and uses `snake_case` keys
 
 **If you came from ...**
 
-- [Installation](./installation.md): this page takes over once `nullclaw` is installed and ready for first-run setup
+- [Installation](./installation.md): this page takes over once `junclaw` is installed and ready for first-run setup
 - [README](./README.md): this is the detailed config path after choosing the operator/user docs route
 - [Gateway API](./gateway-api.md): come back here when the API workflow depends on concrete `gateway` or channel settings
 
 ## Config File Path
 
-- macOS/Linux: `~/.nullclaw/config.json`
-- Windows: `%USERPROFILE%\\.nullclaw\\config.json`
+- macOS/Linux: `~/.junclaw/config.json`
+- Windows: `%USERPROFILE%\\.junclaw\\config.json`
+
+Backward compatibility: `JUNCLAW_*` environment variables take precedence over the legacy `NULLCLAW_*` variables. If `~/.junclaw` does not exist yet and an existing `~/.nullclaw` directory is present, junclaw falls back to `~/.nullclaw`; it does not auto-migrate or delete `~/.nullclaw`. Docker images also keep the `/usr/local/bin/nullclaw` symlink for backward compatibility.
 
 Recommended first step:
 
 ```bash
-nullclaw onboard --interactive
+junclaw onboard --interactive
 ```
 
 This generates your initial config file.
@@ -93,7 +95,7 @@ The example below is enough to run local CLI mode (replace API key):
 - OTEL spans are flushed at natural runtime boundaries such as turn completion and agent shutdown, with batch flushing still used as a fallback for longer-running flows.
 - `diagnostics.otel.endpoint` should use `https://...` for remote collectors. Plain `http://...` is accepted only for localhost/private collectors or container-local targets such as `host.docker.internal`, `host.containers.internal`, or single-label service names like `otel`.
 
-Logging flags (all default `false`). The `info`-level lines go to stderr: the terminal when `nullclaw agent` or `nullclaw gateway` runs in the foreground. Getting them into a file is up to the service wrapper or your own redirection — service mode writes `~/.nullclaw/logs/daemon.stderr.log` (the launchd service config supplies it), while the `gateway` command itself does not route them to a daemon log file:
+Logging flags (all default `false`). The `info`-level lines go to stderr: the terminal when `junclaw agent` or `junclaw gateway` runs in the foreground. Getting them into a file is up to the service wrapper or your own redirection — service mode writes `~/.junclaw/logs/daemon.stderr.log` (the launchd service config supplies it), while the `gateway` command itself does not route them to a daemon log file:
 
 - `log_tool_calls`: log each tool call with name, status, and duration. Tool arguments are included only when `log_llm_io` is also enabled.
 - `log_message_receipts`: log when a user message is received — metadata only (channel, session hash, size), never content.
@@ -113,7 +115,7 @@ Example (production-safe: content-bearing flags off):
     "log_llm_io": false,
     "otel": {
       "endpoint": "https://otel.example.com:4318",
-      "service_name": "nullclaw",
+      "service_name": "junclaw",
       "headers": {
         "Authorization": "Bearer example-token"
       }
@@ -159,7 +161,7 @@ Common per-provider fields:
 
 #### Native Anthropic provider
 
-NullClaw has a dedicated Anthropic provider that connects directly to the Anthropic API
+Junclaw has a dedicated Anthropic provider that connects directly to the Anthropic API
 — no OpenRouter or proxy is required.
 
 Authentication options:
@@ -169,13 +171,13 @@ Authentication options:
 - **Claude subscription setup tokens** beginning with `sk-ant-oat01-` are sent
   with Bearer authentication. Generate a long-lived token with `claude setup-token`,
   then put it in `models.providers.anthropic.api_key` or set
-  `ANTHROPIC_OAUTH_TOKEN`. NullClaw does not read Claude Code's credential store
+  `ANTHROPIC_OAUTH_TOKEN`. Junclaw does not read Claude Code's credential store
   or refresh the token. See the [Claude Code authentication guide](https://code.claude.com/docs/en/authentication#generate-a-long-lived-token).
 
 The provider supports text streaming, URL and base64 image inputs, and native
 tool calls on non-streaming requests. Setting `reasoning_effort` (or using
 `/think`) enables Anthropic extended thinking on models that support it.
-NullClaw uses adaptive thinking for Claude Opus/Sonnet 4.6 and a manual budget
+Junclaw uses adaptive thinking for Claude Opus/Sonnet 4.6 and a manual budget
 for older supported models; model-specific Anthropic restrictions still apply.
 
 Example (direct Anthropic API key):
@@ -200,12 +202,12 @@ Notes:
 - In `agents.defaults.model.primary`, prefix the Anthropic model ID with
   `anthropic/`, for example `anthropic/claude-sonnet-4-6`. When an agent entry
   has a separate `"provider": "anthropic"` field, use the bare model ID instead.
-  Browse NullClaw's cataloged Anthropic model IDs with
-  `nullclaw --list-models --provider anthropic`; this command does not inspect
+  Browse Junclaw's cataloged Anthropic model IDs with
+  `junclaw --list-models --provider anthropic`; this command does not inspect
   the models enabled for your Anthropic account.
 - The `base_url` field is optional and defaults to `https://api.anthropic.com`.
   For an Anthropic-compatible proxy or gateway, set it to the API root before
-  `/v1/messages` (do not include the final `/v1`); NullClaw appends that path.
+  `/v1/messages` (do not include the final `/v1`); Junclaw appends that path.
   Remote endpoints must use HTTPS. Plain HTTP is accepted only for local or
   private-network hosts.
 
@@ -237,14 +239,14 @@ Example:
 
 - Selects the turn engine: `dsh` (default, in-process), `native`, `dsh-sidecar` (DeepSeek-Harness sidecar), or `freehand` (the minimal Microsoft FreeHand engine). Omitting the key keeps `dsh`. `dsh-native` is accepted as an alias for `dsh`; saving the config writes `dsh`.
 - `/harness [<name>|status]` changes the engine at runtime for the whole process, without a restart: the issuing session validates and switches itself first, other sessions switch on their next turn, and a turn already running finishes on its old engine. `/harness` writes `agent.harness` atomically so the choice survives a restart; if that write fails the reply says the switch lasts only until restart. Switching to `dsh-sidecar` in a build without `-Dharness_dsh=true` is refused, and a sidecar that cannot boot (or a provider dsh cannot route) leaves the current engine in place. History is re-seeded from the session store for `native`, `dsh`, and `freehand` when the new engine has none, but tool state and engine-specific transcripts (native history, dsh JSONL, FreeHand transcript, the sidecar's remote session) do not carry over; the reply says so. An agent with its own autonomy cannot change the global harness.
-- `dsh` is a Zig reimplementation that runs in the nullclaw process; it needs no build flag and no `NULLCLAW_DSH_BIN`, and is configured by the `agent.dsh_*` keys below. `native` keeps the original engine. Neither path changes the other.
+- `dsh` is a Zig reimplementation that runs in the junclaw process; it needs no build flag and no `JUNCLAW_DSH_BIN`, and is configured by the `agent.dsh_*` keys below. `native` keeps the original engine. Neither path changes the other.
 - `freehand` is opt-in; `dsh` remains the default. It uses the minimal, approximately 200-word [Microsoft FreeHand](https://github.com/microsoft/FreeHand) prompt and exposes one `bash` tool. The tool still passes junclaw's `security`/`autonomy` policy, `allowed_commands` checks, and workspace boundary; it runs through POSIX `sh` and is unavailable on Windows.
 - Each turn appends a `[harness]` meter line with the turn number, context size (and context window when known), cumulative input/output tokens, the estimated cost (the field is omitted when the model has no known price), and elapsed time. The model can edit its JSON transcript at `<config dir>/freehand-sessions/<session>/transcript.json`; edits are validated, written atomically, and secret-redacted on disk. Any provider rejection of a pending edit (anything that is not a transient rate-limit, timeout, auth or transport failure, which say nothing about the edit) restores `transcript.last_good.json` and retries once.
 - FreeHand images must be base64 `data:image/png`, `jpeg`, `gif`, or `webp` content parts (`image_url` or `input_image`). The whole transcript is limited to 4 MiB, so a base64 payload that large is rejected first; each decoded image is additionally limited to 5 MiB. Remote URLs and other MIME types are rejected. Vision models receive the image bytes, while non-vision models get an omission notice instead.
 - Upstream FreeHand recommends frontier models. Weaker models may work better with `dsh` or `native`; choose `freehand` when you want its smaller prompt and model-managed context.
 - `dsh-sidecar` runs the DeepSeek-Harness Node sidecar over its Remote API and requires a binary built with `-Dharness_dsh=true`. A default build ignores the value, logs one warning, and keeps running the native engine; it never starts a dsh sidecar. A config written for the old sidecar spelling (`"dsh"`) must change to `"dsh-sidecar"`.
 - In a `-Dharness_dsh=true` build, one dsh sidecar is shared by the whole process and starts lazily on the first sidecar turn, outside the session-table lock. Session creation therefore stays fast, and all `dsh-sidecar` sessions use the same sidecar.
-- `NULLCLAW_DSH_BIN` must point at dsh's `lib/bin.js`. If it is unset or the sidecar fails to boot, that turn returns an error (shown to the user) and the next turn retries the boot. The sidecar uses the configured agent workspace, keeps its profile in `<config dir>/.dsh`, and persists each session's dsh id in `<config dir>/dsh-sessions/`.
+- `JUNCLAW_DSH_BIN` must point at dsh's `lib/bin.js`. If it is unset or the sidecar fails to boot, that turn returns an error (shown to the user) and the next turn retries the boot. The sidecar uses the configured agent workspace, keeps its profile in `<config dir>/.dsh`, and persists each session's dsh id in `<config dir>/dsh-sessions/`.
 - P1 sidecar mode covers chat turns, streamed replies, and routing host-side `/stop` and `/new` to the dsh session. It does not include steer injection, approvals, or user questions; junclaw still keeps its own transcript for channel history.
 - Reasoning display follows `agent.reasoning_mode` per session for `native`, `dsh` (and the `dsh-native` alias), and `dsh-sidecar` alike: `off` drops reasoning, `on` prepends the `Reasoning:` quote block to the final reply, and `stream` forwards reasoning as inline `<think>…</think>` text deltas that the channel's live draft filters by mode. The sidecar only relays `reasoning-delta` frames it actually receives; it cannot display reasoning the sidecar does not report. This behavior is covered by deterministic mock-sidecar tests, not by a real-model run.
 
@@ -303,7 +305,7 @@ Example:
 {
   "agent": {
     "harness": "dsh",
-    "dsh_home": "/var/lib/nullclaw/dsh",
+    "dsh_home": "/var/lib/junclaw/dsh",
     "dsh_approval_policy": "never",
     "dsh_sandbox": "workspace-write",
     "dsh_max_parallel_tools": 10,
@@ -356,7 +358,7 @@ Example:
 
 ### `workspace_audit.llm_triage`
 
-- Selects the provider/model used by `nullclaw workspace audit --llm-triage external`.
+- Selects the provider/model used by `junclaw workspace audit --llm-triage external`.
 - Does not enable LLM triage by itself; the command-line mode remains opt-in.
 - Falls back to `agents.defaults.model.primary` when omitted.
 
@@ -378,11 +380,11 @@ You can also provide the model as a provider-prefixed ref when the provider is c
 
 ### `model_routes`
 
-- Optional top-level routing table for automatic per-turn model selection in `nullclaw agent`.
+- Optional top-level routing table for automatic per-turn model selection in `junclaw agent`.
 - Each entry maps a route `hint` to a concrete `provider` and `model`.
 - Recognized routing hints in the current daemon are `fast`, `balanced`, `deep`, `reasoning`, and `vision`.
 - `balanced` is the normal fallback when configured. `fast` is preferred for short status/list/check prompts and other short structured tasks such as extraction, counting, classification, or narrow return-only transforms. `deep` and `reasoning` are preferred for investigation, planning, tradeoff analysis, and longer contexts. `vision` is used for image turns.
-- `api_key` is optional. If omitted, NullClaw uses the normal credential from `models.providers.<provider>`.
+- `api_key` is optional. If omitted, Junclaw uses the normal credential from `models.providers.<provider>`.
 - `cost_class` is optional metadata with values `free`, `cheap`, `standard`, or `premium`.
 - `quota_class` is optional metadata with values `unlimited`, `normal`, or `constrained`.
 
@@ -498,8 +500,8 @@ Behavior:
 - Relative paths are resolved relative to the directory that contains `config.json`.
 - Absolute paths are used as-is.
 - Both `/` and `\` are accepted in config; the runtime normalizes separators for the current OS.
-- `workspace_path` does not disable `system_prompt`. If both are set, nullclaw keeps the named profile prompt and also loads bootstrap context from that dedicated workspace.
-- On first use, nullclaw scaffolds the workspace if missing and creates:
+- `workspace_path` does not disable `system_prompt`. If both are set, junclaw keeps the named profile prompt and also loads bootstrap context from that dedicated workspace.
+- On first use, junclaw scaffolds the workspace if missing and creates:
   - `AGENTS.md`
   - `SOUL.md`
   - `IDENTITY.md`
@@ -510,7 +512,7 @@ Isolation model:
 - The agent's file operations, markdown memory files, and workspace-scoped context use that workspace.
 - When `workspace_path` is set, the agent also gets a durable memory namespace of the form `agent:<agent-id>`.
 - That namespace is used by:
-  - `nullclaw agent --agent <id>`
+  - `junclaw agent --agent <id>`
   - `/subagents spawn --agent <id> ...`
   - routed sessions that resolve to that named agent through `bindings`
 
@@ -544,7 +546,7 @@ Use `autonomy` when a named agent (for example a guest bound to a single chat pe
   - Telegram `/bind` is refused when the peer is currently routed to an agent with its own autonomy. Otherwise the guest could `/bind clear` back to the default route or `/bind <other-agent>` to move to an unrestricted agent, escaping the restricted one. (`/bind status` stays read-only.)
   - Every other slash command is session-local (model, think, verbose, reasoning, usage, cost, queue, tts, focus/unfocus/dock/activation/send, session ttl, context, memory, skills, debug, stop, compact, doctor), or operates on the agent's own subagents — which are unavailable to it because the `spawn` tool is withheld (`/subagents spawn`, `/steer`, `/tell`, `/agents`, `/kill`, `/poll` all report the subagent manager is disabled). `/bash`, `/approve`, `/exec` and `/elevated` still run through the agent's own shell tool and policy, so the confinement below applies to them.
 - Outbound attachments are confined: an outbound reply may only attach local files named by an **absolute** path that resolves (symlinks followed) inside the agent's workspace (plus its own `allowed_paths`). Relative targets are refused, because the channel uploader (`curl --form file=@<target>`) resolves them against its own process cwd rather than the workspace, so the uploaded file need not be the one the check resolved. Legacy reply markers (`[IMAGE:…]`, `[DOCUMENT:…]`, `[FILE:…]`, `[PHOTO:…]`, `[VIDEO:…]`, `[AUDIO:…]`, `[VOICE:…]`) whose target escapes the workspace or is relative are dropped and logged before the reply is sent, on every channel that uploads such markers (Telegram, Slack, Max, Signal, …). Remote `http(s)` URLs name no local file and are unaffected. This is a text-only exfiltration path that does not go through tool calls, so it also applies to `read_only`. The filter runs only for a named agent that defines its own `autonomy` block (`has_own_autonomy`); the main agent and named agents without their own autonomy keep the unfiltered native behavior.
-- The shell tool is confined to the agent's workspace. The command is word-split on every byte the shell treats as IFS whitespace (space, tab, newline, vertical tab, form feed), and every resulting argument that names a path (absolute, `..` traversal or `~`) is rejected; a control byte anywhere in the command is rejected outright, because the shell splits on it into arguments the check would otherwise not see (`cat x\t/etc/passwd` runs `cat x /etc/passwd`). `$` parameter expansion (`$IFS`, `$HOME`, `$1`, `$@`, …), backslash escapes outside single quotes, and unquoted glob/brace metacharacters are rejected because the shell expands or unescapes them at execution time into text the argument check never sees (`cat $IFS/etc/passwd` and `cat \/etc/passwd` both become `cat /etc/passwd`). Commands that execute code taken from the workspace are refused outright — the package managers and their run/build verbs (`npm`, `pnpm`, `yarn`, `npx`, `bun`, `deno`, `cargo`) and the git subcommands that run a script (`git bisect`, `git submodule`, `git filter-branch`, `git filter-repo`, plus git `-c` config injection and `!`-aliases) — because such code runs with the agent's privileges and ignores the confinement. Beyond that, a confined command may contain only letters, digits, plain spaces, the separators `;`, `|`, `&&`, `||` and the punctuation `-_./,:=+@%^`: every quote, redirection (`<`, `>`), escape, expansion or glob byte is refused, so `cat ''/etc/passwd`, `cat '..'/x` and `cat </etc/passwd` are rejected rather than reinterpreted by the shell. `find` write/exec predicates (`-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint*`, `-fls`) are refused too. The same per-agent autonomy applies to `nullclaw agent --agent <name>`.
+- The shell tool is confined to the agent's workspace. The command is word-split on every byte the shell treats as IFS whitespace (space, tab, newline, vertical tab, form feed), and every resulting argument that names a path (absolute, `..` traversal or `~`) is rejected; a control byte anywhere in the command is rejected outright, because the shell splits on it into arguments the check would otherwise not see (`cat x\t/etc/passwd` runs `cat x /etc/passwd`). `$` parameter expansion (`$IFS`, `$HOME`, `$1`, `$@`, …), backslash escapes outside single quotes, and unquoted glob/brace metacharacters are rejected because the shell expands or unescapes them at execution time into text the argument check never sees (`cat $IFS/etc/passwd` and `cat \/etc/passwd` both become `cat /etc/passwd`). Commands that execute code taken from the workspace are refused outright — the package managers and their run/build verbs (`npm`, `pnpm`, `yarn`, `npx`, `bun`, `deno`, `cargo`) and the git subcommands that run a script (`git bisect`, `git submodule`, `git filter-branch`, `git filter-repo`, plus git `-c` config injection and `!`-aliases) — because such code runs with the agent's privileges and ignores the confinement. Beyond that, a confined command may contain only letters, digits, plain spaces, the separators `;`, `|`, `&&`, `||` and the punctuation `-_./,:=+@%^`: every quote, redirection (`<`, `>`), escape, expansion or glob byte is refused, so `cat ''/etc/passwd`, `cat '..'/x` and `cat </etc/passwd` are rejected rather than reinterpreted by the shell. `find` write/exec predicates (`-exec`, `-execdir`, `-ok`, `-okdir`, `-delete`, `-fprint*`, `-fls`) are refused too. The same per-agent autonomy applies to `junclaw agent --agent <name>`.
 - **This shell confinement is a best-effort argument check, not a filesystem jail.** It is defence-in-depth for the common case of no external sandbox (bubblewrap/firejail/docker/landlock), and a command that reaches a host file through a mechanism the check does not model can still slip through. For an untrusted guest, prefer `"level": "read_only"`, which disables **all** tool calls outright, and run the process under an external sandbox.
 - Agents without an `autonomy` block keep using the shared global policy.
 
@@ -658,7 +660,7 @@ Notes:
 - Configures the cron scheduler that runs scheduled jobs.
 - `enabled`: Master switch for cron scheduling (default: `true`).
 - `max_tasks`: Maximum number of jobs the scheduler tracks (default: `64`).
-- `max_concurrent`: Parsed and reported by `nullclaw cron status`, but **not currently enforced** — the cron scheduler runs one job at a time (see the note below).
+- `max_concurrent`: Parsed and reported by `junclaw cron status`, but **not currently enforced** — the cron scheduler runs one job at a time (see the note below).
 - `agent_timeout_secs`: Hard wall-clock limit, in seconds, on a single cron **agent** job (default: `0` = **no timeout**).
 
 Example:
@@ -690,7 +692,7 @@ Known limitation: the kill is delivered to the job's direct child process only, 
 ### `identity` (AIEOS v1.1)
 
 Use this section when you want the runtime identity to come from an AIEOS document.
-When configured, nullclaw injects the parsed AIEOS content into the system prompt alongside workspace identity files such as `AGENTS.md` and `IDENTITY.md`:
+When configured, junclaw injects the parsed AIEOS content into the system prompt alongside workspace identity files such as `AGENTS.md` and `IDENTITY.md`:
 
 ```json
 {
@@ -707,7 +709,7 @@ You can also inline the same document directly in config:
 {
   "identity": {
     "format": "aieos",
-    "aieos_inline": "{\"identity\":{\"names\":{\"first\":\"nullclaw-assistant\"},\"bio\":\"General-purpose autonomous assistant\"},\"linguistics\":{\"style\":\"concise\"},\"motivations\":{\"core_drive\":\"Help the operator finish tasks safely\"}}"
+    "aieos_inline": "{\"identity\":{\"names\":{\"first\":\"junclaw-assistant\"},\"bio\":\"General-purpose autonomous assistant\"},\"linguistics\":{\"style\":\"concise\"},\"motivations\":{\"core_drive\":\"Help the operator finish tasks safely\"}}"
   }
 }
 ```
@@ -718,7 +720,7 @@ Minimal AIEOS v1.1 example file (`identity/aieos.identity.json`):
 {
   "identity": {
     "names": {
-      "first": "nullclaw-assistant"
+      "first": "junclaw-assistant"
     },
     "bio": "General-purpose autonomous assistant"
   },
@@ -743,7 +745,7 @@ Notes:
 
 - Channel config lives under `channels.<name>`.
 - Multi-account channels typically use an `accounts` wrapper.
-- Inbound attachments downloaded by the Signal, WhatsApp, Mattermost, and Discord channels are written to the platform temp directory under `nullclaw-spool/` (spool location is `TMPDIR/nullclaw-spool`, falling back to `/tmp/nullclaw-spool` when `TMPDIR` is unset; on macOS this resolves to a per-user directory). Each file is deleted once its inbound message has been processed, whether the turn succeeded or failed; leftovers older than 24 hours are swept when the channel starts and on its existing poll/heartbeat (no extra thread is started). Sweeps only touch that subdirectory. Legacy leftover files in `/tmp/nullclaw-spool` are no longer swept automatically and can be deleted manually.
+- Inbound attachments downloaded by the Signal, WhatsApp, Mattermost, and Discord channels are written to the platform temp directory under `junclaw-spool/` (spool location is `TMPDIR/junclaw-spool`, falling back to `/tmp/junclaw-spool` when `TMPDIR` is unset; on macOS this resolves to a per-user directory). Each file is deleted once its inbound message has been processed, whether the turn succeeded or failed; leftovers older than 24 hours are swept when the channel starts and on its existing poll/heartbeat (no extra thread is started). Sweeps only touch that subdirectory. Legacy leftover files in `/tmp/junclaw-spool` are no longer swept automatically and can be deleted manually.
 
 External channel plugin example:
 
@@ -755,7 +757,7 @@ External channel plugin example:
         "wa-web": {
           "runtime_name": "whatsapp_web",
           "transport": {
-            "command": "nullclaw-plugin-whatsapp-web",
+            "command": "junclaw-plugin-whatsapp-web",
             "args": ["--stdio"],
             "timeout_ms": 10000,
             "env": {
@@ -778,9 +780,9 @@ External channel notes:
 For the full protocol, lifecycle, metadata conventions, and plugin author
 contract, see [External Channel Plugins](./external-channels.md).
 
-- `runtime_name` is the nullclaw runtime channel id used by routing, bindings, session keys, and outbound dispatch. It must not reuse a built-in channel name or any runtime name already claimed by another configured channel.
+- `runtime_name` is the junclaw runtime channel id used by routing, bindings, session keys, and outbound dispatch. It must not reuse a built-in channel name or any runtime name already claimed by another configured channel.
 - `transport.command` plus optional `transport.args` starts the plugin as a child process over line-delimited JSON-RPC on stdio.
-- `transport.timeout_ms` bounds host->plugin RPC waits; nullclaw still caps control-plane waits internally so one broken plugin cannot stall supervision for minutes.
+- `transport.timeout_ms` bounds host->plugin RPC waits; junclaw still caps control-plane waits internally so one broken plugin cannot stall supervision for minutes.
 - `transport.env` is forwarded only to the plugin process.
 - `config` must be a JSON object; it is forwarded to the plugin `start` request as `params.config`.
 - Plugins must answer `get_manifest`, handle `start`/`send`/`stop`; `health` is recommended so supervision can detect disconnected sidecars instead of only live processes.
@@ -789,18 +791,18 @@ contract, see [External Channel Plugins](./external-channels.md).
 - `start.params` now has a nested `runtime` object with `name`, `account_id`, and host-owned `state_dir`.
 - `start.result` must contain `started: true`; `start` should return promptly after local initialization instead of blocking on QR scans or human login. `send`, `send_rich`, `edit_message`, `delete_message`, and typing/message-action RPCs must return `result.accepted: true` when the plugin actually accepts the action. A JSON-RPC success envelope by itself is not enough.
 - `send.params` now has nested `runtime` and `message` objects; text payloads use `message.text`.
-- If a plugin declares both `capabilities.edit=true` and `capabilities.delete=true`, `send.result` may also include `message_id` or `message { target?, message_id }`; that lets nullclaw keep a tracked draft updated on channels that do not support native `.chunk` streaming.
-- If `capabilities.streaming=true`, nullclaw may emit `.chunk` staged `send` events during model streaming. If it is absent or `false`, nullclaw will only emit final responses.
+- If a plugin declares both `capabilities.edit=true` and `capabilities.delete=true`, `send.result` may also include `message_id` or `message { target?, message_id }`; that lets junclaw keep a tracked draft updated on channels that do not support native `.chunk` streaming.
+- If `capabilities.streaming=true`, junclaw may emit `.chunk` staged `send` events during model streaming. If it is absent or `false`, junclaw will only emit final responses.
 - If `capabilities.send_rich=true`, the host may call `send_rich` with nested `runtime` and `message { target, text, attachments, choices }`.
 - If `capabilities.typing=true`, the host may call `start_typing` / `stop_typing` with nested `runtime` plus `recipient`.
 - If `capabilities.edit=true` / `capabilities.delete=true`, the host may call `edit_message` / `delete_message`.
 - If `capabilities.reactions=true` or `capabilities.read_receipts=true`, the host may call `set_reaction` and `mark_read`.
 - `inbound_message.params.message` must include `sender_id`, `chat_id`, and `text`; if `metadata` is present it must be a JSON object, and if `media` is present it must be an array of non-empty strings.
 - Include `metadata.peer_kind` plus `metadata.peer_id` when you want routing/bindings to distinguish direct vs group peers for unknown channels.
-- Unknown/external channels can also set `metadata.is_group`, `metadata.is_dm`, or `metadata.typing_recipient`; nullclaw promotes that metadata into prompt conversation context and processing-indicator routing.
-- A reference bridge adapter for the PR #265 WhatsApp Web sidecar lives in `examples/whatsapp-web/nullclaw-plugin-whatsapp-web`.
+- Unknown/external channels can also set `metadata.is_group`, `metadata.is_dm`, or `metadata.typing_recipient`; junclaw promotes that metadata into prompt conversation context and processing-indicator routing.
+- A reference bridge adapter for the PR #265 WhatsApp Web sidecar lives in `examples/whatsapp-web/junclaw-plugin-whatsapp-web`.
 - Production companion repositories now live out of tree: [nullclaw/nullclaw-channel-baileys](https://github.com/nullclaw/nullclaw-channel-baileys) and [nullclaw/nullclaw-channel-whatsmeow-bridge](https://github.com/nullclaw/nullclaw-channel-whatsmeow-bridge).
-- `nullclaw channel start external` starts the first configured external account; `nullclaw channel start <runtime_name>` targets a specific configured runtime name such as `whatsapp_web`.
+- `junclaw channel start external` starts the first configured external account; `junclaw channel start <runtime_name>` targets a specific configured runtime name such as `whatsapp_web`.
 
 Telegram example:
 
@@ -845,7 +847,7 @@ WeChat example:
 
 WeChat notes:
 
-- NullClaw already supports WeChat as a built-in webhook channel; you do not need an external plugin to receive Official Account callbacks.
+- Junclaw already supports WeChat as a built-in webhook channel; you do not need an external plugin to receive Official Account callbacks.
 - The gateway webhook path is `/wechat`. Use `?account_id=<id>` when you have multiple configured WeChat accounts.
 - `callback_token` is required for signature verification.
 - `encoding_aes_key` is optional but required when your WeChat callback is configured for `encrypt_type=aes`.
@@ -861,7 +863,7 @@ from the `wechat` Official Account channel above, which uses signed webhooks.
 First, log in and obtain a token:
 
 ```bash
-nullclaw auth login weixin
+junclaw auth login weixin
 ```
 
 This renders a QR code in the terminal. Scan it with WeChat and confirm the
@@ -893,7 +895,7 @@ Weixin channel fields:
 | Field | Default | Description |
 |-------|---------|-------------|
 | `account_id` | `"default"` | Internal account identifier used by routing and session keys |
-| `token` | `""` | Bot token from `nullclaw auth login weixin` (required) |
+| `token` | `""` | Bot token from `junclaw auth login weixin` (required) |
 | `base_url` | `https://ilinkai.weixin.qq.com/` | Absolute HTTPS iLink API URL without query/fragment (may change after region redirect) |
 | `proxy` | `null` | Optional `http://`, `https://`, or `socks5://` proxy URL for runtime API requests |
 | `allow_from` | `[]` | Exact WeChat user IDs allowed to message the bot; configure this explicitly |
@@ -902,13 +904,13 @@ Notes:
 
 - No inbound messages are accepted until `allow_from` lists trusted user IDs
   (or the intentional wildcard `"*"`).
-- `nullclaw auth status weixin` reports whether a non-empty token is configured;
+- `junclaw auth status weixin` reports whether a non-empty token is configured;
   it does not probe the remote iLink session.
-- Use `nullclaw auth logout weixin` to remove the configured token.
-- Use `nullclaw auth login weixin --proxy http://localhost:7890` when a proxy is
+- Use `junclaw auth logout weixin` to remove the configured token.
+- Use `junclaw auth login weixin --proxy http://localhost:7890` when a proxy is
   required; the command persists it for both login and runtime API requests.
 - Build with `-Dchannels=weixin` (or `-Dchannels=all`) if your binary was compiled without it.
-- `nullclaw gateway` starts and supervises the configured `weixin` polling loop.
+- `junclaw gateway` starts and supervises the configured `weixin` polling loop.
 - The current adapter treats inbound conversations as direct messages and sends
   text replies; group routing and media/file delivery are not implemented.
 
@@ -955,7 +957,7 @@ Example:
 
 In that setup, topic `42` routes to `coder`, while the rest of the forum falls back to `orchestrator`.
 
-> **Peer ID format note**: Topic peer IDs in `bindings` must use the canonical `:thread:N` format (e.g. `"-1001234567890:thread:42"`). The legacy `#topic:N` format (e.g. `"-1001234567890#topic:42"`) is auto-converted at load time but is **deprecated** — a warning will appear in the logs. If you see `#topic:` in nullclaw's log output, convert it to `:thread:` when copying into your config. The `/bind` command always saves in the correct format automatically.
+> **Peer ID format note**: Topic peer IDs in `bindings` must use the canonical `:thread:N` format (e.g. `"-1001234567890:thread:42"`). The legacy `#topic:N` format (e.g. `"-1001234567890#topic:42"`) is auto-converted at load time but is **deprecated** — a warning will appear in the logs. If you see `#topic:` in junclaw's log output, convert it to `:thread:` when copying into your config. The `/bind` command always saves in the correct format automatically.
 
 Named agent profiles and bindings are separate concerns: `agents.list` defines reusable profiles, while `bindings` decides which profile is used for a given chat/topic.
 
@@ -1012,9 +1014,9 @@ Minimal end-to-end example:
 Operator flow:
 
 - Send `/bind coder` inside the target forum topic.
-- `nullclaw` writes a new exact `bindings[]` entry to `~/.nullclaw/config.json` for that topic and Telegram account.
+- `junclaw` writes a new exact `bindings[]` entry to `~/.junclaw/config.json` for that topic and Telegram account.
 - The next message in that topic uses the new routed agent profile.
-- `nullclaw` must have write access to `~/.nullclaw/config.json` for `/bind` to persist changes.
+- `junclaw` must have write access to `~/.junclaw/config.json` for `/bind` to persist changes.
 
 About `draft_previews`:
 
@@ -1056,7 +1058,7 @@ About `account_id`:
 - In the standard `channels.telegram.accounts` layout, the object key becomes the account id. For example, `accounts.main` means `account_id = "main"`.
 - In `bindings`, `match.account_id` restricts a binding to one specific Telegram account.
 - If `match.account_id` is omitted, the binding can match any Telegram account for that channel.
-- Different account ids are only useful when the same nullclaw instance runs multiple Telegram bot accounts/tokens.
+- Different account ids are only useful when the same junclaw instance runs multiple Telegram bot accounts/tokens.
 
 ### Web UI / Browser Relay
 
@@ -1173,7 +1175,7 @@ Max notes:
 - For multi-account webhook setups, give each account either a unique `webhook_secret` or a unique `account_id` query in the webhook URL, for example `/max?account_id=main`.
 - `allow_from` and `group_allow_from` accept either Max `user_id` values or usernames. `user_id` is the stable choice for bindings and routing.
 - `require_mention = true` only affects group chats. Direct messages and `bot_started` deep links still work normally.
-- Max inline buttons are one-shot in nullclaw: after a valid click, the original keyboard is cleared to avoid stale buttons.
+- Max inline buttons are one-shot in junclaw: after a valid click, the original keyboard is cleared to avoid stale buttons.
 
 ### Discord
 
@@ -1276,20 +1278,20 @@ Parameters:
 - `require_mention` (default: false) - Require bot mention in guilds to respond
 - `guild_id` (optional) - Reserved for Discord server scoping; current runtime does not enforce it
 
-NullClaw splits messages >2000 characters (Discord API limit).
+Junclaw splits messages >2000 characters (Discord API limit).
 
 Verification:
 ```bash
-nullclaw channel start discord
-nullclaw channel status
+junclaw channel start discord
+junclaw channel status
 ```
 
-`nullclaw channel start discord` starts only the first configured Discord account. For multi-account validation, run `nullclaw gateway` and send a test message to each configured bot.
+`junclaw channel start discord` starts only the first configured Discord account. For multi-account validation, run `junclaw gateway` and send a test message to each configured bot.
 
 Common issues:
 - Bot only responds in DMs or explicit mentions: enable MESSAGE CONTENT INTENT, then re-invite the bot if needed
 - "Privileged Intents" error: enable MESSAGE CONTENT INTENT in Discord Developer Portal; verified apps may also need Discord approval
-- Bot offline: Check `nullclaw service status`, verify token hasn't been reset
+- Bot offline: Check `junclaw service status`, verify token hasn't been reset
 - No response in guilds: Check `require_mention` setting, verify Read Messages permission
 
 ### Slack
@@ -1333,7 +1335,7 @@ Parameters:
 - `reaction_emojis` (default: `eyes`, `hourglass_flowing_sand`, `white_check_mark`, `x`) - Per-state overrides for `accepted`, `running`, `done`, `failed`. Slack takes short names, not the emoji themselves; an empty string clears the reaction for that state
 - `slash_command` (default: disabled) - Single-command Slack integration: register one slash command and handle its text like a normal message. See below
 
-An outbound Slack request whose outcome is unknown (a request timeout, a wait failure after curl is started, a gateway 502/504 after the request may already have been forwarded, a broken/partial response, or an unreadable response after the request completed) counts as one best-effort attempt: nullclaw does not resend it in another format, retry it through the outbox/dispatch layers, or post the reply again from a streaming fallback, because Slack may already have accepted it. Definite pre-send failures (DNS, connect, TLS), ordinary 4xx and non-gateway 5xx rejections, and API-level rejections still fall back or retry.
+An outbound Slack request whose outcome is unknown (a request timeout, a wait failure after curl is started, a gateway 502/504 after the request may already have been forwarded, a broken/partial response, or an unreadable response after the request completed) counts as one best-effort attempt: junclaw does not resend it in another format, retry it through the outbox/dispatch layers, or post the reply again from a streaming fallback, because Slack may already have accepted it. Definite pre-send failures (DNS, connect, TLS), ordinary 4xx and non-gateway 5xx rejections, and API-level rejections still fall back or retry.
 
 #### Slack media
 
@@ -1343,13 +1345,13 @@ Replies can attach files with the same markers the Telegram channel uses:
 `files.getUploadURLExternal` -> raw upload -> `files.completeUploadExternal`,
 posts the file into the same channel and thread, and removes the marker from the
 text. Only local paths are accepted; each file is capped at 20 MB. Unlike
-Telegram, Slack requires nullclaw to read the file itself, so `http(s)` URLs in
+Telegram, Slack requires junclaw to read the file itself, so `http(s)` URLs in
 markers are rejected instead of being fetched server-side. When a reply should
 deliver a file, report, or document, send it with `[FILE:/abs/path]` instead of
 pasting the file contents into the message.
 
 Inbound `file_share` messages are no longer dropped in Socket Mode (including
-the history-polling fallback). With the bot token, nullclaw downloads
+the history-polling fallback). With the bot token, junclaw downloads
 `url_private` files up to 20 MB:
 
 - images are saved to a temp file and passed to the vision path as
@@ -1382,16 +1384,16 @@ supports one command per registration. Set `slash_command.enabled = true` and
 register the same name in your Slack app:
 
 ```json
-"slash_command": { "enabled": true, "name": "nullclaw" }
+"slash_command": { "enabled": true, "name": "junclaw" }
 ```
 
-`name` is the command without the leading `/` (default `nullclaw`); the match is
+`name` is the command without the leading `/` (default `junclaw`); the match is
 case-insensitive. In Socket Mode the command's request URL in the app config is
 ignored, because Slack sends the payload over the WebSocket.
 
-Type `/nullclaw <message>` and the text after the command is handled exactly as
+Type `/junclaw <message>` and the text after the command is handled exactly as
 if the user had typed it in that channel. Every normal command works, including
-`/nullclaw /stop`, which interrupts the running turn for that channel (or the
+`/junclaw /stop`, which interrupts the running turn for that channel (or the
 user's DM) the same way a typed `/stop` does; because a slash command is always
 top-level it also interrupts a turn running inside a thread under that channel.
 The command is an explicit invocation of the app, so it is treated as a mention:
@@ -1409,8 +1411,8 @@ Add to the app manifest under `features` (Socket Mode):
 "features": {
   "slash_commands": [
     {
-      "command": "/nullclaw",
-      "description": "Send a message to nullclaw",
+      "command": "/junclaw",
+      "description": "Send a message to junclaw",
       "should_escape": false
     }
   ]
@@ -1421,7 +1423,7 @@ and add the `commands` scope to `oauth_config.scopes.bot`.
 
 #### Slack status reactions
 
-With `status_reactions = true`, nullclaw reacts to the triggering message with
+With `status_reactions = true`, junclaw reacts to the triggering message with
 `reactions.add` and switches the reaction as the turn progresses, then removes it
 on the final state when that state's emoji is empty. Slack adds reactions instead
 of replacing them, so the previous state is removed explicitly.
@@ -1444,26 +1446,26 @@ per turn:
 }
 ```
 
-An app without `reactions:write` answers `missing_scope`; nullclaw logs it once
+An app without `reactions:write` answers `missing_scope`; junclaw logs it once
 and stops trying for that account.
 
 #### Slack streaming replies
 
-With `streaming = true`, nullclaw publishes the model output progressively instead of
+With `streaming = true`, junclaw publishes the model output progressively instead of
 waiting for the complete reply. Two transports are used, chosen per reply target:
 
 - **Native streaming** - for a threaded target (`reply_to_mode = all`, an inbound thread
-  reply, or an assistant thread) nullclaw calls `chat.startStream`, then throttled
+  reply, or an assistant thread) junclaw calls `chat.startStream`, then throttled
   `chat.appendStream` calls, then `chat.stopStream`. Slack only accepts a stream inside a
   thread, so a top-level target never uses this path.
 - **Edited message** - for top-level targets, and whenever Slack rejects the native
-  methods, nullclaw posts one message with `chat.postMessage` and updates it with
+  methods, junclaw posts one message with `chat.postMessage` and updates it with
   throttled `chat.update` calls.
 
 Deltas are coalesced (at most one API call per second per turn) to stay inside Slack's
 per-method rate limits. Tool-call markup is always stripped before anything is sent. If a
 native streaming call fails with a permanent error (`channel_type_not_supported`,
-`missing_scope`, `invalid_thread_ts`, ...), nullclaw stops trying the native methods for
+`missing_scope`, `invalid_thread_ts`, ...), junclaw stops trying the native methods for
 that account and uses edited messages from then on. If an append returns
 `msg_too_long`, live updates continue through the edited-message transport with a
 bounded preview. The preview retains the newest text within Slack's escaped-text
@@ -1471,12 +1473,12 @@ budget; each final chunk is entity-budgeted to fit Slack's limits, delivering th
 initial message and up to eight follow-ups (overflow beyond the follow-up cap is
 logged and marked with a truncation notice on the final chunk). When the final
 reply needs more than `long_reply_file_threshold_chunks` chunks (default 9),
-nullclaw sends only the readable first chunk and uploads the full Markdown reply
+junclaw sends only the readable first chunk and uploads the full Markdown reply
 as `reply.md` to the same thread/DM instead of posting follow-ups. If the upload
 fails it falls back to the chunked delivery above. The upload reuses the
 existing `files:write` scope; no new scope is required.
 
-About `tool_progress` on Slack: on by default. While a turn runs, nullclaw sets the
+About `tool_progress` on Slack: on by default. While a turn runs, junclaw sets the
 assistant status to `is working…` and passes the newest tool operation as a
 `loading_messages` entry (for example `🔧 web_fetch example.com`), so a long tool-heavy turn
 shows what the agent is doing. The status is refreshed every ~6 seconds to stay ahead of
@@ -1488,12 +1490,12 @@ the thread for a thread reply, and the message's own thread root for a top-level
 or DM, so those conversations get the operation line too. It renders in Slack's
 Assistant/Agent View experience and is best-effort elsewhere. `assistant.threads.setStatus`
 accepts `assistant:write` or `chat:write` today (Slack plans to require `chat:write` only);
-nullclaw uses the existing `chat:write` scope, so no new OAuth scope is required, and it
+junclaw uses the existing `chat:write` scope, so no new OAuth scope is required, and it
 works with `streaming` off. The status reaction (default hourglass) still marks each
-message's progress, and nullclaw does not post an extra progress message.
+message's progress, and junclaw does not post an extra progress message.
 Set `tool_progress=false` to keep only the plain `is typing...` status.
 
-About `session_status` on Slack: off by default (`session_status = false`). When enabled, nullclaw drives Slack's Agents session status via `agents.sessions.setStatus` (`processing` while a turn runs, `active` when it completes; `suspended` is reserved for approval-wait hooks). Like `tool_progress`, the status follows the turn's thread target: a top-level message or DM uses its own message ts as the thread root - the same `channel:message_ts` target the typing indicator uses - so those conversations get a session status instead of being skipped.
+About `session_status` on Slack: off by default (`session_status = false`). When enabled, junclaw drives Slack's Agents session status via `agents.sessions.setStatus` (`processing` while a turn runs, `active` when it completes; `suspended` is reserved for approval-wait hooks). Like `tool_progress`, the status follows the turn's thread target: a top-level message or DM uses its own message ts as the thread root - the same `channel:message_ts` target the typing indicator uses - so those conversations get a session status instead of being skipped.
 
 Native **Stop** button: when `session_status = true` and the Slack app subscribes to the `agent_session_stopped` bot event, clicking Slack's native Stop button in the Agents view delivers `/stop`, interrupting the active turn immediately. A native Stop is an explicit bot-directed action, so - like the Block Kit button and slash-command paths - it does not need a text mention: `group_policy = mention_only` does not block it, while the allowlist, DM policy and block checks still apply (a non-bot sender only). Denied or malformed events are dropped. The stale-status recovery is best-effort: it is queued to the inbound workers so no status POST runs on the Socket Mode reader, and it is dropped when the queue is full.
 
@@ -1553,7 +1555,7 @@ Required Slack app settings:
    for inbound/outbound media.
 3. Events: `app_mention`, `message.im`, `message.channels` (and
    `assistant_thread_started` / `assistant_thread_context_changed` for assistant threads).
-4. Reinstall the app after changing scopes, then restart nullclaw.
+4. Reinstall the app after changing scopes, then restart junclaw.
 
 Without the feature or the scope, `streaming = true` is harmless: the first
 `chat.startStream` call is rejected, the reply falls back to the edited-message path, and
@@ -1561,12 +1563,12 @@ the warning is logged once per account.
 
 Verification:
 ```bash
-nullclaw channel start slack
-nullclaw channel status
+junclaw channel start slack
+junclaw channel status
 ```
 
-`nullclaw channel start slack` starts only the first configured Slack account. For
-multi-account validation, run `nullclaw gateway` and send a test message to each configured bot.
+`junclaw channel start slack` starts only the first configured Slack account. For
+multi-account validation, run `junclaw gateway` and send a test message to each configured bot.
 
 Common issues:
 - Replies arrive only when complete: check that `streaming` is `true`, that the app has the
@@ -1762,20 +1764,20 @@ Notes:
 After each config change:
 
 ```bash
-nullclaw doctor
-nullclaw status
-nullclaw channel status
+junclaw doctor
+junclaw status
+junclaw channel status
 ```
 
 If gateway/channel changed, also run:
 
 ```bash
-nullclaw gateway
+junclaw gateway
 ```
 
 ## Next Steps
 
-- Run `nullclaw doctor` and `nullclaw status` after each edit to confirm the config still loads cleanly
+- Run `junclaw doctor` and `junclaw status` after each edit to confirm the config still loads cleanly
 - Use [Usage and Operations](./usage.md) for operational checks, service mode, and troubleshooting flow
 - Review [Security](./security.md) before enabling broader autonomy, public bind, or wildcard allowlists
 

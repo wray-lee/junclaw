@@ -116,13 +116,13 @@ curl -X POST \
 
 Max webhook notes:
 
-- `nullclaw` routes `/max` to the configured Max account by `account_id` query first, then by `X-Max-Bot-Api-Secret`.
+- `junclaw` routes `/max` to the configured Max account by `account_id` query first, then by `X-Max-Bot-Api-Secret`.
 - If `channels.max.accounts.<id>.webhook_secret` is configured, the header is required and must match exactly.
 - Use HTTPS in the configured Max-side webhook URL.
 
 Teams webhook notes:
 
-- `nullclaw` validates the Bot Framework bearer token against Microsoft's OpenID metadata and signing keys before accepting the activity.
+- `junclaw` validates the Bot Framework bearer token against Microsoft's OpenID metadata and signing keys before accepting the activity.
 - The token issuer must be `https://api.botframework.com`, the audience must match the configured Teams `client_id`, and the token `serviceUrl` must match the activity body.
 - Teams `channelId` endorsements are enforced from the published Bot Framework key metadata.
 - If `channels.teams.accounts.<id>.webhook_secret` is configured, `X-Webhook-Secret` must also match exactly.
@@ -158,16 +158,16 @@ Notes:
 - `audio_base64` is required; `mime_type` defaults to `audio/ogg`.
 - Only `audio/*` MIME types are accepted.
 - Raise `gateway.max_body_size_bytes`, `gateway.request_timeout_secs`, and `gateway.webhook_rate_limit_per_minute` for live desktop audio chunking.
-- `tools.media.audio.models[0]` selects the STT provider/model/endpoint. If that provider has no key, NullClaw falls back to a keyed OpenAI/Groq/Telnyx provider when available.
+- `tools.media.audio.models[0]` selects the STT provider/model/endpoint. If that provider has no key, Junclaw falls back to a keyed OpenAI/Groq/Telnyx provider when available.
 - Custom STT endpoints must be HTTPS for remote hosts; plain HTTP is accepted only for local/private endpoints and URLs with query or fragment parts are rejected.
 
 ## A2A (Agent-to-Agent Protocol)
 
-NullClaw implements [Google's A2A protocol v0.3.0](https://github.com/google/A2A) over JSON-RPC 2.0, enabling interoperability with any A2A-compatible agent or client.
+Junclaw implements [Google's A2A protocol v0.3.0](https://github.com/google/A2A) over JSON-RPC 2.0, enabling interoperability with any A2A-compatible agent or client.
 
 ### Configuration
 
-Add to `~/.nullclaw/config.json`:
+Add to `~/.junclaw/config.json`:
 
 ```json
 {
@@ -184,7 +184,7 @@ Add to `~/.nullclaw/config.json`:
 | Field | Default | Description |
 |-------|---------|-------------|
 | `enabled` | `false` | Enable A2A endpoints |
-| `name` | `"NullClaw"` | Agent name in the Agent Card |
+| `name` | `"Junclaw"` | Agent name in the Agent Card |
 | `description` | `"AI assistant"` | Agent description |
 | `url` | `""` | Public URL (used in Agent Card and `supportedInterfaces`) |
 | `version` | `"1.0.0"` | Agent version string |
@@ -255,7 +255,7 @@ curl -X POST \
       "message": {
         "messageId": "msg-1",
         "role": "user",
-        "parts": [{"kind": "text", "text": "What is nullclaw?"}]
+        "parts": [{"kind": "text", "text": "What is junclaw?"}]
       }
     }
   }' \

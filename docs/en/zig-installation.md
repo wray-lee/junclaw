@@ -3,13 +3,13 @@
 ## Prefer the packaged install when possible
 
 If you already use Homebrew on macOS or Linux, the shortest path is the
-prebuilt NullClaw package. It does not require a local Zig toolchain:
+prebuilt upstream NullClaw package. It does not require a local Zig toolchain:
 
 ```bash
 brew install nullclaw
 ```
 
-Use the Debian steps below only when you want to build NullClaw from source and
+Use the Debian steps below only when you want to build Junclaw from source and
 need the exact pinned Zig 0.16.0 toolchain.
 
 ## Debian

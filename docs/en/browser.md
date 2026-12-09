@@ -33,7 +33,7 @@ automation path does not use a system browser, Node or Playwright.
 - `fonts-dejavu-core` keeps headless screenshots legible.
   `/usr/local/bin/firefox` is a symlink to `firefox-esr` because geckodriver
   looks up `firefox` on `PATH`.
-- Both images run as uid/gid 65534 and use the normal `nullclaw` entrypoint.
+- Both images run as uid/gid 65534 and use the normal `junclaw` entrypoint.
 
 Image tags:
 
@@ -91,7 +91,7 @@ actions are identical in both variants.
 ### Configuration
 
 Enable the built-in tool and select the backend in the config file
-(`/nullclaw-data/config.json` in the images, `~/.nullclaw/config.json` on a
+(`/nullclaw-data/config.json` in the images, `~/.junclaw/config.json` on a
 host install):
 
 ```json
@@ -367,7 +367,7 @@ after changing the configuration.
 
 ### Configure the Lightpanda MCP Server
 
-Add this to `~/.nullclaw/config.json`:
+Add this to `~/.junclaw/config.json`:
 
 ```json
 {
@@ -544,7 +544,7 @@ services:
   cgroup. 256 MiB leaves headroom for page cache and concurrent tool calls;
   raise it if you browse several large pages at once.
 - Configuration lives in `/nullclaw-data/config.json`; the image sets
-  `NULLCLAW_HOME=/nullclaw-data`.
+  `JUNCLAW_HOME=/nullclaw-data`.
 - Image tags:
   - `main-lightpanda`: rolling build from `main`.
   - `main-lightpanda-<sha>`: fixed build for a 10-character commit SHA.

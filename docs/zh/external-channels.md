@@ -1,6 +1,6 @@
 # 外部渠道插件
 
-这页专门说明 `channels.external` 运行时，以及如何在不把渠道专用代码并入 core 的前提下为 nullclaw 增加新渠道。
+这页专门说明 `channels.external` 运行时，以及如何在不把渠道专用代码并入 core 的前提下为 junclaw 增加新渠道。
 
 ## 页面导航
 
@@ -20,7 +20,7 @@
 
 `channels.external` 是社区渠道和站点私有渠道的干净扩展路径。它的目标是：
 
-- 不把渠道专用 SDK、sidecar、bridge 逻辑塞进 nullclaw core
+- 不把渠道专用 SDK、sidecar、bridge 逻辑塞进 junclaw core
 - 避免 in-process ABI/plugin loading 带来的复杂度
 - 允许每个渠道的实现独立使用自己的语言和仓库
 - 让 host/plugin 边界足够窄、显式且易于 supervision
@@ -28,7 +28,7 @@
 host/plugin 边界如下：
 
 - transport：`stdin`/`stdout` 上逐行 JSON-RPC
-- process model：由 nullclaw 启动的子进程
+- process model：由 junclaw 启动的子进程
 - routing surface：只暴露通用 `Channel` 操作
 - 渠道专用逻辑：完全留在插件内
 
@@ -39,7 +39,7 @@ host/plugin 边界如下：
 - 这个渠道依赖很大的 SDK 或非 Zig 运行时
 - 集成是小众、实验性或强站点定制的
 - 更适合通过本地 sidecar / bridge 来接入
-- 你希望独立于 nullclaw 发布节奏快速迭代
+- 你希望独立于 junclaw 发布节奏快速迭代
 
 不适合用它的情况：
 
@@ -61,7 +61,7 @@ host/plugin 边界如下：
         "wa-web": {
           "runtime_name": "whatsapp_web",
           "transport": {
-            "command": "/opt/nullclaw/plugins/nullclaw-plugin-whatsapp-web",
+            "command": "/opt/junclaw/plugins/junclaw-plugin-whatsapp-web",
             "args": ["--stdio"],
             "timeout_ms": 10000,
             "env": {
@@ -82,7 +82,7 @@ host/plugin 边界如下：
 字段含义：
 
 - `runtime_name`
-  运行时 channel 名称，会参与 routing、bindings、session key、daemon dispatch，以及 `nullclaw channel start <runtime_name>`。
+  运行时 channel 名称，会参与 routing、bindings、session key、daemon dispatch，以及 `junclaw channel start <runtime_name>`。
 - `transport.command`
   插件进程的可执行路径或命令名。
 - `transport.args`
@@ -202,7 +202,7 @@ Host 请求：
     "runtime": {
       "name": "whatsapp_web",
       "account_id": "wa-web",
-      "state_dir": "/home/user/.nullclaw/workspace/state/channels/external/whatsapp_web/wa-web"
+      "state_dir": "/home/user/.junclaw/workspace/state/channels/external/whatsapp_web/wa-web"
     },
     "config": {
       "bridge_url": "http://127.0.0.1:3301",
@@ -635,7 +635,7 @@ Host 行为：
 
 ## 超时与 Supervision
 
-配置里的 `transport.timeout_ms` 并不意味着所有 control path 都会真的等这么久。NullClaw 会对 health 和 supervision 敏感的请求施加更短的内部上限。
+配置里的 `transport.timeout_ms` 并不意味着所有 control path 都会真的等这么久。Junclaw 会对 health 和 supervision 敏感的请求施加更短的内部上限。
 
 这意味着：
 
@@ -658,7 +658,7 @@ Host 行为：
 
 ## 安全与隔离
 
-host/plugin 边界虽然很窄，但插件本质上仍然是以 nullclaw 用户权限运行的本地进程。
+host/plugin 边界虽然很窄，但插件本质上仍然是以 junclaw 用户权限运行的本地进程。
 
 建议：
 
@@ -673,13 +673,13 @@ host/plugin 边界虽然很窄，但插件本质上仍然是以 nullclaw 用户�
 常用命令：
 
 ```bash
-nullclaw channel start external
+junclaw channel start external
 ```
 
 启动第一个已配置的 external 账号。
 
 ```bash
-nullclaw channel start whatsapp_web
+junclaw channel start whatsapp_web
 ```
 
 启动 `runtime_name = whatsapp_web` 的 external 账号。
@@ -688,8 +688,8 @@ nullclaw channel start whatsapp_web
 
 仓库里提供了一个 bridge 适配器示例：
 
-- [`examples/whatsapp-web/nullclaw-plugin-whatsapp-web`](../../examples/whatsapp-web/nullclaw-plugin-whatsapp-web)
-- [`examples/external-channel-template/nullclaw-plugin-template`](../../examples/external-channel-template/nullclaw-plugin-template)
+- [`examples/whatsapp-web/junclaw-plugin-whatsapp-web`](../../examples/whatsapp-web/junclaw-plugin-whatsapp-web)
+- [`examples/external-channel-template/junclaw-plugin-template`](../../examples/external-channel-template/junclaw-plugin-template)
 
 它把 PR #265 里的 WhatsApp Web HTTP bridge 形态转换成当前 ExternalChannel JSON-RPC 协议。
 

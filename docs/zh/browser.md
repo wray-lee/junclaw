@@ -29,7 +29,7 @@ Firefox 会话完成。geckodriver 由 junclaw 自行启动和停止；自动化
   更新浮动，因此没有按摘要固定。
 - `fonts-dejavu-core` 让无头截图更清晰。`/usr/local/bin/firefox` 是指向
   `firefox-esr` 的符号链接，因为 geckodriver 会在 `PATH` 上查找 `firefox`。
-- 两个镜像都以 uid/gid 65534 运行，入口与普通 `nullclaw` 镜像一致。
+- 两个镜像都以 uid/gid 65534 运行，入口与普通 `junclaw` 镜像一致。
 
 镜像标签：
 
@@ -81,7 +81,7 @@ geckodriver 和 Firefox 不得比 agent 活得更久。容器内的首要保证�
 ### 配置
 
 在配置文件中启用内置工具并选择后端（镜像内为
-`/nullclaw-data/config.json`，宿主机安装为 `~/.nullclaw/config.json`）：
+`/nullclaw-data/config.json`，宿主机安装为 `~/.junclaw/config.json`）：
 
 ```json
 {
@@ -308,7 +308,7 @@ agent 看到的工具名是 `mcp_lightpanda_<tool>`（例如 `mcp_lightpanda_got
 
 ### 配置 Lightpanda MCP server
 
-在 `~/.nullclaw/config.json` 中加入：
+在 `~/.junclaw/config.json` 中加入：
 
 ```json
 {
@@ -465,7 +465,7 @@ services:
   18.6 MiB，容器 cgroup 峰值约 23.6 MiB。256 MiB 为页缓存和并发工具调用
   留出余量；同时抓多个大页面时可调高。
 - 配置位于 `/nullclaw-data/config.json`；镜像已设置
-  `NULLCLAW_HOME=/nullclaw-data`。
+  `JUNCLAW_HOME=/nullclaw-data`。
 - 镜像标签：
   - `main-lightpanda`：`main` 的滚动构建。
   - `main-lightpanda-<sha>`：对应 10 位提交 SHA 的固定构建。

@@ -1,10 +1,10 @@
 # Security Policy
 
-For NullClaw's security model and hardening guide, see [`docs/en/security.md`](docs/en/security.md) ([中文](docs/zh/security.md)).
+For Junclaw's security model and hardening guide, see [`docs/en/security.md`](docs/en/security.md) ([中文](docs/zh/security.md)).
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in nullclaw, please report it responsibly:
+If you discover a security vulnerability in junclaw, please report it responsibly:
 
 1. **Do not** open a public issue
 2. Use [GitHub private vulnerability reporting](https://github.com/nullclaw/nullclaw/security/advisories/new)

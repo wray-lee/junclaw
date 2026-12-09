@@ -4,7 +4,7 @@
 
 ## 页面导航
 
-- 这页适合谁：刚准备安装 NullClaw，或者要确认本机环境、容器部署、升级与卸载路径的人。
+- 这页适合谁：刚准备安装 Junclaw，或者要确认本机环境、容器部署、升级与卸载路径的人。
 - 看完去哪里：安装完成后先看 [配置指南](./configuration.md)；想直接跑一遍常用命令看 [使用与运维](./usage.md)；想先浏览 CLI 入口看 [命令参考](./commands.md)。
 - 如果你是从某页来的：从 [README](./README.md) 来，这页就是落地安装的第一站；从 [命令参考](./commands.md) 来，适合回头补齐本机安装与 PATH；从 [开发指南](./development.md) 来，可把本页当作本地环境准备清单。
 
@@ -24,13 +24,13 @@ zig version
 ## 方式一：使用二进制文件
 ### junclaw 发布二进制（推荐）
 
-从 [junclaw Releases](https://github.com/wray-lee/junclaw/releases/latest) 下载对应平台的资产——`junclaw-linux-x86_64.bin`、`junclaw-macos-aarch64.bin`、`junclaw-windows-x86_64.zip` 等（完整列表见[根 README](../../README.md#install-junclaw)）。安装后的二进制名仍是 `nullclaw`。
+从 [junclaw Releases](https://github.com/wray-lee/junclaw/releases/latest) 下载对应平台的资产——`junclaw-linux-x86_64.bin`、`junclaw-macos-aarch64.bin`、`junclaw-windows-x86_64.zip` 等（完整列表见[根 README](../../README.md#install-junclaw)）。安装后的二进制名为 `junclaw`。为保持向后兼容，Docker 镜像仍保留 `/usr/local/bin/nullclaw` 软链和 `/nullclaw-data` 路径。`JUNCLAW_*` 环境变量优先于 `NULLCLAW_*`；当 `~/.junclaw` 不存在时会回退使用已有 `~/.nullclaw`（不会自动迁移或删除 `~/.nullclaw`）。
 
 ```bash
 # Linux x86_64；macOS 用 junclaw-macos-aarch64.bin 或 junclaw-macos-x86_64.bin
-curl -fsSL -o /tmp/nullclaw https://github.com/wray-lee/junclaw/releases/latest/download/junclaw-linux-x86_64.bin
-chmod +x /tmp/nullclaw && sudo mv /tmp/nullclaw /usr/local/bin/nullclaw
-nullclaw --help
+curl -fsSL -o /tmp/junclaw https://github.com/wray-lee/junclaw/releases/latest/download/junclaw-linux-x86_64.bin
+chmod +x /tmp/junclaw && sudo mv /tmp/junclaw /usr/local/bin/junclaw
+junclaw --help
 ```
 
 Homebrew 的 `nullclaw` formula 安装的是上游 nullclaw，不是本 fork；junclaw 没有 tap。只有想用上游时才执行：
@@ -43,12 +43,12 @@ nullclaw --help
 
 ### 命令行（CMD）(Windows)
 
-从发布页下载 Windows `junclaw-windows-x86_64.zip`（或 `junclaw-windows-aarch64.zip`）并解压后，即可直接在命令行中运行其中的 `nullclaw.exe`。
+从发布页下载 Windows `junclaw-windows-x86_64.zip`（或 `junclaw-windows-aarch64.zip`）并解压后，即可直接在命令行中运行其中的 `junclaw.exe`。
 
-比如检查nullclaw版本号的命令如下：
+比如检查junclaw版本号的命令如下：
 
 ```cmd
-x:\path\nullclaw.exe --version
+x:\path\junclaw.exe --version
 ```
 
 ## 方式二：容器镜像（Docker / Podman）
@@ -109,10 +109,10 @@ docker run --rm -it \
 
 ### Docker Compose
 
-仓库根目录的 `docker-compose.yml` 默认从本仓库 Dockerfile 构建 `nullclaw:local`，且 `make up` 会强制重建。要用已发布的 junclaw 镜像，先拉取再直接启动 compose：
+仓库根目录的 `docker-compose.yml` 默认从本仓库 Dockerfile 构建 `junclaw:local`，且 `make up` 会强制重建。要用已发布的 junclaw 镜像，先拉取再直接启动 compose：
 
 ```bash
-export NULLCLAW_IMAGE=ghcr.io/wray-lee/junclaw:v1.1.2
+export JUNCLAW_IMAGE=ghcr.io/wray-lee/junclaw:v1.1.2
 docker compose --profile gateway pull gateway
 docker compose --profile gateway up -d gateway   # 不要用 `make up`，它带 --build
 ```
@@ -142,20 +142,20 @@ docker compose --profile gateway up -d gateway
 Profile 含义：
 
 - `agent`：一次性的交互式 CLI 容器
-- `gateway`：长期运行的 HTTP gateway，默认发布到宿主机回环地址 `3210`（可用 `NULLCLAW_PORT` 覆盖）
+- `gateway`：长期运行的 HTTP gateway，默认发布到宿主机回环地址 `3210`（可用 `JUNCLAW_PORT` 覆盖）
 
 如果你需要局域网或公网访问，请显式修改发布地址，并先阅读 [安全指南](./security.md)。
 
-如果你要固定版本标签，或者以后切换到其他镜像仓库，可以覆盖 `NULLCLAW_IMAGE`：
+如果你要固定版本标签，或者以后切换到其他镜像仓库，可以覆盖 `JUNCLAW_IMAGE`：
 
 ```bash
-NULLCLAW_IMAGE=ghcr.io/wray-lee/junclaw:v1.1.2 docker compose --profile gateway pull gateway
-NULLCLAW_IMAGE=ghcr.io/wray-lee/junclaw:v1.1.2 docker compose --profile gateway up -d gateway
+JUNCLAW_IMAGE=ghcr.io/wray-lee/junclaw:v1.1.2 docker compose --profile gateway pull gateway
+JUNCLAW_IMAGE=ghcr.io/wray-lee/junclaw:v1.1.2 docker compose --profile gateway up -d gateway
 ```
 
 ### full-dsh 镜像（可选）
 
-本分叉还提供一个内置 [dsh](https://github.com/deepseek-ai/deepseek-harness) sidecar harness 的完整镜像，`nullclaw` 二进制与精简镜像相同：
+本分叉还提供一个内置 [dsh](https://github.com/deepseek-ai/deepseek-harness) sidecar harness 的完整镜像，`junclaw` 二进制与精简镜像相同：
 
 ```bash
 docker pull ghcr.io/wray-lee/junclaw:full-dsh
@@ -184,7 +184,7 @@ docker build --target full-dsh -t junclaw:full-dsh .
 
 建议每容器至少 512 MB 内存，1 GB 更稳。
 
-**启用 dsh sidecar：** `agent.harness` 默认是 `dsh`（进程内引擎），本镜像同样会运行它。镜像另外打包了 DeepSeek-Harness sidecar 并设置了 `NULLCLAW_DSH_BIN` 与 `DSH_HOME=/nullclaw-data/.dsh`；若要改用打包的 sidecar，需显式开启：
+**启用 dsh sidecar：** `agent.harness` 默认是 `dsh`（进程内引擎），本镜像同样会运行它。镜像另外打包了 DeepSeek-Harness sidecar 并设置了 `JUNCLAW_DSH_BIN` 与 `DSH_HOME=/nullclaw-data/.dsh`；若要改用打包的 sidecar，需显式开启：
 
 ```json
 {
@@ -194,7 +194,7 @@ docker build --target full-dsh -t junclaw:full-dsh .
 }
 ```
 
-`config.json` 里照常配置 `models.providers`；harness 会把 `junclaw` 路由写入 dsh 的 web profile。`HOME`、`NULLCLAW_HOME` 与工作区仍在 `/nullclaw-data` 下（uid 65534）。
+`config.json` 里照常配置 `models.providers`；harness 会把 `junclaw` 路由写入 dsh 的 web profile。`HOME`、`JUNCLAW_HOME` 与工作区仍在 `/nullclaw-data` 下（uid 65534）。
 
 **行为差异：**
 
@@ -219,7 +219,7 @@ zig build -Doptimize=ReleaseSmall -Dharness_dsh=true
 
 构建产物：
 
-- `zig-out/bin/nullclaw`
+- `zig-out/bin/junclaw`
 
 ## 方式四：Android / Termux
 
@@ -238,7 +238,7 @@ git clone https://github.com/wray-lee/junclaw.git
 cd junclaw
 zig version
 zig build -Doptimize=ReleaseSmall
-./zig-out/bin/nullclaw --help
+./zig-out/bin/junclaw --help
 ```
 
 说明：
@@ -293,32 +293,32 @@ $env:Path = "$env:Path;$bin"
 ```
 
 ### 直接使用下载的二进制文件（Windows, Powershell)
-从发布页下载 Windows `.zip` 压缩包并解压后，可在管理员权限的 Powershell 中执行如下命令，将 `nullclaw.exe` 所在目录加入 Windows 的 `PATH` 环境变量：
+从发布页下载 Windows `.zip` 压缩包并解压后，可在管理员权限的 Powershell 中执行如下命令，将 `junclaw.exe` 所在目录加入 Windows 的 `PATH` 环境变量：
 
 ```Powershell 
 $old = [Environment]::GetEnvironmentVariable("Path", "Machine")
-$new = "$old;x:\path\to\nullclaw"
+$new = "$old;x:\path\to\junclaw"
 [Environment]::SetEnvironmentVariable("Path", $new, "Machine")
 ```
 
 ## 安装验证
 
 ```bash
-nullclaw --help
-nullclaw --version
-nullclaw status
+junclaw --help
+junclaw --version
+junclaw status
 ```
 
 若 `status` 能正常输出组件状态，说明安装与运行环境基本可用。
 
 ## 升级与卸载
 
-> **从 1.1.0 及更早版本升级：** 这些版本的 `nullclaw update` 仍会拉取上游 nullclaw，把 junclaw 替换成上游。请先从 [Releases](https://github.com/wray-lee/junclaw/releases/latest) 下载新的 `junclaw-*` 资产手动替换一次（命令同方式一）；之后的版本 `nullclaw update` 会从 junclaw releases 更新。
+> **从 1.1.0 及更早版本升级：** 这些版本的 `junclaw update` 仍会拉取上游 nullclaw，把 junclaw 替换成上游。请先从 [Releases](https://github.com/wray-lee/junclaw/releases/latest) 下载新的 `junclaw-*` 资产手动替换一次（命令同方式一）；之后的版本 `junclaw update` 会从 junclaw releases 更新。
 
 ### 发布二进制
 
-- 升级：下载新的 `junclaw-<platform>.bin`，`chmod +x` 后覆盖已安装的 `nullclaw`
-- 卸载：删除 `nullclaw` 二进制，并从 `PATH` 移除其所在目录
+- 升级：下载新的 `junclaw-<platform>.bin`，`chmod +x` 后覆盖已安装的 `junclaw`
+- 卸载：删除 `junclaw` 二进制，并从 `PATH` 移除其所在目录
 
 ### Homebrew（仅上游 nullclaw）
 
@@ -328,7 +328,7 @@ nullclaw status
 ### 源码安装
 
 - 升级：`git pull` 后重新执行 `zig build -Doptimize=ReleaseSmall`
-- 卸载：删除安装位置中的 `nullclaw` 二进制，并移除 PATH 配置行
+- 卸载：删除安装位置中的 `junclaw` 二进制，并移除 PATH 配置行
 
 ## 下一步
 

@@ -3,6 +3,7 @@ const std_compat = @import("compat");
 const builtin = @import("builtin");
 const fs_compat = @import("../fs_compat.zig");
 const platform = @import("../platform.zig");
+const config_paths = @import("../config_paths.zig");
 const root = @import("root.zig");
 const cli_line_editor = @import("cli_line_editor.zig");
 
@@ -326,7 +327,7 @@ pub const CliChannel = struct {
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
-// History — persistent REPL command history (~/.nullclaw_history)
+// History — persistent REPL command history (~/.junclaw_history, legacy ~/.nullclaw_history)
 // ═══════════════════════════════════════════════════════════════════════════
 
 const MAX_HISTORY_LINES: usize = 500;
@@ -421,12 +422,12 @@ pub fn saveHistory(history: []const []const u8, path: []const u8) !void {
     }
 }
 
-/// Resolve the default history file path (~/.nullclaw_history).
+/// Resolve the default history file path. An existing
+/// ~/.junclaw_history wins, an existing ~/.nullclaw_history keeps being
+/// used, otherwise ~/.junclaw_history. See config_paths.defaultHistoryPath.
 /// Caller owns the returned string.
 pub fn defaultHistoryPath(allocator: std.mem.Allocator) ![]const u8 {
-    const home = try platform.getHomeDir(allocator);
-    defer allocator.free(home);
-    return std_compat.fs.path.join(allocator, &.{ home, ".nullclaw_history" });
+    return config_paths.defaultHistoryPath(allocator);
 }
 
 // ════════════════════════════════════════════════════════════════════════════
