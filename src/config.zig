@@ -7165,7 +7165,9 @@ test "agent.harness keeps dsh-native as an alias of dsh" {
     try std.testing.expectEqualStrings("dsh", cfg.agent.harness.toSlice());
     // The alias must not swallow the sidecar's new spelling.
     try std.testing.expectEqual(config_types.HarnessKind.dsh_sidecar, config_types.HarnessKind.fromSlice("dsh-sidecar").?);
-    try std.testing.expectEqual(@as(?config_types.HarnessKind, null), config_types.HarnessKind.fromSlice("dsh_native"));
+    // `/harness` accepts the underscore spellings of both dsh variants too.
+    try std.testing.expectEqual(config_types.HarnessKind.dsh, config_types.HarnessKind.fromSlice("dsh_native").?);
+    try std.testing.expectEqual(config_types.HarnessKind.dsh_sidecar, config_types.HarnessKind.fromSlice("dsh_sidecar").?);
 }
 
 test "agent.dsh_* defaults" {

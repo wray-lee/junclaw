@@ -47,6 +47,8 @@
 - 如果没有配置 `model_routes`，`/model auto` 仍然会清除 pin，并把会话切回配置里的默认模型。
 - 通过 `--model` 或 `--provider` 启动 `nullclaw agent` 时，也会把该次运行 pin 到显式模型，从而绕过 `model_routes`。
 - 通过 `--skill <name>` 启动 `nullclaw agent` 时，会在第一条消息或 REPL 轮次前激活该 skill。
+- `/harness` 显示当前会话使用的 harness 和可选项（`native`、`dsh`（别名 `dsh-native`）、`freehand`，构建包含 sidecar 时还有 `dsh-sidecar`）；`/harness status` 效果相同。`/harness <name>` 在运行期把整个进程切到该引擎，无需重启，并把 `agent.harness` 持久化到 `config.json`。拥有独立 autonomy 的 agent 不能修改全局 harness，`/harness` 会被拒绝。
+- 正在运行的回合始终在它启动时的引擎上跑完；其他会话在下一个回合使用新引擎。无法启动的切换（构建不含 sidecar、sidecar 启动失败、provider 不能被 dsh 路由）会被拒绝并给出原因，保持原引擎不变。新引擎没有历史时会从 session store 重新灌入，但工具状态和各引擎特有的对话记录不会迁移，回复中会明确说明。
 - `nullclaw acp` 通过 stdio 使用按行分隔的 JSON-RPC。编辑器创建 ACP 会话时传入绝对 `cwd`；NullClaw 会把它作为 `agent invoke` 的 workspace。
 
 ### 会话上下文

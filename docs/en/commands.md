@@ -61,6 +61,8 @@ This page groups the NullClaw CLI by task so you can find the right command quic
 - If no `model_routes` are configured, `/model auto` still clears the pin and returns the session to the configured default model.
 - Starting `nullclaw agent` with `--model` or `--provider` also pins the run and bypasses `model_routes`.
 - Starting `nullclaw agent` with `--skill <name>` activates that skill before the first message or REPL turn.
+- `/harness` shows the harness running this session plus the available ones (`native`, `dsh` also `dsh-native`, `freehand`, and `dsh-sidecar` when the build includes it); `/harness status` is the same. `/harness <name>` hot-switches the whole process to that engine without a restart and persists `agent.harness` in `config.json`. An agent with its own autonomy cannot change the global harness; `/harness` is refused for it.
+- A running turn always finishes on the engine it started with; other sessions pick up the new engine on their next turn. A switch that cannot start (sidecar missing from the build, sidecar boot failure, provider dsh cannot route) is refused with the reason and the current engine stays. History is re-seeded from the session store where the new engine has none, but tool state and engine-specific transcripts do not carry over, and the reply says so.
 - `nullclaw acp` speaks newline-delimited JSON-RPC on stdio. Editors create ACP sessions with an absolute `cwd`; NullClaw forwards that cwd as the workspace for `agent invoke`.
 
 ### Session context

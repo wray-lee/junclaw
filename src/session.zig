@@ -22,6 +22,7 @@ const Agent = agent_mod.Agent;
 const NamedAgentConfig = @import("config_types.zig").NamedAgentConfig;
 const ConversationContext = @import("agent/prompt.zig").ConversationContext;
 const config_types = @import("config_types.zig");
+const config_mutator = @import("config_mutator.zig");
 const providers = @import("providers/root.zig");
 const Provider = providers.Provider;
 const memory_mod = @import("memory/root.zig");
@@ -45,6 +46,7 @@ const streaming = @import("streaming.zig");
 const outbound_mod = @import("outbound.zig");
 const thread_stacks = @import("thread_stacks.zig");
 const cost_mod = @import("cost.zig");
+const builtin = @import("builtin");
 const harness_port = @import("harness/port.zig");
 const native_harness = @import("harness/native.zig");
 const freehand_mod = @import("harness/freehand/harness.zig");
@@ -415,6 +417,30 @@ fn imageIngestion(agent: *const Agent, dirs: []const []const u8) dsh_native_mod.
     } };
 }
 
+fn formatHarnessOptions(allocator: Allocator, sidecar_built: bool) ![]u8 {
+    return std.fmt.allocPrint(
+        allocator,
+        "Available harnesses: native, dsh (dsh-native), freehand{s}\nUsage: /harness [<name>|status]",
+        .{if (sidecar_built) ", dsh-sidecar" else " (dsh-sidecar requires -Dharness_dsh=true)"},
+    );
+}
+
+fn formatHarnessStatus(allocator: Allocator, kind: config_types.HarnessKind) ![]u8 {
+    const options = try formatHarnessOptions(allocator, dsh_enabled);
+    defer allocator.free(options);
+    return std.fmt.allocPrint(allocator, "Current harness: {s}\n{s}", .{ kind.toSlice(), options });
+}
+
+const harness_history_notice =
+    "\nContext note: conversation history is re-seeded from the session store when the new engine has none, but tool state and engine-specific transcripts do not carry over; dsh-sidecar starts with the context it already holds remotely.";
+
+const HarnessSwitchOptions = struct {
+    /// Seed the new engine from the persisted session window.
+    seed_history: bool = true,
+    /// Boot and handshake the sidecar before swapping (only the command does this).
+    verify_sidecar: bool = false,
+};
+
 const TurnDeliveryRoute = struct {
     channel: ?[]const u8,
     account_id: ?[]const u8,
@@ -508,6 +534,19 @@ fn sanitizeHostToolOutput(
 /// Test seam: point session-created dsh harnesses at an in-process mock
 /// instead of spawning a sidecar. Production never sets it.
 var dsh_test_boot_url: ?[]const u8 = null;
+
+fn harnessSwitchErrorText(err: anyerror) []const u8 {
+    return switch (err) {
+        error.DshFrontendNotBuilt => "this build has no dsh-sidecar adapter (rebuild with -Dharness_dsh=true)",
+        error.DshBinNotConfigured => "no sidecar binary configured (set NULLCLAW_DSH_BIN)",
+        error.SidecarBootFailed, error.SidecarNotStarted, error.WsHandshakeFailed => "sidecar failed to boot or connect",
+        error.DshProviderUnsupported => "the configured provider is not supported by dsh",
+        error.DshProviderUrlInvalid => "the configured provider URL is invalid for dsh routing",
+        error.ConnectionLost => "sidecar connection lost",
+        error.TurnTimeout => "sidecar timed out",
+        else => @errorName(err),
+    };
+}
 
 /// Log the ignored `harness: "dsh-sidecar"` selection once per process.
 var warned_dsh_ignored = std.atomic.Value(bool).init(false);
@@ -883,15 +922,18 @@ pub const Session = struct {
     /// The turn port for this session. Wraps `agent` for now; the host reaches
     /// `agent` directly through `nativeAgent()` until every call site moves.
     harness: native_harness.NativeHarness = undefined,
-    /// Set only when `agent.harness = "dsh-sidecar"`, this build has the
-    /// adapter and the sidecar started; `turnHarness()` prefers it over
-    /// `harness`.
+    /// Active engine, initialized from the manager's global target.
+    harness_kind: config_types.HarnessKind = .native,
+    /// Sidecar state, only when the active engine is dsh-sidecar.
     dsh: ?DshState = null,
-    /// Set only when `agent.harness = "dsh"` (or its `"dsh-native"` alias);
-    /// `turnHarness()` prefers it over everything else.
+    /// In-process dsh state, only when the active engine is dsh.
     dsh_native: ?DshNativeState = null,
-    /// Set only when agent.harness = "freehand".
+    /// FreeHand state, only when the active engine is freehand.
     freehand: ?FreehandState = null,
+    /// Owner for global harness commands; the manager outlives its sessions.
+    harness_manager: ?*SessionManager = null,
+    /// Config selected for this session (global or named-agent runtime).
+    harness_config: ?*const Config = null,
     provider_holder: ?providers.ProviderHolder = null,
     owned_provider_api_key: ?[]u8 = null,
     owned_memory_session_id: ?[]u8 = null,
@@ -950,6 +992,16 @@ pub const Session = struct {
         return self.harness.harness();
     }
 
+    /// True when any engine-level /stop is pending for this session.
+    fn interruptPending(self: *Session) bool {
+        if (self.freehand) |*f| return f.harness.interruptPending();
+        if (self.dsh_native) |*d| return d.harness.interruptPending();
+        if (comptime dsh_enabled) {
+            if (self.dsh) |*d| return d.harness.interruptPending();
+        }
+        return self.agent.interrupt_requested.load(.acquire);
+    }
+
     /// Answer a host-side slash command on the engine that owns this session's
     /// turns. A dsh session never runs `Agent.turn`, so its command dispatch
     /// would miss `/stop` and `/new` and send them to dsh as prompt text.
@@ -957,6 +1009,11 @@ pub const Session = struct {
     /// would run every native command twice, because that adapter *is* the
     /// agent call.
     fn handleLocalCommand(self: *Session, content: []const u8) !?[]const u8 {
+        if (agent_mod.commands.planTurnInput(content).invoke_local_handler and
+            agent_mod.commands.isHarnessCommand(content))
+        {
+            return self.handleHarnessCommand(content);
+        }
         if (self.freehand) |*f| {
             if (agent_mod.commands.planTurnInput(content).clear_session) {
                 f.harness.harness().reset();
@@ -1007,6 +1064,27 @@ pub const Session = struct {
             }
         }
         return self.agent.handleSlashCommand(content);
+    }
+
+    fn handleHarnessCommand(self: *Session, content: []const u8) !?[]const u8 {
+        // parseSlashCommand already removed the name and a leading ':'.
+        // Mirror the bare-Agent handler: only the first token names the
+        // target, so "/harness dsh please" is not an unknown harness.
+        const raw_with_tail = agent_mod.commands.harnessCommandArg(content);
+        const raw_name = blk: {
+            var it = std.mem.tokenizeAny(u8, raw_with_tail, " \t");
+            break :blk it.next() orelse "";
+        };
+        if (raw_name.len == 0 or std.ascii.eqlIgnoreCase(raw_name, "status")) {
+            return try formatHarnessStatus(self.agent.allocator, self.harness_kind);
+        }
+        const target = config_types.HarnessKind.fromSlice(raw_name) orelse {
+            const options = try formatHarnessOptions(self.agent.allocator, dsh_enabled);
+            defer self.agent.allocator.free(options);
+            return try std.fmt.allocPrint(self.agent.allocator, "Unknown harness: {s}\n{s}", .{ raw_name, options });
+        };
+        const manager = self.harness_manager orelse return error.HarnessManagerUnavailable;
+        return try manager.handleHarnessCommand(self, target, self.agent.has_own_autonomy);
     }
 
     /// Interrupt the engine that owns this session's turns. Native resolves to
@@ -1391,6 +1469,16 @@ pub const SessionManager = struct {
     vision_capable: ?bool = null,
 
     mutex: std_compat.sync.Mutex,
+    /// Global runtime engine target. Atomic so a turn can read it after taking
+    /// its own Session.mutex without acquiring the manager's table lock.
+    active_harness: std.atomic.Value(config_types.HarnessKind) = std.atomic.Value(config_types.HarnessKind).init(.native),
+    /// Serializes the active_harness store+persist pair in handleHarnessCommand
+    /// so concurrent /harness from two sessions cannot publish out of order.
+    /// Never held while building or deiniting a session harness.
+    harness_switch_mutex: std_compat.sync.Mutex,
+    /// Last persist outcome for the current active_harness value, guarded by
+    /// harness_switch_mutex; an already-on resend retries the write when set.
+    harness_persist_failed: bool = false,
     /// Process-wide dsh engine, created lazily under its own lock. Empty in a
     /// default build (the field is compiled away).
     dsh_engine: DshEngineSlot = .{},
@@ -1444,7 +1532,11 @@ pub const SessionManager = struct {
             .observer = observer_i,
             .subagent_manager = detectSubagentManager(tools),
             .mutex = .{},
+            .active_harness = std.atomic.Value(config_types.HarnessKind).init(
+                if (config.agent.harness == .dsh_sidecar and !dsh_enabled) .native else config.agent.harness,
+            ),
             .usage_log_mutex = .{},
+            .harness_switch_mutex = .{},
             .claim_state_io_mutex = .{},
             .usage_ledger_state_initialized = false,
             .usage_ledger_window_started_at = 0,
@@ -2728,6 +2820,9 @@ pub const SessionManager = struct {
             // The adapter borrows the agent it wraps, so it must be seeded
             // after `session.*` takes the agent.
             .harness = .{ .agent = undefined },
+            .harness_kind = self.active_harness.load(.acquire),
+            .harness_manager = self,
+            .harness_config = selected_config,
             .provider_holder = session_provider_holder,
             .owned_provider_api_key = session_owned_provider_api_key,
             .owned_memory_session_id = owned_memory_session_id,
@@ -2745,18 +2840,18 @@ pub const SessionManager = struct {
         key_owned_by_session = true;
         session_initialized = true;
 
-        if (selected_config.agent.harness == .freehand) {
+        if (session.harness_kind == .freehand) {
             session.freehand = try FreehandState.init(self.allocator, selected_config, session);
         }
-        if (selected_config.agent.harness == .dsh) {
+        if (session.harness_kind == .dsh) {
             session.dsh_native = try DshNativeState.init(self.allocator, selected_config, session);
         }
         if (comptime dsh_enabled) {
-            if (selected_config.agent.harness == .dsh_sidecar) {
+            if (session.harness_kind == .dsh_sidecar) {
                 // Attach the handle now; the sidecar boots on the first turn.
                 session.dsh = try startDshHarness(self, owned_key, &session.agent);
             }
-        } else if (selected_config.agent.harness == .dsh_sidecar) {
+        } else if (session.harness_kind == .dsh_sidecar) {
             warnDshIgnored();
         }
 
@@ -2776,7 +2871,7 @@ pub const SessionManager = struct {
                 const restored = dropRowsBeforeLastCompactionSummary(
                     recentHistoryWindow(entries, session.agent.max_history_messages),
                 );
-                if (selected_config.agent.harness == .dsh) {
+                if (session.harness_kind == .dsh) {
                     // First open imports this window as the seeded JSONL prefix;
                     // later opens resume the JSONL and ignore the store copy, so
                     // the import neither repeats nor loses rows.
@@ -2787,14 +2882,14 @@ pub const SessionManager = struct {
                         .dsh_home = session.dsh_native.?.dsh_home,
                     });
                     dsh_native_restored = true;
-                } else if ((selected_config.agent.harness == .native or
-                    selected_config.agent.harness == .dsh_sidecar) and restored.len > 0)
+                } else if ((session.harness_kind == .native or
+                    session.harness_kind == .dsh_sidecar) and restored.len > 0)
                 {
                     // The native engine has no JSONL of its own; replaying store
                     // rows rebuilds its history.
                     restorePersistedSessionState(session, restored);
                 }
-                if (selected_config.agent.harness == .freehand) {
+                if (session.harness_kind == .freehand) {
                     // Existing disk state wins; otherwise seed from the store
                     // while its rows are still owned by this scope.
                     try session.freehand.?.harness.harness().restore(.{
@@ -2814,7 +2909,7 @@ pub const SessionManager = struct {
                 session.agent.compaction_count = count;
             }
         }
-        if (selected_config.agent.harness == .freehand and !freehand_restored) {
+        if (session.harness_kind == .freehand and !freehand_restored) {
             // No store rows: still resume FreeHand's own transcript.
             try session.freehand.?.harness.harness().restore(.{
                 .messages = &.{},
@@ -2822,13 +2917,13 @@ pub const SessionManager = struct {
                 .workspace_dir = session.agent.workspace_dir,
             });
         }
-        if (selected_config.agent.harness == .freehand) {
+        if (session.harness_kind == .freehand) {
             // Engine counters start at zero on restore; the Agent keeps the
             // persisted lifetime total separately.
             session.freehand.?.reported_total_tokens = 0;
         }
 
-        if (selected_config.agent.harness == .dsh and !dsh_native_restored) {
+        if (session.harness_kind == .dsh and !dsh_native_restored) {
             // No readable store: still resume the engine's own JSONL. The
             // mapping is the resume source, exactly like the sidecar.
             try session.dsh_native.?.harness.harness().restore(.{
@@ -3373,6 +3468,262 @@ pub const SessionManager = struct {
         return .{ .reply = try self.processMessageStreaming(session_key, content, conversation_context, stream_sink, progress_sink) };
     }
 
+    /// Load the persisted history window once, for seeding a fresh engine.
+    fn loadHistoryWindow(self: *SessionManager, session: *Session) !?[]memory_mod.MessageEntry {
+        const store = session.agent.session_store orelse return null;
+        return store.loadMessages(self.allocator, session.session_key) catch null;
+    }
+
+    /// Build only the new engine's state (no history yet). Engines that pin
+    /// pointers to themselves (the in-process dsh harness) must be built at
+    /// their final address, so seeding happens after the install.
+    const BuiltHarness = struct { freehand: ?FreehandState, dsh_native: ?DshNativeState, dsh: ?DshState };
+
+    fn buildHarnessState(
+        self: *SessionManager,
+        session: *Session,
+        target: config_types.HarnessKind,
+        options: HarnessSwitchOptions,
+    ) !BuiltHarness {
+        const empty: BuiltHarness = .{ .freehand = null, .dsh_native = null, .dsh = null };
+        switch (target) {
+            .native => return empty,
+            .freehand => {
+                const state = try FreehandState.init(self.allocator, session.harness_config.?, session);
+                return .{ .freehand = state, .dsh_native = null, .dsh = null };
+            },
+            .dsh => {
+                const state = try DshNativeState.init(self.allocator, session.harness_config.?, session);
+                return .{ .freehand = null, .dsh_native = state, .dsh = null };
+            },
+            .dsh_sidecar => {
+                if (comptime !dsh_enabled) return error.DshFrontendNotBuilt;
+                _ = try dshRouteEndpoint(session.harness_config.?, session.agent.provider.getName());
+                const engine = try self.ensureDshEngine();
+                if (options.verify_sidecar) try engine.ensureBooted();
+                var harness = try dsh_harness_mod.DshHarness.init(engine, session.session_key);
+                errdefer harness.deinit();
+                harness.setCallConfig(session.agent.model_name, session.agent.reasoning_effort, session.agent.reasoning_mode);
+                return .{ .freehand = null, .dsh_native = null, .dsh = .{ .harness = harness } };
+            },
+        }
+    }
+
+    /// Replay the persisted history window into the already-installed engine.
+    /// Native rebuilds agent.history; dsh and freehand resume their own
+    /// on-disk transcript when the store has nothing.
+    fn seedInstalledHarness(self: *SessionManager, session: *Session, target: config_types.HarnessKind) !void {
+        const rows = try self.loadHistoryWindow(session);
+        defer if (rows) |value| memory_mod.freeMessages(self.allocator, value);
+        const restored: []const memory_mod.MessageEntry = if (rows) |value|
+            dropRowsBeforeLastCompactionSummary(
+                recentHistoryWindow(value, session.agent.max_history_messages),
+            )
+        else
+            &.{};
+        switch (target) {
+            .native => if (restored.len > 0) {
+                // Clear first: a prior native stint already appended these
+                // rows, and a switch native -> X -> native must not double
+                // them. The old engine's turns never wrote this history.
+                session.agent.clearHistory();
+                restorePersistedSessionState(session, restored);
+            },
+            .freehand => try session.freehand.?.harness.harness().restore(.{
+                .messages = restored,
+                .session_key = session.session_key,
+                .workspace_dir = session.agent.workspace_dir,
+            }),
+            .dsh => try session.dsh_native.?.harness.harness().restore(.{
+                .messages = restored,
+                .session_key = session.session_key,
+                .workspace_dir = session.agent.workspace_dir,
+                .dsh_home = session.dsh_native.?.dsh_home,
+            }),
+            // The sidecar session already holds its history remotely.
+            .dsh_sidecar => {},
+        }
+    }
+
+    fn deinitBuiltHarness(self: *SessionManager, built: BuiltHarness) void {
+        if (built.freehand) |value| {
+            var state = value;
+            state.deinit(self.allocator);
+        }
+        if (built.dsh_native) |value| {
+            var state = value;
+            state.deinit(self.allocator);
+        }
+        if (built.dsh) |value| {
+            var state = value;
+            state.deinit();
+        }
+    }
+
+    /// Swap a session's engine to `target`. The new engine is built, then
+    /// installed at its final address and seeded; if seeding fails, the old
+    /// engine is put back, so the live engine only ever changes on success.
+    /// Caller holds Session.mutex.
+    fn switchSessionHarnessLocked(
+        self: *SessionManager,
+        session: *Session,
+        target: config_types.HarnessKind,
+        options: HarnessSwitchOptions,
+    ) !void {
+        const resolved: config_types.HarnessKind = if (target == .dsh_sidecar and !dsh_enabled) .native else target;
+        if (session.harness_kind == resolved and
+            (resolved != .dsh_sidecar or session.dsh != null))
+        {
+            return;
+        }
+
+        var built = try self.buildHarnessState(session, resolved, options);
+
+        // Move the old engines aside, install the new one where it will live
+        // (dsh pins pointers to itself during restore), then seed.
+        const old = BuiltHarness{
+            .freehand = session.freehand,
+            .dsh_native = session.dsh_native,
+            .dsh = session.dsh,
+        };
+        const previous_kind = session.harness_kind;
+        session.freehand = built.freehand;
+        session.dsh_native = built.dsh_native;
+        session.dsh = built.dsh;
+        session.harness_kind = resolved;
+        built.freehand = null;
+        built.dsh_native = null;
+        built.dsh = null;
+        if (options.seed_history) {
+            self.seedInstalledHarness(session, resolved) catch |err| {
+                // Roll back: the old engine is still unseeded and intact.
+                const failed = BuiltHarness{
+                    .freehand = session.freehand,
+                    .dsh_native = session.dsh_native,
+                    .dsh = session.dsh,
+                };
+                session.freehand = old.freehand;
+                session.dsh_native = old.dsh_native;
+                session.dsh = old.dsh;
+                session.harness_kind = previous_kind;
+                self.deinitBuiltHarness(failed);
+                return err;
+            };
+        }
+        self.deinitBuiltHarness(old);
+    }
+
+    /// `/harness <name>`: validate, switch this session, then commit the global
+    /// target and persist it. Caller holds this session's mutex and holds no
+    /// manager lock.
+    fn handleHarnessCommand(
+        self: *SessionManager,
+        session: *Session,
+        target: config_types.HarnessKind,
+        has_own_autonomy: bool,
+    ) ![]const u8 {
+        if (has_own_autonomy) {
+            return try self.allocator.dupe(
+                u8,
+                "The /harness command is unavailable for this agent: it has its own autonomy and cannot change the global runtime harness.",
+            );
+        }
+        const resolved = target;
+        if (resolved == .dsh_sidecar and comptime !dsh_enabled) {
+            const options = try formatHarnessOptions(self.allocator, false);
+            defer self.allocator.free(options);
+            return try std.fmt.allocPrint(
+                self.allocator,
+                "dsh-sidecar is not part of this build. Rebuild with -Dharness_dsh=true to enable it.\n{s}",
+                .{options},
+            );
+        }
+        if (session.harness_kind == resolved and self.active_harness.load(.acquire) == resolved) {
+            // Serialize with the store+persist writers below. A previously
+            // failed persist is retried here instead of silently keeping the
+            // on-disk value stale forever. null = another session moved the
+            // global target first; fall through and switch this session below.
+            const already_reply: ?[]const u8 = blk: {
+                self.harness_switch_mutex.lock();
+                defer self.harness_switch_mutex.unlock();
+                if (self.active_harness.load(.acquire) != resolved) break :blk null;
+                if (!self.harness_persist_failed) {
+                    break :blk try std.fmt.allocPrint(self.allocator, "Already on harness: {s}", .{resolved.toSlice()});
+                }
+                break :blk switch (self.persistHarnessToConfig(resolved)) {
+                    .ok, .unchanged => blk2: {
+                        self.harness_persist_failed = false;
+                        break :blk2 try std.fmt.allocPrint(self.allocator, "Already on harness: {s}", .{resolved.toSlice()});
+                    },
+                    .failed => |err| blk2: {
+                        const status = try formatHarnessStatus(self.allocator, session.harness_kind);
+                        defer self.allocator.free(status);
+                        break :blk2 try std.fmt.allocPrint(
+                            self.allocator,
+                            "Already on harness: {s}\nWarning: could not persist agent.harness to config.json ({s}); the switch lasts until restart.\n{s}",
+                            .{ resolved.toSlice(), @errorName(err), status },
+                        );
+                    },
+                };
+            };
+            if (already_reply) |reply| return reply;
+        }
+        self.switchSessionHarnessLocked(session, resolved, .{ .verify_sidecar = true }) catch |err| {
+            const reason = harnessSwitchErrorText(err);
+            return try std.fmt.allocPrint(
+                self.allocator,
+                "Could not switch to harness {s}: {s}. Staying on {s}.",
+                .{ resolved.toSlice(), reason, session.harness_kind.toSlice() },
+            );
+        };
+        // Store+persist as one serialized pair (the harness build above stays
+        // outside the lock): the file can never disagree with active_harness
+        // because a concurrent /harness published in between.
+        self.harness_switch_mutex.lock();
+        defer self.harness_switch_mutex.unlock();
+        self.active_harness.store(resolved, .release);
+
+        const persisted = self.persistHarnessToConfig(resolved);
+        self.harness_persist_failed = switch (persisted) {
+            .failed => true,
+            else => false,
+        };
+        const notice = if (resolved != .native) harness_history_notice else "";
+        const status = try formatHarnessStatus(self.allocator, session.harness_kind);
+        defer self.allocator.free(status);
+        switch (persisted) {
+            .ok, .unchanged => return try std.fmt.allocPrint(self.allocator, "Switched to harness: {s}{s}\n{s}", .{ session.harness_kind.toSlice(), notice, status }),
+            .failed => |err| return try std.fmt.allocPrint(
+                self.allocator,
+                "Switched to harness: {s}{s}\nWarning: could not persist agent.harness to config.json ({s}); the switch lasts until restart.\n{s}",
+                .{ session.harness_kind.toSlice(), notice, @errorName(err), status },
+            ),
+        }
+    }
+
+    const HarnessPersistResult = union(enum) {
+        ok,
+        unchanged,
+        failed: anyerror,
+    };
+
+    fn persistHarnessToConfig(self: *SessionManager, kind: config_types.HarnessKind) HarnessPersistResult {
+        // Always write the config this manager was loaded from; only fall
+        // back to the default NULLCLAW_HOME/~/.nullclaw resolution when no
+        // path is set. (Under test this is the temp-dir config.json, so a
+        // real ~/.nullclaw is never touched.)
+        const explicit_path: ?[]const u8 = if (self.config.config_path.len > 0) self.config.config_path else null;
+        var result = config_mutator.mutateDefaultConfig(
+            self.allocator,
+            .set,
+            "agent.harness",
+            kind.toSlice(),
+            .{ .apply = true, .config_path = explicit_path },
+        ) catch |err| return .{ .failed = err };
+        defer config_mutator.freeMutationResult(self.allocator, &result);
+        return if (result.changed) .ok else .unchanged;
+    }
+
     /// Handle a slash command against the live session without invoking the LLM turn loop.
     /// Used for transport-driven local UIs such as Telegram callback menus.
     pub fn handleLocalSlashCommand(
@@ -3400,6 +3751,17 @@ pub const SessionManager = struct {
         // the spawn tool's origin route must be refreshed here or subagent
         // results go to the synthetic "system" channel.
         agent_mod.commands.refreshSubagentToolContext(&session.agent);
+
+        // Global hot-switch issued elsewhere applies here too (same sync as
+        // the turn path), so /harness status and /new see this session's real
+        // engine instead of a stale one.
+        self.switchSessionHarnessLocked(session, self.active_harness.load(.acquire), .{}) catch |err| {
+            log.warn("harness switch deferred for key={s} target={s}: {}", .{
+                session_key,
+                self.active_harness.load(.acquire).toSlice(),
+                err,
+            });
+        };
 
         const maybe_response = try session.handleLocalCommand(content);
         if (maybe_response == null) return null;
@@ -3518,6 +3880,18 @@ pub const SessionManager = struct {
         const usage_events_before = if (session.freehand) |*f| f.usage_events else if (session.dsh_native) |*d| d.usage_events else 0;
         var harness_ran = false;
         var turn_result = blk: {
+            // `/harness` is host policy, not an engine command: answer it here
+            // on every engine. Native's Agent.turn would otherwise hand it to
+            // the bare-Agent handler, which refuses to switch. A pending /stop
+            // still wins, exactly like the engine branches below.
+            if (agent_mod.commands.isHarnessCommand(turn_input.user_message) and
+                !session.interruptPending())
+            {
+                break :blk harness_port.TurnResult{
+                    .reply = try session.handleLocalCommand(turn_input.user_message) orelse
+                        return error.SlashCommandDispatchMismatch,
+                };
+            }
             // `Agent.turn` is native-only: an engine that owns turns receives
             // the prompt itself, so a local command would reach it as text.
             // Answer known commands on the engine instead. A pre-turn /stop
@@ -4026,6 +4400,17 @@ pub const SessionManager = struct {
         // the spawn tool's origin route must be refreshed here or subagent
         // results go to the synthetic "system" channel.
         agent_mod.commands.refreshSubagentToolContext(&session.agent);
+
+        // Global hot-switch: a /harness issued elsewhere (or before this turn
+        // took the mutex) is applied here. A running turn holds this mutex, so
+        // it always finishes on the engine it started with.
+        self.switchSessionHarnessLocked(session, self.active_harness.load(.acquire), .{}) catch |err| {
+            log.warn("harness switch deferred for key={s} target={s}: {}", .{
+                session_key,
+                self.active_harness.load(.acquire).toSlice(),
+                err,
+            });
+        };
 
         // The stream/progress install block and the agent_start observer event
         // moved verbatim into the native adapter (src/harness/native.zig
@@ -7987,16 +8372,13 @@ test "dsh boot does not block session creation under the manager lock" {
     );
 
     // The turn is parked inside the sidecar boot. Creating another session
-    // must still complete: boot is not under the session-table lock.
+    // must still complete: boot is not under the session-table lock. A new
+    // session follows the global runtime target (dsh-sidecar), so it attaches
+    // its own handle without waiting for the boot either.
     gate.waitEntered();
-    setup.cfg.agent.harness = .native;
-    const native_session = try sm.getOrCreate("cli:main:native-during-boot");
-    try testing.expect(native_session.dsh == null);
-    try testing.expectEqual(
-        @as(*anyopaque, @ptrCast(&native_session.harness)),
-        native_session.turnHarness().ptr,
-    );
-    setup.cfg.agent.harness = .dsh_sidecar;
+    const sibling = try sm.getOrCreate("cli:main:sibling-during-boot");
+    try testing.expect(sibling.dsh != null);
+    try testing.expectEqual(config_types.HarnessKind.dsh_sidecar, sibling.harness_kind);
 
     gate.open();
     thread.join();
@@ -13114,6 +13496,457 @@ test "agent.harness switch between dsh and native keeps the store and restarts c
         try testing.expectEqualStrings(want.role, got.role);
         try testing.expectEqualStrings(want.content, got.content);
     }
+}
+
+test "/harness status reports the current harness and the available ones" {
+    var mock = MockProvider{ .response = "unused" };
+    const cfg = testConfig();
+    var sm = testSessionManager(testing.allocator, &mock, &cfg);
+    defer sm.deinit();
+
+    const key = "cli:main:harness-status";
+    const session = try sm.getOrCreate(key);
+    const bare = (try session.handleLocalCommand("/harness")).?;
+    defer testing.allocator.free(bare);
+    try testing.expect(std.mem.indexOf(u8, bare, "Current harness: native") != null);
+    try testing.expect(std.mem.indexOf(u8, bare, "Available harnesses: native, dsh (dsh-native), freehand") != null);
+    try testing.expect(std.mem.indexOf(u8, bare, "Usage: /harness [<name>|status]") != null);
+    if (comptime !dsh_enabled) {
+        try testing.expect(std.mem.indexOf(u8, bare, "-Dharness_dsh=true") != null);
+    }
+
+    const explicit = (try session.handleLocalCommand("/harness status")).?;
+    defer testing.allocator.free(explicit);
+    try testing.expectEqualStrings(bare, explicit);
+    // A status query never reaches the model and never changes the engine.
+    try testing.expectEqual(@as(usize, 0), mock.chat_calls);
+    try testing.expectEqual(config_types.HarnessKind.native, session.harness_kind);
+    const via_turn = try sm.processMessage(key, "/harness", null);
+    defer testing.allocator.free(via_turn);
+    try testing.expectEqualStrings(bare, via_turn);
+}
+
+test "/harness hot-switches engines at runtime and the next turn uses the new one" {
+    var fixture = try DshNativeFixture.init();
+    defer fixture.deinit();
+    fixture.cfg.agent.harness = .native;
+    var provider = DshNativeScriptedProvider.init(testing.allocator, &.{
+        .{ .text = "native answer" },
+        .{ .text = "dsh answer" },
+        .{ .text = "freehand answer" },
+        .{ .text = "native again" },
+    });
+    defer provider.deinit();
+    var sqlite_mem = try memory_mod.SqliteMemory.init(testing.allocator, ":memory:");
+    defer sqlite_mem.deinit();
+    var sm = fixture.managerWithStore(&provider, sqlite_mem.sessionStore());
+    defer sm.deinit();
+
+    const key = "cli:main:harness-hotswitch";
+    const first = try sm.processMessage(key, "hello native", null);
+    defer testing.allocator.free(first);
+    try testing.expectEqualStrings("native answer", first);
+    const session = try sm.getOrCreate(key);
+    try testing.expectEqual(config_types.HarnessKind.native, session.harness_kind);
+    try testing.expect(session.dsh_native == null and session.freehand == null);
+
+    // native -> dsh: no restart, the same Session swaps its engine.
+    const to_dsh = try sm.processMessage(key, "/harness dsh", null);
+    defer testing.allocator.free(to_dsh);
+    try testing.expect(std.mem.indexOf(u8, to_dsh, "Switched to harness: dsh") != null);
+    try testing.expect(std.mem.indexOf(u8, to_dsh, "Context note:") != null);
+    try testing.expectEqual(config_types.HarnessKind.dsh, session.harness_kind);
+    try testing.expect(session.dsh_native != null);
+    try testing.expectEqual(config_types.HarnessKind.dsh, sm.active_harness.load(.acquire));
+    // The switch itself is a host command, not a model call.
+    try testing.expectEqual(@as(usize, 1), provider.chat_calls);
+
+    // Next turn really runs on the new engine, and it got the seeded history.
+    const second = try sm.processMessage(key, "hello dsh", null);
+    defer testing.allocator.free(second);
+    try testing.expectEqualStrings("dsh answer", second);
+    try testing.expectEqual(@as(usize, 2), provider.chat_calls);
+    try testing.expect(std.mem.indexOf(u8, provider.users.items, "hello dsh") != null);
+    try testing.expect(std.mem.indexOf(u8, provider.users.items, "hello native") != null);
+
+    // dsh -> freehand.
+    const to_freehand = try sm.processMessage(key, "/harness freehand", null);
+    defer testing.allocator.free(to_freehand);
+    try testing.expect(std.mem.indexOf(u8, to_freehand, "Switched to harness: freehand") != null);
+    try testing.expectEqual(config_types.HarnessKind.freehand, session.harness_kind);
+    try testing.expect(session.freehand != null and session.dsh_native == null);
+    const third = try sm.processMessage(key, "hello freehand", null);
+    defer testing.allocator.free(third);
+    try testing.expectEqualStrings("freehand answer", third);
+
+    // freehand -> native: the store window rebuilds the native history exactly
+    // once (a switch back must not append the rows twice).
+    const to_native = try sm.processMessage(key, "/harness native", null);
+    defer testing.allocator.free(to_native);
+    try testing.expect(std.mem.indexOf(u8, to_native, "Switched to harness: native") != null);
+    try testing.expectEqual(config_types.HarnessKind.native, session.harness_kind);
+    try testing.expect(session.freehand == null and session.dsh_native == null);
+    const fourth = try sm.processMessage(key, "hello native again", null);
+    defer testing.allocator.free(fourth);
+    try testing.expectEqualStrings("native again", fourth);
+    // Agent.turn writes this turn's prompt as exactly one history row; the
+    // rebuild after the switch must not have doubled the stored window.
+    var prompt_rows: usize = 0;
+    for (session.agent.history.items) |msg| {
+        if (std.mem.eql(u8, msg.content, "hello native again")) prompt_rows += 1;
+    }
+    try testing.expectEqual(@as(usize, 1), prompt_rows);
+    var earlier_rows: usize = 0;
+    for (session.agent.history.items) |msg| {
+        if (std.mem.eql(u8, msg.content, "hello native")) earlier_rows += 1;
+    }
+    try testing.expectEqual(@as(usize, 1), earlier_rows);
+}
+
+test "/harness rejects an unknown name and keeps the current engine" {
+    var mock = MockProvider{ .response = "unused" };
+    var cfg = testConfig();
+    cfg.agent.harness = .dsh;
+    var sm = testSessionManager(testing.allocator, &mock, &cfg);
+    defer sm.deinit();
+
+    const key = "cli:main:harness-unknown";
+    const session = try sm.getOrCreate(key);
+    try testing.expectEqual(config_types.HarnessKind.dsh, session.harness_kind);
+    const reply = (try session.handleLocalCommand("/harness turbo")).?;
+    defer testing.allocator.free(reply);
+    try testing.expect(std.mem.indexOf(u8, reply, "Unknown harness: turbo") != null);
+    try testing.expect(std.mem.indexOf(u8, reply, "Available harnesses:") != null);
+    try testing.expectEqual(config_types.HarnessKind.dsh, session.harness_kind);
+    try testing.expectEqual(config_types.HarnessKind.dsh, sm.active_harness.load(.acquire));
+    try testing.expect(session.dsh_native != null);
+    try testing.expectEqual(@as(usize, 0), mock.chat_calls);
+}
+
+test "/harness is idempotent on the current engine" {
+    var mock = MockProvider{ .response = "unused" };
+    const cfg = testConfig();
+    var sm = testSessionManager(testing.allocator, &mock, &cfg);
+    defer sm.deinit();
+
+    const key = "cli:main:harness-idempotent";
+    const session = try sm.getOrCreate(key);
+    const reply = (try session.handleLocalCommand("/harness native")).?;
+    defer testing.allocator.free(reply);
+    // "Already current": no destroy/rebuild, the native adapter stays the same.
+    try testing.expectEqualStrings("Already on harness: native", reply);
+    try testing.expectEqual(@as(*anyopaque, @ptrCast(&session.harness)), session.turnHarness().ptr);
+    try testing.expectEqual(config_types.HarnessKind.native, session.harness_kind);
+}
+
+test "/harness dsh-sidecar refuses in a build without the sidecar" {
+    if (comptime dsh_enabled) return error.SkipZigTest;
+    var mock = MockProvider{ .response = "unused" };
+    var cfg = testConfig();
+    cfg.agent.harness = .native;
+    var sm = testSessionManager(testing.allocator, &mock, &cfg);
+    defer sm.deinit();
+
+    const key = "cli:main:harness-sidecar-refused";
+    const session = try sm.getOrCreate(key);
+    const reply = (try session.handleLocalCommand("/harness dsh-sidecar")).?;
+    defer testing.allocator.free(reply);
+    try testing.expect(std.mem.indexOf(u8, reply, "dsh-sidecar is not part of this build") != null);
+    try testing.expect(std.mem.indexOf(u8, reply, "-Dharness_dsh=true") != null);
+    try testing.expectEqual(config_types.HarnessKind.native, session.harness_kind);
+    try testing.expectEqual(config_types.HarnessKind.native, sm.active_harness.load(.acquire));
+    try testing.expectEqual(@as(usize, 0), mock.chat_calls);
+}
+
+test "/harness dsh-sidecar refuses and stays when the sidecar cannot boot" {
+    if (comptime !dsh_enabled) return error.SkipZigTest;
+    var mock = MockProvider{ .response = "unused" };
+    var cfg = testConfig();
+    cfg.agent.harness = .native;
+    var sm = testSessionManager(testing.allocator, &mock, &cfg);
+    defer sm.deinit();
+
+    const key = "cli:main:harness-sidecar-boot-fail";
+    const session = try sm.getOrCreate(key);
+    // A closed port: ensureBooted() fails its handshake, so the switch must
+    // report the reason and leave the live native engine untouched.
+    dsh_test_boot_url = "http://127.0.0.1:1/?token=test-key";
+    defer dsh_test_boot_url = null;
+    const reply = (try session.handleLocalCommand("/harness dsh-sidecar")).?;
+    defer testing.allocator.free(reply);
+    try testing.expect(std.mem.indexOf(u8, reply, "Could not switch to harness dsh-sidecar") != null);
+    try testing.expect(std.mem.indexOf(u8, reply, "Staying on native") != null);
+    try testing.expectEqual(config_types.HarnessKind.native, session.harness_kind);
+    try testing.expect(session.dsh == null);
+    try testing.expectEqual(config_types.HarnessKind.native, sm.active_harness.load(.acquire));
+    try testing.expectEqual(@as(*anyopaque, @ptrCast(&session.harness)), session.turnHarness().ptr);
+    try testing.expectEqual(@as(usize, 0), mock.chat_calls);
+}
+
+test "/harness persists agent.harness atomically" {
+    var fixture = try DshNativeFixture.init();
+    defer fixture.deinit();
+    {
+        // A minimal valid config so the mutator's candidate validation passes.
+        const seed = "{\"agents\":{\"defaults\":{\"model\":{\"provider\":\"openrouter\",\"primary\":\"test/mock-model\"}}}}\n";
+        const file = try std_compat.fs.createFileAbsolute(fixture.config_path, .{});
+        defer file.close();
+        try file.writeAll(seed);
+    }
+    var mock = MockProvider{ .response = "unused" };
+    var sm = testSessionManagerWithMemory(testing.allocator, &mock, &fixture.cfg, null, null);
+    defer sm.deinit();
+
+    const key = "cli:main:harness-persist";
+    const session = try sm.getOrCreate(key);
+    const reply = (try session.handleLocalCommand("/harness freehand")).?;
+    defer testing.allocator.free(reply);
+    try testing.expect(std.mem.indexOf(u8, reply, "Switched to harness: freehand") != null);
+
+    const written = try fs_compat.readFileAlloc(std_compat.fs.cwd(), testing.allocator, fixture.config_path, 1 << 20);
+    defer testing.allocator.free(written);
+    try testing.expect(std.mem.indexOf(u8, reply, "Warning: could not persist") == null);
+    try testing.expect(std.mem.indexOf(u8, written, "\"harness\": \"freehand\"") != null);
+
+    // Re-read through the same validator the mutator used; a restart with the
+    // same file starts on the persisted engine.
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    var reloaded = Config{
+        .workspace_dir = fixture.base,
+        .config_path = fixture.config_path,
+        .allocator = arena.allocator(),
+    };
+    try reloaded.parseJson(written);
+    try testing.expectEqual(config_types.HarnessKind.freehand, reloaded.agent.harness);
+}
+
+test "/harness issued on one session is visible to another session via handleLocalSlashCommand" {
+    // Regression: handleLocalSlashCommand did not sync the session to
+    // active_harness, so /harness status reported the stale engine and /new
+    // skipped the dsh reset, resurrecting the pre-/new JSONL next turn.
+    var fixture = try DshNativeFixture.init();
+    defer fixture.deinit();
+    fixture.cfg.agent.harness = .native;
+    {
+        const seed = "{\"agents\":{\"defaults\":{\"model\":{\"provider\":\"openrouter\",\"primary\":\"test/mock-model\"}}}}\n";
+        const file = try std_compat.fs.createFileAbsolute(fixture.config_path, .{});
+        defer file.close();
+        try file.writeAll(seed);
+    }
+    var mock = MockProvider{ .response = "unused" };
+    var sm = testSessionManagerWithMemory(testing.allocator, &mock, &fixture.cfg, null, null);
+    defer sm.deinit();
+
+    const key_a = "cli:main:harness-sync-a";
+    const key_b = "cli:main:harness-sync-b";
+    const session_b = try sm.getOrCreate(key_b);
+    try testing.expectEqual(config_types.HarnessKind.native, session_b.harness_kind);
+
+    const switched = try sm.processMessage(key_a, "/harness dsh", null);
+    defer testing.allocator.free(switched);
+    try testing.expect(std.mem.indexOf(u8, switched, "Switched to harness: dsh") != null);
+
+    const status = (try sm.handleLocalSlashCommand(key_b, "/harness status", null)) orelse
+        return error.CommandNotClaimed;
+    defer testing.allocator.free(status);
+    try testing.expect(std.mem.indexOf(u8, status, "Current harness: dsh") != null);
+    try testing.expectEqual(config_types.HarnessKind.dsh, session_b.harness_kind);
+    try testing.expect(session_b.dsh_native != null);
+}
+
+test "/harness switch retries a failed persist on same-name resend" {
+    // Regression: the already-on early return skipped persistence, so a
+    // failed first write (e.g. unwritable config dir) was never retried and
+    // the file silently stayed on the old value.
+    var fixture = try DshNativeFixture.init();
+    defer fixture.deinit();
+    fixture.cfg.agent.harness = .native;
+    {
+        const seed = "{\"agents\":{\"defaults\":{\"model\":{\"provider\":\"openrouter\",\"primary\":\"test/mock-model\"}}}}\n";
+        const file = try std_compat.fs.createFileAbsolute(fixture.config_path, .{});
+        defer file.close();
+        try file.writeAll(seed);
+    }
+    // Block the mutator fixed tmp path with a directory so the first
+    // persist fails; removing it lets the resend succeed.
+    const tmp_block = try std.fmt.allocPrint(testing.allocator, "{s}.tmp", .{fixture.config_path});
+    defer testing.allocator.free(tmp_block);
+    try std_compat.fs.makeDirAbsolute(tmp_block);
+    defer std_compat.fs.deleteDirAbsolute(tmp_block) catch {};
+
+    var mock = MockProvider{ .response = "unused" };
+    var sm = testSessionManagerWithMemory(testing.allocator, &mock, &fixture.cfg, null, null);
+    defer sm.deinit();
+
+    const key = "cli:main:harness-persist-retry";
+    const session = try sm.getOrCreate(key);
+    const first = (try session.handleLocalCommand("/harness freehand")).?;
+    defer testing.allocator.free(first);
+    try testing.expect(std.mem.indexOf(u8, first, "Warning: could not persist") != null);
+    try testing.expectEqual(config_types.HarnessKind.freehand, session.harness_kind);
+
+    try std_compat.fs.deleteDirAbsolute(tmp_block);
+
+    const retry = (try session.handleLocalCommand("/harness freehand")).?;
+    defer testing.allocator.free(retry);
+    try testing.expectEqualStrings("Already on harness: freehand", retry);
+
+    const written = try fs_compat.readFileAlloc(std_compat.fs.cwd(), testing.allocator, fixture.config_path, 1 << 20);
+    defer testing.allocator.free(written);
+    try testing.expect(std.mem.indexOf(u8, written, "\"harness\": \"freehand\"") != null);
+}
+
+test "concurrent /harness from two sessions leaves config matching active_harness" {
+    // Regression: store+persist was unsynchronized per session, so two
+    // writers could tear the fixed tmp file or publish out of store order,
+    // leaving config.json disagreeing with active_harness.
+    var fixture = try DshNativeFixture.init();
+    defer fixture.deinit();
+    fixture.cfg.agent.harness = .native;
+    {
+        const seed = "{\"agents\":{\"defaults\":{\"model\":{\"provider\":\"openrouter\",\"primary\":\"test/mock-model\"}}}}\n";
+        const file = try std_compat.fs.createFileAbsolute(fixture.config_path, .{});
+        defer file.close();
+        try file.writeAll(seed);
+    }
+    var mock = MockProvider{ .response = "unused" };
+    var sm = testSessionManagerWithMemory(testing.allocator, &mock, &fixture.cfg, null, null);
+    defer sm.deinit();
+
+    const Worker = struct {
+        sm: *SessionManager,
+        key: []const u8,
+        command: []const u8,
+        reply: ?[]const u8 = null,
+        failure: ?anyerror = null,
+        fn run(self: *@This()) void {
+            self.reply = self.sm.processMessage(self.key, self.command, null) catch |err| blk: {
+                self.failure = err;
+                break :blk null;
+            };
+        }
+    };
+    var wa = Worker{ .sm = &sm, .key = "cli:main:harness-race-a", .command = "/harness dsh" };
+    var wb = Worker{ .sm = &sm, .key = "cli:main:harness-race-b", .command = "/harness freehand" };
+    const ta = try std.Thread.spawn(.{ .stack_size = thread_stacks.SESSION_TURN_STACK_SIZE }, Worker.run, .{&wa});
+    const tb = try std.Thread.spawn(.{ .stack_size = thread_stacks.SESSION_TURN_STACK_SIZE }, Worker.run, .{&wb});
+    ta.join();
+    tb.join();
+    try testing.expect(wa.failure == null and wb.failure == null);
+    if (wa.reply) |r| testing.allocator.free(r);
+    if (wb.reply) |r| testing.allocator.free(r);
+
+    const active = sm.active_harness.load(.acquire);
+    const written = try fs_compat.readFileAlloc(std_compat.fs.cwd(), testing.allocator, fixture.config_path, 1 << 20);
+    defer testing.allocator.free(written);
+    const needle = try std.fmt.allocPrint(testing.allocator, "\"harness\": \"{s}\"", .{active.toSlice()});
+    defer testing.allocator.free(needle);
+    try testing.expect(std.mem.indexOf(u8, written, needle) != null);
+}
+
+test "/harness accepts trailing words after the harness name" {
+    // Regression: Session.handleHarnessCommand compared the whole argument,
+    // so "/harness freehand please" was reported as an unknown harness.
+    var mock = MockProvider{ .response = "unused" };
+    const cfg = testConfig();
+    var sm = testSessionManager(testing.allocator, &mock, &cfg);
+    defer sm.deinit();
+
+    const key = "cli:main:harness-trailing";
+    const session = try sm.getOrCreate(key);
+    const reply = (try session.handleLocalCommand("/harness freehand please")).?;
+    defer testing.allocator.free(reply);
+    try testing.expect(std.mem.indexOf(u8, reply, "Switched to harness: freehand") != null);
+    try testing.expectEqual(config_types.HarnessKind.freehand, session.harness_kind);
+}
+
+test "/harness refuses for an agent with its own autonomy" {
+    var mock = MockProvider{ .response = "unused" };
+    const cfg = testConfig();
+    var sm = testSessionManager(testing.allocator, &mock, &cfg);
+    defer sm.deinit();
+
+    const key = "agent:guest:harness-auth";
+    const session = try sm.getOrCreate(key);
+    session.agent.has_own_autonomy = true;
+    const reply = (try session.handleLocalCommand("/harness dsh")).?;
+    defer testing.allocator.free(reply);
+    try testing.expect(std.mem.indexOf(u8, reply, "The /harness command is unavailable for this agent") != null);
+    try testing.expectEqual(config_types.HarnessKind.native, session.harness_kind);
+    try testing.expectEqual(config_types.HarnessKind.native, sm.active_harness.load(.acquire));
+}
+
+test "/harness issued during a running turn waits and switches after it" {
+    var mock = MockProvider{ .response = "old engine answer" };
+    const cfg = testConfig();
+    var sm = testSessionManager(testing.allocator, &mock, &cfg);
+    defer sm.deinit();
+
+    const key = "cli:main:harness-concurrent";
+    const session = try sm.getOrCreate(key);
+
+    const Gate = struct {
+        entered: std.atomic.Value(bool) = std.atomic.Value(bool).init(false),
+        release: std.atomic.Value(bool) = std.atomic.Value(bool).init(false),
+        fn hook(ctx: *anyopaque) void {
+            const self: *@This() = @ptrCast(@alignCast(ctx));
+            self.entered.store(true, .release);
+            // Hang guard only: the worker lets this out; the test never
+            // asserts on the clock.
+            const deadline = std_compat.time.milliTimestamp() + 10_000;
+            while (!self.release.load(.acquire) and std_compat.time.milliTimestamp() < deadline) {
+                std_compat.thread.sleep(std.time.ns_per_ms);
+            }
+        }
+    };
+    var gate = Gate{};
+    mock.on_chat = Gate.hook;
+    mock.on_chat_ctx = @ptrCast(&gate);
+
+    const Worker = struct {
+        sm: *SessionManager,
+        key: []const u8,
+        reply: ?[]const u8 = null,
+        failure: ?anyerror = null,
+        fn run(self: *@This()) void {
+            self.reply = self.sm.processMessage(self.key, "slow native turn", null) catch |err| blk: {
+                self.failure = err;
+                break :blk null;
+            };
+        }
+    };
+    var worker = Worker{ .sm = &sm, .key = key };
+    const thread = try std.Thread.spawn(.{ .stack_size = thread_stacks.SESSION_TURN_STACK_SIZE }, Worker.run, .{&worker});
+    const guard_deadline = std_compat.time.milliTimestamp() + 5_000;
+    while (!gate.entered.load(.acquire) and std_compat.time.milliTimestamp() < guard_deadline) {
+        std_compat.thread.sleep(std.time.ns_per_ms);
+    }
+    try testing.expect(gate.entered.load(.acquire));
+
+    // Same session key: this waits on the Session.mutex the running turn holds.
+    const switch_reply = try sm.processMessage(key, "/harness dsh", null);
+    defer testing.allocator.free(switch_reply);
+    gate.release.store(true, .release);
+    thread.join();
+    mock.on_chat = null;
+    mock.on_chat_ctx = null;
+
+    try testing.expect(worker.failure == null);
+    const reply = worker.reply orelse return error.TurnProducedNoReply;
+    defer testing.allocator.free(reply);
+    try testing.expectEqualStrings("old engine answer", reply);
+    try testing.expect(std.mem.indexOf(u8, switch_reply, "Switched to harness: dsh") != null);
+    try testing.expectEqual(config_types.HarnessKind.dsh, session.harness_kind);
+    try testing.expectEqual(config_types.HarnessKind.dsh, sm.active_harness.load(.acquire));
+    try testing.expect(session.dsh_native != null);
+
+    // The next turn runs on the switched engine (dsh produced the reply).
+    const next = try sm.processMessage(key, "next turn", null);
+    defer testing.allocator.free(next);
+    try testing.expectEqualStrings("old engine answer", next);
+    try testing.expectEqual(@as(usize, 2), mock.chat_calls);
+    try testing.expectEqual(config_types.HarnessKind.dsh, session.turnHarness().info().harness_kind);
 }
 
 test "dsh-sidecar: per-session reasoning_mode follows config and /reasoning" {

@@ -45,6 +45,7 @@ const SlashCommandKind = enum {
     status,
     whoami,
     model,
+    harness,
     think,
     verbose,
     reasoning,
@@ -91,6 +92,7 @@ fn classifySlashCommand(cmd: SlashCommand) SlashCommandKind {
     if (isSlashName(cmd, "status")) return .status;
     if (isSlashName(cmd, "whoami") or isSlashName(cmd, "id")) return .whoami;
     if (isSlashName(cmd, "model") or isSlashName(cmd, "models")) return .model;
+    if (isSlashName(cmd, "harness")) return .harness;
     if (isSlashName(cmd, "think") or isSlashName(cmd, "thinking") or isSlashName(cmd, "t")) return .think;
     if (isSlashName(cmd, "verbose") or isSlashName(cmd, "v")) return .verbose;
     if (isSlashName(cmd, "reasoning") or isSlashName(cmd, "reason")) return .reasoning;
@@ -141,6 +143,16 @@ fn slashCommandClearsSession(kind: SlashCommandKind) bool {
 pub fn isKnownSlashCommand(message: []const u8) bool {
     const cmd = parseSlashCommand(message) orelse return false;
     return classifySlashCommand(cmd) != .unknown;
+}
+
+pub fn isHarnessCommand(message: []const u8) bool {
+    const cmd = parseSlashCommand(message) orelse return false;
+    return classifySlashCommand(cmd) == .harness;
+}
+
+pub fn harnessCommandArg(message: []const u8) []const u8 {
+    const cmd = parseSlashCommand(message) orelse return "";
+    return std.mem.trim(u8, cmd.arg, " \t");
 }
 
 pub fn planTurnInput(message: []const u8) TurnInputPlan {
@@ -5602,6 +5614,23 @@ pub fn handleSlashCommand(self: anytype, message: []const u8) !?[]const u8 {
         .help => return try self.allocator.dupe(u8, control_plane.HELP_TEXT),
         .status => return try formatStatus(self),
         .whoami => return try formatWhoAmI(self),
+        .harness => {
+            const first = firstToken(cmd.arg);
+            if (first.len == 0 or std.ascii.eqlIgnoreCase(first, "status")) {
+                const kind = if (@hasField(@TypeOf(self.*), "harness_kind"))
+                    @field(self, "harness_kind")
+                else
+                    config_types.HarnessKind.native;
+                return try std.fmt.allocPrint(
+                    self.allocator,
+                    "Current harness: {s}\nAvailable harnesses: native, dsh (dsh-native), freehand{s}\nUsage: /harness [<name>|status]",
+                    .{ kind.toSlice(), if (@import("build_options").enable_harness_dsh) ", dsh-sidecar" else " (dsh-sidecar requires -Dharness_dsh=true)" },
+                );
+            }
+            // Only a bare Agent gets here (CLI REPL): it has no SessionManager
+            // to swap the process-wide engine.
+            return try self.allocator.dupe(u8, "/harness switching is only available through SessionManager (gateway and chat channels).");
+        },
         .model => {
             const first = firstToken(cmd.arg);
             if (std.ascii.eqlIgnoreCase(first, "page")) {

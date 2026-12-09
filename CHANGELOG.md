@@ -8,6 +8,8 @@
 
 ### Added
 
+- `/harness [<name>|status]` slash command: hot-switches the turn engine (`native`, `dsh`/`dsh-native`, `freehand`, `dsh-sidecar` when built with `-Dharness_dsh=true`) for the whole process without a restart, persists `agent.harness` atomically, keeps a running turn on its old engine, re-seeds history from the session store where the new engine has none, refuses a target that cannot start (missing sidecar, boot failure, unroutable provider) instead of dropping the live engine, and a repeat `/harness <current>` retries a previously failed config write instead of silently leaving the on-disk value stale.
+
 - Optional `agent.harness = "freehand"` engine adapted from Microsoft FreeHand: minimal prompt, one policy-governed `bash` tool, per-turn usage/cost meter, and a validated, secret-redacted model-editable transcript. `dsh` remains the default.
 
 - in-process dsh engine: model-visible text and tool-error classes re-anchored
