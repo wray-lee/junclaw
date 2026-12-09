@@ -461,9 +461,11 @@ fn render(allocator: Allocator, args: Args, outcome: Outcome) ![]const u8 {
 
 fn streamText(allocator: Allocator, stream: Stream) ![]const u8 {
     if (!stream.truncated) return stream.text;
-    return std.fmt.allocPrint(allocator, generated.bash.output_truncated, .{
-        stream.text,
+    if (stream.text.len == 0) return std.fmt.allocPrint(allocator, generated.bash.output_truncated, .{
         stream.spill_path orelse "(unavailable)",
+    });
+    return std.fmt.allocPrint(allocator, "{s}\n" ++ generated.bash.output_truncated, .{
+        stream.text, stream.spill_path orelse "(unavailable)",
     });
 }
 
@@ -816,6 +818,20 @@ test "bash truncates long output to its tail and writes a spill file" {
     try testing.expectEqual(max_output_bytes + notice.len, text.len);
 
     compat.fs.deleteFileAbsolute(spill_path) catch {};
+}
+
+// Regression: alpha.4 render.ts returns the notice alone for empty truncated text (no leading newline).
+test "bash streamText truncated empty text has no leading newline" {
+    const allocator = std.testing.allocator;
+    const with_spill = try streamText(allocator, .{ .text = "", .truncated = true, .spill_path = "/tmp/spill.log" });
+    defer allocator.free(with_spill);
+    try std.testing.expectEqualStrings("[output truncated; full output: /tmp/spill.log]", with_spill);
+    const without_spill = try streamText(allocator, .{ .text = "", .truncated = true, .spill_path = null });
+    defer allocator.free(without_spill);
+    try std.testing.expectEqualStrings("[output truncated; full output: (unavailable)]", without_spill);
+    const nonempty = try streamText(allocator, .{ .text = "abc", .truncated = true, .spill_path = "/tmp/spill.log" });
+    defer allocator.free(nonempty);
+    try std.testing.expectEqualStrings("abc\n[output truncated; full output: /tmp/spill.log]", nonempty);
 }
 
 test "bash timeout kills the command and reports dsh markers" {

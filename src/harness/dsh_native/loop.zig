@@ -32,6 +32,13 @@ const Allocator = std.mem.Allocator;
 /// Kept identical to the native adapter's failed-turn marker.
 const failure_closer_text = "[No assistant reply was produced for this turn.]";
 
+/// dsh `DEFAULT_MAX_RETRIES` for a normal provider retry policy.
+pub const DEFAULT_MAX_RETRIES: u32 = 5;
+
+/// dsh `retryPolicyKey` for the kernel's fixed normal policy. Kernel retries
+/// run immediately, so the backoff triple is zero.
+const retry_policy_key = "[\"normal\",5,[\"INVALID_TOOL_ARGUMENTS\"],0,0,0]";
+
 pub const Position = struct { turn: u64, step: u64 };
 
 /// One projected system message. dsh logs these through
@@ -87,6 +94,24 @@ pub const Event = union(enum) {
     assistant_closer: struct {
         position: Position,
         message: types.Message,
+    },
+    /// Durable `llm/retry` record for one retry the kernel scheduled after a
+    /// settled attempt failed pre-tool validation.
+    llm_retry: struct {
+        position: Position,
+        retry_id: []const u8,
+        provider: []const u8,
+        policy_key: []const u8,
+        retry: u32,
+        max_retries: u32,
+        delay_ms: u64 = 0,
+        failure: types.Failure,
+    },
+    /// Durable `llm/retry-started` transition written before the next request.
+    llm_retry_started: struct {
+        position: Position,
+        retry_id: []const u8,
+        retry: u32,
     },
     tool_call: struct { position: Position, call: types.ToolCall },
     tool_result: struct { position: Position, result: registry.ToolResult },
@@ -630,12 +655,12 @@ pub const Loop = struct {
     }
 
     /// One forced compaction-and-retry after a provider context overflow
-    /// (`compaction-basic/src/index.ts:193-235`). `attempt` is 1-based.
-    fn retryOverflow(self: *Loop, attempt: *u32, position: Position) anyerror!bool {
+    /// (`compaction-basic/src/index.ts:193-235`).
+    fn retryOverflow(self: *Loop, overflow_retries: *u32, position: Position) anyerror!bool {
         const hook = self.host.compaction orelse return false;
-        if (attempt.* - 1 >= hook.max_overflow_retries) return false;
+        if (overflow_retries.* >= hook.max_overflow_retries) return false;
         if (!try hook.overflow(hook.context, self.allocator(), position)) return false;
-        attempt.* += 1;
+        overflow_retries.* += 1;
         // A replacement rewrites the surface; the next request must observe a
         // new generation, like dsh's contentGeneration bump.
         self.surface_generation +%= 1;
@@ -643,159 +668,195 @@ pub const Loop = struct {
     }
 
     fn runStep(self: *Loop, position: Position, header_decision: request.HeaderDecision) anyerror!StepResult {
-        var accumulator = stream.Accumulator.init(self.allocator());
-        defer accumulator.deinit();
-
-        var saw_chunk = false;
-        var stream_error: ?anyerror = null;
-        var aborted = false;
-        var done = false;
-
         var attempt: u32 = 1;
         var header = header_decision;
-        while (true) {
-            self.checkpoint = .{};
-            if (attempt > 1) {
-                // Retry after compaction: the surface changed, so re-decide the
-                // header and start a new series (dsh agent.ts:632-667).
-                header = self.tracker.beginRequest(
-                    self.last_header,
-                    self.currentHeader(),
-                    self.surface_generation,
-                    true,
-                );
-                if (header.append) self.last_header = header.header;
-            }
-            const request_seq = try self.emit(.{
-                .request_start = .{ .position = position, .attempt = attempt, .header = header },
-            });
-            if (header.append) self.checkpoint.header_seq = request_seq;
+        var starts_series = false;
+        var overflow_retries: u32 = 0;
+        var argument_retries: u32 = 0;
 
-            self.host.provider.begin(self.host.provider.context, .{
-                .position = position,
-                .attempt = attempt,
-                .provider = self.config.provider,
-                .model = self.config.model,
-                .header = header,
-            }) catch |err| {
-                if (self.isAborted()) return .aborted;
-                if (err == error.ContextLengthExceeded and try self.retryOverflow(&attempt, position))
-                    continue;
+        while (true) {
+            var accumulator = stream.Accumulator.init(self.allocator());
+            defer accumulator.deinit();
+
+            var saw_chunk = false;
+            var stream_error: ?anyerror = null;
+            var aborted = false;
+            var done = false;
+
+            while (true) {
+                self.checkpoint = .{};
+                if (attempt > 1) {
+                    // A retry re-decides the header. Compaction changed the
+                    // surface and starts a new series; an invalid tool-argument
+                    // retry continues the same series (dsh agent.ts:632-667).
+                    header = self.tracker.beginRequest(
+                        self.last_header,
+                        self.currentHeader(),
+                        self.surface_generation,
+                        starts_series,
+                    );
+                    if (header.append) self.last_header = header.header;
+                    starts_series = false;
+                }
+                const request_seq = try self.emit(.{
+                    .request_start = .{ .position = position, .attempt = attempt, .header = header },
+                });
+                if (header.append) self.checkpoint.header_seq = request_seq;
+
+                self.host.provider.begin(self.host.provider.context, .{
+                    .position = position,
+                    .attempt = attempt,
+                    .provider = self.config.provider,
+                    .model = self.config.model,
+                    .header = header,
+                }) catch |err| {
+                    if (self.isAborted()) return .aborted;
+                    if (err == error.ContextLengthExceeded and try self.retryOverflow(&overflow_retries, position)) {
+                        attempt += 1;
+                        starts_series = true;
+                        continue;
+                    }
+                    try self.emitFailureCloser(position);
+                    _ = try self.emit(.{ .step_end = position });
+                    return .{ .failure = .{
+                        .message = "provider request failed to start",
+                        .code = @errorName(err),
+                    } };
+                };
+                self.checkpoint.request_started = true;
+                break;
+            }
+            while (!done) {
+                if (self.isAborted()) {
+                    aborted = true;
+                    // An abort stops new provider work, but deltas the transport
+                    // already delivered are pending and must settle: the host
+                    // draft showed them (native's interruptedReply keeps the same
+                    // prefix). They are not new stream events; the settlement
+                    // records them, so no assistant/stream is emitted here.
+                    while (self.host.provider.next(self.host.provider.context) catch null) |event| {
+                        const keep = try accumulator.push(self.now(), event);
+                        if (!keep) break;
+                    }
+                    break;
+                }
+                const maybe_event = self.host.provider.next(self.host.provider.context) catch |err| {
+                    if (self.isAborted()) {
+                        aborted = true;
+                    } else {
+                        stream_error = err;
+                    }
+                    break;
+                };
+                const event = maybe_event orelse break;
+                _ = try self.emit(.{
+                    .assistant_stream = .{ .position = position, .attempt = attempt, .event = event },
+                });
+                switch (event) {
+                    .chunk, .record => saw_chunk = true,
+                    .done => done = true,
+                }
+                const keep = try accumulator.push(self.now(), event);
+                if (!keep) done = true;
+            }
+            if (self.host.provider.cancel) |cancel| cancel(self.host.provider.context);
+            if (self.isAborted()) aborted = true;
+
+            if (aborted) {
+                accumulator.interrupted = true;
+                try self.emitSettlement(position, &accumulator);
+                return .aborted;
+            }
+            if (stream_error) |err| {
+                if (!saw_chunk) {
+                    accumulator.interrupted = true;
+                    try self.emitSettlement(position, &accumulator);
+                } else {
+                    // dsh agent.ts:462-511: a non-aborted provider failure settles
+                    // assistant/attempt (never an interrupted message) and
+                    // rethrows into turn/end {kind:"error"}.
+                    const id = try std.fmt.allocPrint(
+                        self.allocator(),
+                        "assistant-{d}-{d}",
+                        .{ position.turn, position.step },
+                    );
+                    const settlement = try accumulator.settle(id, self.config.provider, self.config.model);
+                    _ = try self.emit(.{
+                        .assistant_attempt = .{ .position = position, .settlement = settlement },
+                    });
+                }
                 try self.emitFailureCloser(position);
                 _ = try self.emit(.{ .step_end = position });
                 return .{ .failure = .{
-                    .message = "provider request failed to start",
+                    .message = "assistant stream failed",
                     .code = @errorName(err),
                 } };
-            };
-            self.checkpoint.request_started = true;
-            break;
-        }
-        while (!done) {
-            if (self.isAborted()) {
-                aborted = true;
-                // An abort stops new provider work, but deltas the transport
-                // already delivered are pending and must settle: the host
-                // draft showed them (native's interruptedReply keeps the same
-                // prefix). They are not new stream events; the settlement
-                // records them, so no assistant/stream is emitted here.
-                while (self.host.provider.next(self.host.provider.context) catch null) |event| {
-                    const keep = try accumulator.push(self.now(), event);
-                    if (!keep) break;
-                }
-                break;
             }
-            const maybe_event = self.host.provider.next(self.host.provider.context) catch |err| {
-                if (self.isAborted()) {
-                    aborted = true;
-                } else {
-                    stream_error = err;
-                }
-                break;
-            };
-            const event = maybe_event orelse break;
-            _ = try self.emit(.{
-                .assistant_stream = .{ .position = position, .attempt = attempt, .event = event },
-            });
-            switch (event) {
-                .chunk, .record => saw_chunk = true,
-                .done => done = true,
-            }
-            const keep = try accumulator.push(self.now(), event);
-            if (!keep) done = true;
-        }
-        if (self.host.provider.cancel) |cancel| cancel(self.host.provider.context);
-        if (self.isAborted()) aborted = true;
 
-        if (aborted) {
-            accumulator.interrupted = true;
-            try self.emitSettlement(position, &accumulator);
-            return .aborted;
-        }
-        if (stream_error) |err| {
-            if (!saw_chunk) {
-                accumulator.interrupted = true;
-                try self.emitSettlement(position, &accumulator);
-            } else {
-                // dsh agent.ts:462-511: a non-aborted provider failure settles
-                // assistant/attempt (never an interrupted message) and
-                // rethrows into turn/end {kind:"error"}.
-                const id = try std.fmt.allocPrint(
-                    self.allocator(),
-                    "assistant-{d}-{d}",
-                    .{ position.turn, position.step },
-                );
-                const settlement = try accumulator.settle(id, self.config.provider, self.config.model);
+            const id = try std.fmt.allocPrint(
+                self.allocator(),
+                "assistant-{d}-{d}",
+                .{ position.turn, position.step },
+            );
+            const settlement = try accumulator.settle(id, self.config.provider, self.config.model);
+
+            // Truncated tool JSON stays in the stream and never runs (dsh
+            // translate.ts only checks when the finish is not max-tokens).
+            if (settlement.finish == .max_tokens) {
+                try self.emitSettlementValue(position, settlement);
+                _ = try self.emit(.{ .step_end = position });
+                return .{ .end = .max_tokens };
+            }
+            if (settlement.interrupted) {
+                try self.emitSettlementValue(position, settlement);
+                _ = try self.emit(.{ .step_end = position });
+                return .{ .end = .completed };
+            }
+
+            // dsh alpha.4: a completed tool call whose arguments are not one
+            // JSON object fails the attempt before any tool runs; the failed
+            // attempt is not a surface message, and the kernel retries it.
+            if (try self.invalidToolArguments(settlement.message.content)) |failure| {
                 _ = try self.emit(.{
                     .assistant_attempt = .{ .position = position, .settlement = settlement },
                 });
+                // An abort that landed while the attempt settled wins over a
+                // retry (dsh stops at the next cancellable wait).
+                if (self.isAborted()) return .aborted;
+                argument_retries += 1;
+                if (argument_retries > DEFAULT_MAX_RETRIES) {
+                    _ = try self.emit(.{ .step_end = position });
+                    return .{ .failure = failure };
+                }
+                try self.emitRetry(position, argument_retries, failure);
+                attempt += 1;
+                continue;
             }
-            try self.emitFailureCloser(position);
-            _ = try self.emit(.{ .step_end = position });
-            return .{ .failure = .{
-                .message = "assistant stream failed",
-                .code = @errorName(err),
-            } };
-        }
 
-        const id = try std.fmt.allocPrint(
-            self.allocator(),
-            "assistant-{d}-{d}",
-            .{ position.turn, position.step },
-        );
-        const settlement = try accumulator.settle(id, self.config.provider, self.config.model);
-        try self.emitSettlementValue(position, settlement);
+            try self.emitSettlementValue(position, settlement);
 
-        if (settlement.finish == .max_tokens) {
-            _ = try self.emit(.{ .step_end = position });
-            return .{ .end = .max_tokens };
-        }
-        if (settlement.interrupted) {
-            _ = try self.emit(.{ .step_end = position });
-            return .{ .end = .completed };
-        }
-
-        const calls = try self.collectToolCalls(settlement.message.content);
-        if (calls.len == 0) {
-            _ = try self.emit(.{ .step_end = position });
-            return .{ .end = .completed };
-        }
-
-        const tools_result = try self.runTools(position, calls);
-        switch (tools_result) {
-            .aborted => return .aborted,
-            .failure => |failure| {
-                _ = try self.emit(.{ .step_end = position });
-                return .{ .failure = failure };
-            },
-            .concluded => {
+            const calls = try self.collectToolCalls(settlement.message.content);
+            if (calls.len == 0) {
                 _ = try self.emit(.{ .step_end = position });
                 return .{ .end = .completed };
-            },
-            .continue_turn => {
-                _ = try self.emit(.{ .step_end = position });
-                return .{ .end = null };
-            },
+            }
+
+            const tools_result = try self.runTools(position, calls);
+            switch (tools_result) {
+                .aborted => return .aborted,
+                .failure => |failure| {
+                    _ = try self.emit(.{ .step_end = position });
+                    return .{ .failure = failure };
+                },
+                .concluded => {
+                    _ = try self.emit(.{ .step_end = position });
+                    return .{ .end = .completed };
+                },
+                .continue_turn => {
+                    _ = try self.emit(.{ .step_end = position });
+                    return .{ .end = null };
+                },
+            }
         }
     }
 
@@ -837,6 +898,65 @@ pub const Loop = struct {
                 .content = blocks,
                 .source = .{ .model = .{ .provider = self.config.provider, .model = self.config.model } },
             },
+        } });
+    }
+
+    /// dsh alpha.4 `checkToolArguments`: completed tool arguments that are not
+    /// one JSON object fail the attempt with retryable INVALID_TOOL_ARGUMENTS.
+    fn invalidToolArguments(self: *Loop, content: []const types.ContentBlock) !?types.Failure {
+        for (content) |block| switch (block) {
+            .tool_call => |call| {
+                const problem = try self.toolArgumentsProblem(call.arguments);
+                if (problem) |text| {
+                    return .{
+                        .message = try std.fmt.allocPrint(
+                            self.allocator(),
+                            "Tool call \"{s}\": {s}\n\nReceived arguments:\n{s}",
+                            .{ call.name, text, call.arguments },
+                        ),
+                        .code = "INVALID_TOOL_ARGUMENTS",
+                    };
+                }
+            },
+            else => {},
+        };
+        return null;
+    }
+
+    fn toolArgumentsProblem(self: *Loop, arguments: []const u8) !?[]const u8 {
+        // Empty arguments mean `{}` (execute.zig keeps the same convention).
+        if (arguments.len == 0) return null;
+        const parsed = std.json.parseFromSliceLeaky(std.json.Value, self.allocator(), arguments, .{}) catch |err| {
+            return try std.fmt.allocPrint(self.allocator(), "{s}", .{switch (err) {
+                error.UnexpectedEndOfInput => "Unexpected end of JSON input",
+                else => "Invalid JSON syntax",
+            }});
+        };
+        return switch (parsed) {
+            .object => null,
+            else => "Tool arguments must be a JSON object",
+        };
+    }
+
+    fn emitRetry(self: *Loop, position: Position, retry: u32, failure: types.Failure) !void {
+        const retry_id = try std.fmt.allocPrint(
+            self.allocator(),
+            "retry-{d}-{d}",
+            .{ position.turn, position.step },
+        );
+        _ = try self.emit(.{ .llm_retry = .{
+            .position = position,
+            .retry_id = retry_id,
+            .provider = self.config.provider,
+            .policy_key = retry_policy_key,
+            .retry = retry,
+            .max_retries = DEFAULT_MAX_RETRIES,
+            .failure = failure,
+        } });
+        _ = try self.emit(.{ .llm_retry_started = .{
+            .position = position,
+            .retry_id = retry_id,
+            .retry = retry,
         } });
     }
 
@@ -959,6 +1079,8 @@ const RecKind = enum {
     assistant_message,
     assistant_attempt,
     assistant_closer,
+    llm_retry,
+    llm_retry_started,
     tool_call,
     tool_result,
     step_end,
@@ -980,6 +1102,12 @@ const Record = struct {
     call_name: []const u8 = "",
     result_code: ?[]const u8 = null,
     source_seq_count: usize = 0,
+    retry: u32 = 0,
+    max_retries: u32 = 0,
+    delay_ms: u64 = 0,
+    retry_id: []const u8 = "",
+    failure_code: []const u8 = "",
+    failure_message: []const u8 = "",
 };
 
 const Attempt = struct {
@@ -1012,6 +1140,7 @@ const Harness = struct {
     pre_kind_once: bool = false,
     pre_hook: ?*const fn (h: *Harness) void = null,
     on_event: ?*const fn (h: *Harness, attempt: usize, index: usize) void = null,
+    abort_on_assistant_attempt: bool = false,
     on_start: ?*const fn (h: *Harness) void = null,
     begin_error: ?anyerror = null,
     begin_errors: []const ?anyerror = &.{},
@@ -1169,6 +1298,7 @@ fn emitEvent(context: *anyopaque, event: Event) anyerror!u64 {
                 .interrupted = payload.settlement.interrupted,
                 .finish = payload.settlement.finish,
             };
+            if (h.abort_on_assistant_attempt) h.loop.?.abort(.user);
         },
         .assistant_closer => |payload| {
             record = .{
@@ -1176,6 +1306,28 @@ fn emitEvent(context: *anyopaque, event: Event) anyerror!u64 {
                 .turn = payload.position.turn,
                 .step = payload.position.step,
                 .text = try h.dup(firstText(payload.message.content)),
+            };
+        },
+        .llm_retry => |payload| {
+            record = .{
+                .kind = .llm_retry,
+                .turn = payload.position.turn,
+                .step = payload.position.step,
+                .retry = payload.retry,
+                .max_retries = payload.max_retries,
+                .delay_ms = payload.delay_ms,
+                .retry_id = try h.dup(payload.retry_id),
+                .failure_code = try h.dup(payload.failure.code),
+                .failure_message = try h.dup(payload.failure.message),
+            };
+        },
+        .llm_retry_started => |payload| {
+            record = .{
+                .kind = .llm_retry_started,
+                .turn = payload.position.turn,
+                .step = payload.position.step,
+                .retry = payload.retry,
+                .retry_id = try h.dup(payload.retry_id),
             };
         },
         .tool_call => |payload| {
@@ -2238,4 +2390,268 @@ test "a second overflow after one retry is a typed failure" {
     const reason = reasonOf(outcome);
     try testing.expect(isTag(reason, .failure));
     try testing.expectEqualStrings("ContextLengthExceeded", reason.failure.code);
+}
+
+test "invalid tool arguments retry until valid and run the tool once" {
+    // Regression: non-object completed arguments used to run as a plain
+    // INVALID_ARGS tool failure without retrying the model request.
+    var h = Harness.init(std.testing.allocator);
+    defer h.deinit();
+    var loop = try newLoop(&h, testConfig());
+    h.loop = &loop;
+    defer loop.deinit();
+
+    h.dispatch_hook = struct {
+        fn hook(_: *Harness, allocator: Allocator, _: types.ToolCall) anyerror!registry.ToolResult {
+            const content = try allocator.alloc(types.ContentBlock, 1);
+            content[0] = .{ .text = try allocator.dupe(u8, "ok") };
+            return .{ .success = .{ .content = content, .concludes_turn = true } };
+        }
+    }.hook;
+
+    const truncated = [_]types.ToolCall{
+        .{ .id = "call-1", .name = "tool-a", .arguments = "{\"path\":" },
+    };
+    const array = [_]types.ToolCall{
+        .{ .id = "call-2", .name = "tool-a", .arguments = "[]" },
+    };
+    const valid = [_]types.ToolCall{
+        .{ .id = "call-3", .name = "tool-a", .arguments = "{\"path\":\"a\"}" },
+    };
+    const truncated_events = [_]stream.Event{.{ .done = .{ .finish = .tool_calls, .tool_calls = &truncated } }};
+    const array_events = [_]stream.Event{.{ .done = .{ .finish = .tool_calls, .tool_calls = &array } }};
+    const valid_events = [_]stream.Event{.{ .done = .{ .finish = .tool_calls, .tool_calls = &valid } }};
+    try h.script(&.{
+        Harness.attempt(&truncated_events),
+        Harness.attempt(&array_events),
+        Harness.attempt(&valid_events),
+    });
+    try steerText(&h, &loop, "m1", "go");
+
+    const outcome = try loop.runTurn();
+    try testing.expect(isTag(reasonOf(outcome), .completed));
+    try testing.expectEqual(@as(usize, 3), h.requests.items.len);
+    try testing.expectEqual(@as(u32, 1), h.requests.items[0].attempt);
+    try testing.expectEqual(@as(u32, 2), h.requests.items[1].attempt);
+    try testing.expectEqual(@as(u32, 3), h.requests.items[2].attempt);
+    try testing.expectEqual(@as(usize, 1), h.dispatches);
+    try testing.expectEqual(@as(usize, 1), h.count(.tool_call));
+    try testing.expectEqual(@as(usize, 1), h.count(.tool_result));
+    try testing.expectEqual(@as(usize, 2), h.count(.assistant_attempt));
+    try testing.expectEqual(@as(usize, 1), h.count(.assistant_message));
+    try testing.expectEqual(@as(usize, 2), h.count(.llm_retry));
+    try testing.expectEqual(@as(usize, 2), h.count(.llm_retry_started));
+
+    var retries: [2]Record = undefined;
+    var retry_count: usize = 0;
+    for (h.records.items) |record| {
+        if (record.kind != .llm_retry) continue;
+        retries[retry_count] = record;
+        retry_count += 1;
+    }
+    try testing.expectEqual(@as(u32, 1), retries[0].retry);
+    try testing.expectEqual(DEFAULT_MAX_RETRIES, retries[0].max_retries);
+    try testing.expectEqualStrings("INVALID_TOOL_ARGUMENTS", retries[0].failure_code);
+    try testing.expectEqualStrings(retries[0].retry_id, retries[1].retry_id);
+    try testing.expect(std.mem.startsWith(u8, retries[0].failure_message, "Tool call \"tool-a\": "));
+    try testing.expect(std.mem.indexOf(u8, retries[0].failure_message, "\n\nReceived arguments:\n{\"path\":") != null);
+    try testing.expect(std.mem.indexOf(u8, retries[1].failure_message, "Tool arguments must be a JSON object") != null);
+    try testing.expect(std.mem.endsWith(u8, retries[1].failure_message, "\n\nReceived arguments:\n[]"));
+
+    var starts: usize = 0;
+    for (h.records.items) |record| {
+        if (record.kind != .request_start) continue;
+        if (starts == 0) try testing.expect(record.header_append);
+        if (starts > 0) try testing.expect(!record.header_append);
+        starts += 1;
+    }
+    try testing.expectEqual(@as(usize, 3), starts);
+}
+
+test "failed invalid-argument attempts stay out of the surface message stream" {
+    var h = Harness.init(std.testing.allocator);
+    defer h.deinit();
+    var loop = try newLoop(&h, testConfig());
+    h.loop = &loop;
+    defer loop.deinit();
+
+    h.dispatch_hook = struct {
+        fn hook(_: *Harness, allocator: Allocator, _: types.ToolCall) anyerror!registry.ToolResult {
+            const content = try allocator.alloc(types.ContentBlock, 1);
+            content[0] = .{ .text = try allocator.dupe(u8, "ok") };
+            return .{ .success = .{ .content = content, .concludes_turn = true } };
+        }
+    }.hook;
+
+    const bad = [_]types.ToolCall{
+        .{ .id = "call-bad", .name = "tool-a", .arguments = "not-json" },
+    };
+    const good = [_]types.ToolCall{
+        .{ .id = "call-good", .name = "tool-a", .arguments = "{}" },
+    };
+    const bad_events = [_]stream.Event{.{ .done = .{ .finish = .tool_calls, .tool_calls = &bad } }};
+    const good_events = [_]stream.Event{.{ .done = .{ .finish = .tool_calls, .tool_calls = &good } }};
+    try h.script(&.{
+        Harness.attempt(&bad_events),
+        Harness.attempt(&bad_events),
+        Harness.attempt(&good_events),
+    });
+    try steerText(&h, &loop, "m1", "go");
+
+    _ = try loop.runTurn();
+    // Every attempt settles as assistant/attempt; only the valid retry reaches
+    // assistant/message (surfaceOp append), and it precedes the tool call.
+    try testing.expectEqual(@as(usize, 2), h.count(.assistant_attempt));
+    try testing.expectEqual(@as(usize, 1), h.count(.assistant_message));
+    var seen_attempts: usize = 0;
+    var seen_retries: usize = 0;
+    var seen_message = false;
+    for (h.records.items) |record| switch (record.kind) {
+        .assistant_attempt => {
+            try testing.expect(!seen_message);
+            seen_attempts += 1;
+        },
+        .llm_retry => {
+            try testing.expectEqual(seen_attempts, seen_retries + 1);
+            seen_retries += 1;
+        },
+        .assistant_message => seen_message = true,
+        .tool_call => try testing.expect(seen_message),
+        else => {},
+    };
+}
+
+test "invalid tool arguments exhaust after five retries and fail the turn" {
+    var h = Harness.init(std.testing.allocator);
+    defer h.deinit();
+    var loop = try newLoop(&h, testConfig());
+    h.loop = &loop;
+    defer loop.deinit();
+
+    const bad = [_]types.ToolCall{
+        .{ .id = "call-bad", .name = "tool-a", .arguments = "[]" },
+    };
+    const bad_events = [_]stream.Event{.{ .done = .{ .finish = .tool_calls, .tool_calls = &bad } }};
+    var attempts: [6]Attempt = undefined;
+    for (&attempts) |*attempt| attempt.* = Harness.attempt(&bad_events);
+    try h.script(&attempts);
+    try steerText(&h, &loop, "m1", "go");
+
+    const outcome = try loop.runTurn();
+    const reason = reasonOf(outcome);
+    try testing.expect(isTag(reason, .failure));
+    try testing.expectEqualStrings("INVALID_TOOL_ARGUMENTS", reason.failure.code);
+    try testing.expectEqualStrings(
+        "Tool call \"tool-a\": Tool arguments must be a JSON object\n\nReceived arguments:\n[]",
+        reason.failure.message,
+    );
+    try testing.expectEqual(@as(usize, 6), h.requests.items.len);
+    try testing.expectEqual(@as(usize, 0), h.dispatches);
+    try testing.expectEqual(@as(usize, 6), h.count(.assistant_attempt));
+    try testing.expectEqual(@as(usize, 5), h.count(.llm_retry));
+    try testing.expectEqual(@as(usize, 5), h.count(.llm_retry_started));
+    try testing.expectEqual(@as(usize, 0), h.count(.assistant_message));
+    try testing.expectEqual(@as(usize, 0), h.count(.assistant_closer));
+
+    var retries: usize = 0;
+    for (h.records.items) |record| {
+        if (record.kind != .llm_retry) continue;
+        retries += 1;
+        try testing.expectEqual(@as(u32, @intCast(retries)), record.retry);
+    }
+}
+
+test "abort during an invalid tool-argument attempt does not retry" {
+    var h = Harness.init(std.testing.allocator);
+    defer h.deinit();
+    var loop = try newLoop(&h, testConfig());
+    h.loop = &loop;
+    defer loop.deinit();
+
+    h.on_event = struct {
+        fn hook(harness: *Harness, attempt: usize, index: usize) void {
+            if (attempt == 0 and index == 0) harness.loop.?.abort(.user);
+        }
+    }.hook;
+
+    const bad = [_]types.ToolCall{
+        .{ .id = "call-bad", .name = "tool-a", .arguments = "not-json" },
+    };
+    const bad_events = [_]stream.Event{.{ .done = .{ .finish = .tool_calls, .tool_calls = &bad } }};
+    try h.script(&.{Harness.attempt(&bad_events)});
+    try steerText(&h, &loop, "m1", "go");
+
+    const outcome = try loop.runTurn();
+    try testing.expect(isTag(reasonOf(outcome), .aborted));
+    try testing.expectEqual(@as(usize, 1), h.requests.items.len);
+    try testing.expectEqual(@as(usize, 0), h.dispatches);
+    try testing.expectEqual(@as(usize, 0), h.count(.llm_retry));
+    try testing.expectEqual(@as(usize, 0), h.count(.llm_retry_started));
+}
+
+test "abort landing while the invalid-argument attempt settles does not retry" {
+    // Regression: an abort landing during emit(.assistant_attempt) (after the
+    // stream-pump abort check, before the :825 guard) used to schedule an
+    // llm_retry and issue a second request instead of returning .aborted.
+    var h = Harness.init(std.testing.allocator);
+    defer h.deinit();
+    var loop = try newLoop(&h, testConfig());
+    h.loop = &loop;
+    defer loop.deinit();
+
+    h.abort_on_assistant_attempt = true;
+
+    const bad = [_]types.ToolCall{
+        .{ .id = "call-bad", .name = "tool-a", .arguments = "not-json" },
+    };
+    const bad_events = [_]stream.Event{.{ .done = .{ .finish = .tool_calls, .tool_calls = &bad } }};
+    try h.script(&.{Harness.attempt(&bad_events)});
+    try steerText(&h, &loop, "m1", "go");
+
+    const outcome = try loop.runTurn();
+    try testing.expect(isTag(reasonOf(outcome), .aborted));
+    try testing.expectEqual(@as(usize, 1), h.requests.items.len);
+    try testing.expectEqual(@as(usize, 0), h.dispatches);
+    try testing.expectEqual(@as(usize, 1), h.count(.assistant_attempt));
+    try testing.expectEqual(@as(usize, 0), h.count(.llm_retry));
+    try testing.expectEqual(@as(usize, 0), h.count(.llm_retry_started));
+}
+
+test "invalid then valid retry executes the tool once" {
+    // Regression: one malformed completed call used to reach the tool schema
+    // as INVALID_ARGS instead of being retried as a model request.
+    var h = Harness.init(std.testing.allocator);
+    defer h.deinit();
+    var loop = try newLoop(&h, testConfig());
+    h.loop = &loop;
+    defer loop.deinit();
+
+    h.dispatch_hook = struct {
+        fn hook(_: *Harness, allocator: Allocator, _: types.ToolCall) anyerror!registry.ToolResult {
+            const content = try allocator.alloc(types.ContentBlock, 1);
+            content[0] = .{ .text = try allocator.dupe(u8, "ok") };
+            return .{ .success = .{ .content = content, .concludes_turn = true } };
+        }
+    }.hook;
+
+    const bad = [_]types.ToolCall{
+        .{ .id = "call-bad", .name = "tool-a", .arguments = "not-json" },
+    };
+    const good = [_]types.ToolCall{
+        .{ .id = "call-good", .name = "tool-a", .arguments = "{}" },
+    };
+    const bad_events = [_]stream.Event{.{ .done = .{ .finish = .tool_calls, .tool_calls = &bad } }};
+    const good_events = [_]stream.Event{.{ .done = .{ .finish = .tool_calls, .tool_calls = &good } }};
+    try h.script(&.{ Harness.attempt(&bad_events), Harness.attempt(&good_events) });
+    try steerText(&h, &loop, "m1", "go");
+
+    const outcome = try loop.runTurn();
+    try testing.expect(isTag(reasonOf(outcome), .completed));
+    try testing.expectEqual(@as(usize, 2), h.requests.items.len);
+    try testing.expectEqual(@as(usize, 1), h.dispatches);
+    try testing.expectEqual(@as(usize, 1), h.count(.assistant_attempt));
+    try testing.expectEqual(@as(usize, 1), h.count(.assistant_message));
+    try testing.expectEqual(@as(usize, 1), h.count(.llm_retry));
+    try testing.expectEqual(@as(usize, 1), h.count(.tool_call));
+    try testing.expectEqual(@as(usize, 1), h.count(.tool_result));
 }

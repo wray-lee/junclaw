@@ -240,7 +240,7 @@ NullClaw 内置了原生的 Anthropic provider，可直接连接 Anthropic API�
 
 ### `agent.dsh_*`（进程内 dsh 引擎）
 
-以下键只对 `agent.harness` 为 `dsh`（或别名 `dsh-native`）的会话生效；`native`、`freehand` 和 `dsh-sidecar` sidecar 会忽略它们。
+以下键只对 `agent.harness` 为 `dsh`（或别名 `dsh-native`）的会话生效；`native`、`freehand` 和 `dsh-sidecar` sidecar 会忽略它们。 内置 `dsh` 引擎的模型可见文本与重试行为已对齐 `dsh-v0.2.3-alpha.4`：工具调用参数 JSON 非法时会在执行前自动重试最多 5 次；`dsh-sidecar` sidecar 仍固定为 `0.2.1-rc.2`。
 
 - `agent.dsh_home`（字符串，默认 `<配置目录>/.dsh`）：dsh home 根目录。会话 JSONL 日志放在它下面；会话键映射放在 `agent.dsh_session_dir` 下。
 - `agent.dsh_session_dir`（字符串，默认 `<配置目录>/dsh-sessions`）：每个宿主会话键对应的 dsh 会话 id 的持久化目录。

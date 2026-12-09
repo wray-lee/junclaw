@@ -434,7 +434,7 @@ const sysEntries = [
   E('persona_prefix_default', SYS, 526, 526),
   E('persona_suffix_default', SYS, 531, 531),
   E('tool_order_rest', SYS, 260, 260),
-  E('read_prompt', READ, 73, 73),
+  E('read_prompt', READ, 75, 75),
   pinned('write_prompt', WRITE, 68, 70,
     'Read an existing file before overwriting it with write (the default fs-observation-policy requires it)'
       + ' and prefer edit for targeted changes.',
@@ -442,125 +442,125 @@ const sysEntries = [
   pinned('edit_prompt', EDIT, 82, 82,
     'Read a file before editing it (the default fs-observation-policy requires it), unless you just created or edited it in this session.',
     RC2_EDIT_SHA),
-  E('glob_prompt', GLOB, 317, 317),
-  E('grep_prompt', GREP, 281, 281),
-  E('bash_prompt', BASH, 294, 294),
+  E('glob_prompt', GLOB, 319, 319),
+  E('grep_prompt', GREP, 283, 283),
+  E('bash_prompt', BASH, 323, 323),
 ]
 
 const tools = [
   {
     module: 'read',
     file: READ,
-    name: E('read.name', READ, 70, 70),
-    description: E('read.description', READ, 76, 76),
-    schemaRange: [77, 81],
+    name: E('read.name', READ, 72, 72),
+    description: E('read.description', READ, 78, 78),
+    schemaRange: [79, 83],
     params: [
-      { name: 'file_path', type: 'string', required: true, desc: E('read.file_path.description', READ, 78, 78, { pick: [1] }) },
-      { name: 'offset', type: 'number', required: false, desc: E('read.offset.description', READ, 79, 79, { pick: [1] }) },
-      { name: 'limit', type: 'number', required: false, desc: E('read.limit.description', READ, 80, 80, { pick: [1], subs: { 'caps.limit': '2000' } }) },
+      { name: 'file_path', type: 'string', required: true, desc: E('read.file_path.description', READ, 80, 80, { pick: [1] }) },
+      { name: 'offset', type: 'number', required: false, desc: E('read.offset.description', READ, 81, 81, { pick: [1] }) },
+      { name: 'limit', type: 'number', required: false, desc: E('read.limit.description', READ, 82, 82, { pick: [1], subs: { 'caps.limit': '2000' } }) },
     ],
   },
   {
     module: 'write',
     file: WRITE,
-    name: E('write.name', WRITE, 65, 65),
-    description: E('write.description', WRITE, 71, 71),
-    schemaRange: [72, 78],
+    name: E('write.name', WRITE, 66, 66),
+    description: E('write.description', WRITE, 72, 72),
+    schemaRange: [73, 79],
     params: [
-      { name: 'file_path', type: 'string', required: true, desc: E('write.file_path.description', WRITE, 75, 76, { pick: [0, 1] }) },
-      { name: 'content', type: 'string', required: true, desc: E('write.content.description', WRITE, 78, 78, { pick: [1] }) },
+      { name: 'file_path', type: 'string', required: true, desc: E('write.file_path.description', WRITE, 76, 77, { pick: [0, 1] }) },
+      { name: 'content', type: 'string', required: true, desc: E('write.content.description', WRITE, 79, 79, { pick: [1] }) },
     ],
   },
   {
     module: 'edit',
     file: EDIT,
-    name: E('edit.name', EDIT, 78, 78),
-    description: E('edit.description', EDIT, 84, 84),
-    schemaRange: [85, 93],
+    name: E('edit.name', EDIT, 79, 79),
+    description: E('edit.description', EDIT, 85, 85),
+    schemaRange: [86, 94],
     params: [
-      { name: 'file_path', type: 'string', required: true, desc: E('edit.file_path.description', EDIT, 88, 89, { pick: [0, 1] }) },
-      { name: 'old_string', type: 'string', required: true, desc: E('edit.old_string.description', EDIT, 91, 91, { pick: [1] }) },
-      { name: 'new_string', type: 'string', required: true, desc: E('edit.new_string.description', EDIT, 92, 92, { pick: [1] }) },
-      { name: 'replace_all', type: 'boolean', required: false, desc: E('edit.replace_all.description', EDIT, 93, 93, { pick: [1] }) },
+      { name: 'file_path', type: 'string', required: true, desc: E('edit.file_path.description', EDIT, 89, 90, { pick: [0, 1] }) },
+      { name: 'old_string', type: 'string', required: true, desc: E('edit.old_string.description', EDIT, 92, 92, { pick: [1] }) },
+      { name: 'new_string', type: 'string', required: true, desc: E('edit.new_string.description', EDIT, 93, 93, { pick: [1] }) },
+      { name: 'replace_all', type: 'boolean', required: false, desc: E('edit.replace_all.description', EDIT, 94, 94, { pick: [1] }) },
     ],
   },
   {
     module: 'bash',
     file: BASH,
-    name: E('bash.name', BASH, 415, 415),
-    description: E('bash.description', BASH, 122, 130, { subs: { DSH_ENV_PREFIX: 'DSH_' } }),
-    schemaRange: [417, 434],
+    name: E('bash.name', BASH, 490, 490),
+    description: E('bash.description', BASH, 133, 141, { subs: { DSH_ENV_PREFIX: 'DSH_' } }),
+    schemaRange: [492, 509],
     params: [
-      { name: 'description', type: 'string', required: true, desc: E('bash.description_param.description', BASH, 421, 423, { pick: [0, 1, 2] }) },
-      { name: 'command', type: 'string', required: true, desc: E('bash.command.description', BASH, 425, 425, { pick: [1] }) },
-      { name: 'timeoutMs', type: 'number', required: false, desc: E('bash.timeoutMs.description', BASH, 429, 429) },
-      { name: 'workdir', type: 'string', required: false, desc: E('bash.workdir.description', BASH, 432, 432, { pick: [1] }) },
-      { name: 'run_in_background', type: 'boolean', required: false, desc: E('bash.run_in_background.description', BASH, 434, 434, { pick: [1] }) },
+      { name: 'description', type: 'string', required: true, desc: E('bash.description_param.description', BASH, 496, 498, { pick: [0, 1, 2] }) },
+      { name: 'command', type: 'string', required: true, desc: E('bash.command.description', BASH, 500, 500, { pick: [1] }) },
+      { name: 'timeoutMs', type: 'number', required: false, desc: E('bash.timeoutMs.description', BASH, 504, 504) },
+      { name: 'workdir', type: 'string', required: false, desc: E('bash.workdir.description', BASH, 507, 507, { pick: [1] }) },
+      { name: 'run_in_background', type: 'boolean', required: false, desc: E('bash.run_in_background.description', BASH, 509, 509, { pick: [1] }) },
     ],
   },
   {
     module: 'grep',
     file: GREP,
-    name: E('grep.name', GREP, 278, 278),
-    description: E('grep.description', GREP, 284, 285, { subs: { 'caps.maxMatches': '250' } }),
-    schemaRange: [286, 290],
+    name: E('grep.name', GREP, 280, 280),
+    description: E('grep.description', GREP, 286, 287, { subs: { 'caps.maxMatches': '250' } }),
+    schemaRange: [288, 292],
     params: [
-      { name: 'pattern', type: 'string', required: true, desc: E('grep.pattern.description', GREP, 287, 287, { pick: [1] }) },
-      { name: 'path', type: 'string', required: false, desc: E('grep.path.description', GREP, 288, 288, { pick: [1] }) },
-      { name: 'include', type: 'string', required: false, desc: E('grep.include.description', GREP, 289, 289, { pick: [1] }) },
+      { name: 'pattern', type: 'string', required: true, desc: E('grep.pattern.description', GREP, 289, 289, { pick: [1] }) },
+      { name: 'path', type: 'string', required: false, desc: E('grep.path.description', GREP, 290, 290, { pick: [1] }) },
+      { name: 'include', type: 'string', required: false, desc: E('grep.include.description', GREP, 291, 291, { pick: [1] }) },
     ],
   },
   {
     module: 'glob',
     file: GLOB,
-    name: E('glob.name', GLOB, 314, 314),
-    description: E('glob.description', GLOB, 320, 322, {
+    name: E('glob.name', GLOB, 316, 316),
+    description: E('glob.description', GLOB, 322, 324, {
       subs: { 'caps.maxResults': '100', overCapDescription: 'keeps the first paths' },
     }),
-    schemaRange: [323, 331],
+    schemaRange: [325, 333],
     params: [
-      { name: 'pattern', type: 'string', required: true, desc: E('glob.pattern.description', GLOB, 327, 328, { pick: [0, 1] }) },
-      { name: 'path', type: 'string', required: false, desc: E('glob.path.description', GLOB, 330, 330, { pick: [1] }) },
+      { name: 'pattern', type: 'string', required: true, desc: E('glob.pattern.description', GLOB, 329, 330, { pick: [0, 1] }) },
+      { name: 'path', type: 'string', required: false, desc: E('glob.path.description', GLOB, 332, 332, { pick: [1] }) },
     ],
   },
   {
     module: 'get_goal',
     file: GOAL_TOOL,
-    name: E('get_goal.name', GOAL_TOOL, 197, 197),
-    description: E('get_goal.description', GOAL_TOOL, 56, 56),
-    schemaRange: [199, 199],
+    name: E('get_goal.name', GOAL_TOOL, 208, 208),
+    description: E('get_goal.description', GOAL_TOOL, 58, 58),
+    schemaRange: [211, 211],
     params: [],
   },
   {
     module: 'create_goal',
     file: GOAL_TOOL,
-    name: E('create_goal.name', GOAL_TOOL, 209, 209),
-    description: E('create_goal.description', GOAL_TOOL, 51, 54),
-    schemaRange: [211, 221],
+    name: E('create_goal.name', GOAL_TOOL, 221, 221),
+    description: E('create_goal.description', GOAL_TOOL, 53, 56),
+    schemaRange: [224, 234],
     params: [
-      { name: 'objective', type: 'string', required: true, desc: E('create_goal.objective.description', GOAL_TOOL, 212, 215, { pick: [1] }) },
-      { name: 'max_goal_rounds', type: 'number', required: false, desc: E('create_goal.max_goal_rounds.description', GOAL_TOOL, 217, 220, { pick: [1] }) },
+      { name: 'objective', type: 'string', required: true, desc: E('create_goal.objective.description', GOAL_TOOL, 225, 228, { pick: [1] }) },
+      { name: 'max_goal_rounds', type: 'number', required: false, desc: E('create_goal.max_goal_rounds.description', GOAL_TOOL, 230, 233, { pick: [1] }) },
     ],
   },
   {
     module: 'update_goal',
     file: GOAL_TOOL,
-    name: E('update_goal.name', GOAL_TOOL, 236, 236),
-    description: E('update_goal.description', GOAL_TOOL, 237, 237),
-    schemaRange: [238, 254],
+    name: E('update_goal.name', GOAL_TOOL, 249, 249),
+    description: E('update_goal.description', GOAL_TOOL, 251, 251),
+    schemaRange: [252, 268],
     params: [
-      { name: 'goal_id', type: 'string', required: true, desc: E('update_goal.goal_id.description', GOAL_TOOL, 239, 239, { pick: [1] }) },
-      { name: 'revision', type: 'number', required: true, desc: E('update_goal.revision.description', GOAL_TOOL, 240, 240, { pick: [1] }) },
+      { name: 'goal_id', type: 'string', required: true, desc: E('update_goal.goal_id.description', GOAL_TOOL, 253, 253, { pick: [1] }) },
+      { name: 'revision', type: 'number', required: true, desc: E('update_goal.revision.description', GOAL_TOOL, 254, 254, { pick: [1] }) },
       {
         name: 'action',
         type: 'string',
         required: true,
         enum: ['edit', 'pause', 'resume', 'complete', 'blocked'],
-        desc: E('update_goal.action.description', GOAL_TOOL, 241, 247, { pick: [1, 2] }),
+        desc: E('update_goal.action.description', GOAL_TOOL, 255, 261, { pick: [1, 2] }),
       },
-      { name: 'objective', type: 'string', required: false, desc: E('update_goal.objective.description', GOAL_TOOL, 248, 248, { pick: [1] }) },
-      { name: 'max_goal_rounds', type: 'number', required: false, desc: E('update_goal.max_goal_rounds.description', GOAL_TOOL, 249, 249, { pick: [1] }) },
-      { name: 'blocked_reason', type: 'string', required: false, desc: E('update_goal.blocked_reason.description', GOAL_TOOL, 250, 253, { pick: [1] }) },
+      { name: 'objective', type: 'string', required: false, desc: E('update_goal.objective.description', GOAL_TOOL, 262, 262, { pick: [1] }) },
+      { name: 'max_goal_rounds', type: 'number', required: false, desc: E('update_goal.max_goal_rounds.description', GOAL_TOOL, 263, 263, { pick: [1] }) },
+      { name: 'blocked_reason', type: 'string', required: false, desc: E('update_goal.blocked_reason.description', GOAL_TOOL, 264, 267, { pick: [1] }) },
     ],
   },
   {
@@ -568,9 +568,9 @@ const tools = [
     file: PLAN_MODE,
     name: E('exit_plan_mode.name', PLAN_MODE, 70, 70),
     description: E('exit_plan_mode.description', PLAN_MODE, 87, 90),
-    schemaRange: [315, 317],
+    schemaRange: [316, 318],
     params: [
-      { name: 'plan', type: 'string', required: true, desc: E('exit_plan_mode.plan.description', PLAN_MODE, 316, 316, { pick: [1] }) },
+      { name: 'plan', type: 'string', required: true, desc: E('exit_plan_mode.plan.description', PLAN_MODE, 317, 317, { pick: [1] }) },
     ],
   },
 ]
@@ -627,8 +627,8 @@ const renderGroups = [
       }),
       E('read.eof_footer', READ_RENDER, 180, 180, { subs: { 'outcome.totalLines': '{d}' } }),
       E('read.envelope', READ_RENDER, 185, 189, { subs: { displayPath: '{s}', body: '{s}' } }),
-      E('read.error_positive_integer', READ, 44, 44, { subs: { name: '{s}' } }),
-      E('read.error_limit_max', READ, 59, 59, { subs: { maxLimit: '{d}' } }),
+      E('read.error_positive_integer', READ, 45, 45, { subs: { name: '{s}' } }),
+      E('read.error_limit_max', READ, 60, 60, { subs: { maxLimit: '{d}' } }),
     ],
   },
   {
@@ -654,28 +654,28 @@ const renderGroups = [
   {
     name: 'grep',
     consts: [
-      E('grep.header_truncated', GREP, 219, 219, { subs: { 'retained.kept': '{d}', 'retained.seen': '{d}' } }),
-      E('grep.header_found', GREP, 220, 220, { subs: { 'retained.seen': '{d}', 'matchNoun(retained.seen)': '{s}' } }),
-      E('grep.match_singular', GREP, 183, 183, { pick: 0 }),
-      E('grep.match_plural', GREP, 183, 183, { pick: 1 }),
-      E('grep.recovery_saved', GREP, 224, 224, {
+      E('grep.header_truncated', GREP, 220, 220, { subs: { 'retained.kept': '{d}', 'retained.seen': '{d}' } }),
+      E('grep.header_found', GREP, 221, 221, { subs: { 'retained.seen': '{d}', 'matchNoun(retained.seen)': '{s}' } }),
+      E('grep.match_singular', GREP, 184, 184, { pick: 0 }),
+      E('grep.match_plural', GREP, 184, 184, { pick: 1 }),
+      E('grep.recovery_saved', GREP, 225, 225, {
         subs: { 'spillRef.locator': '{s}', 'spillRef.retrievalHint': '{s}' },
       }),
-      E('grep.recovery_unsaved', GREP, 225, 225),
-      E('grep.no_matches', GREP, 231, 231),
+      E('grep.recovery_unsaved', GREP, 226, 226),
+      E('grep.no_matches', GREP, 232, 232),
     ],
   },
   {
     name: 'glob',
     consts: [
-      E('glob.no_files', GLOB, 247, 247),
-      E('glob.sampled_basis', GLOB, 231, 231, { subs: { 'sample.shown': '{d}', 'sample.total': '{d}' } }),
-      E('glob.narrow_hint', GLOB, 232, 232, { pick: 0 }),
-      E('glob.recovery_saved', GLOB, 240, 240, {
+      E('glob.no_files', GLOB, 248, 248),
+      E('glob.sampled_basis', GLOB, 232, 232, { subs: { 'sample.shown': '{d}', 'sample.total': '{d}' } }),
+      E('glob.narrow_hint', GLOB, 233, 233, { pick: 0 }),
+      E('glob.recovery_saved', GLOB, 241, 241, {
         subs: { 'spillRef.locator': '{s}', 'spillRef.retrievalHint': '{s}' },
       }),
-      E('glob.recovery_unsaved', GLOB, 241, 241),
-      E('glob.page', GLOB, 242, 242, {
+      E('glob.recovery_unsaved', GLOB, 242, 242),
+      E('glob.page', GLOB, 243, 243, {
         subs: { body: '{s}', 'items.length': '{d}', seen: '{d}', basis: '{s}', recovery: '{s}' },
       }),
     ],
@@ -684,14 +684,14 @@ const renderGroups = [
     name: 'bash',
     consts: [
       E('bash.output_truncated', BASH_RENDER, 14, 14, {
-        subs: { 'output.text': '{s}', "output.spillPath ?? '(unavailable)'": '{s}' },
+        subs: { "output.spillPath ?? '(unavailable)'": '{s}' },
       }),
-      E('bash.stderr_section', BASH_RENDER, 39, 39, { subs: { err: '{s}' } }),
-      E('bash.no_output', BASH_RENDER, 41, 41),
-      E('bash.timed_out', BASH_RENDER, 53, 53, { subs: { 'result.timeoutMs': '{d}' } }),
-      E('bash.stopped', BASH_RENDER, 56, 56, { subs: { 'result.stopped': '{s}' } }),
-      E('bash.killed_by_signal', BASH_RENDER, 58, 58, { subs: { 'result.signal': '{s}' } }),
-      E('bash.exit_code', BASH_RENDER, 60, 60, { subs: { 'result.exitCode': '{d}' } }),
+      E('bash.stderr_section', BASH_RENDER, 40, 40, { subs: { err: '{s}' } }),
+      E('bash.no_output', BASH_RENDER, 42, 42),
+      E('bash.timed_out', BASH_RENDER, 54, 54, { subs: { 'result.timeoutMs': '{d}' } }),
+      E('bash.stopped', BASH_RENDER, 57, 57, { subs: { 'result.stopped': '{s}' } }),
+      E('bash.killed_by_signal', BASH_RENDER, 59, 59, { subs: { 'result.signal': '{s}' } }),
+      E('bash.exit_code', BASH_RENDER, 61, 61, { subs: { 'result.exitCode': '{d}' } }),
       // rc.1 dropped the hand-off sentence and its trailing newline; the pinned
       // pair keeps both (see the deviation table above).
       pinned('bash.promoted', BASH_RENDER, 81, 81,
@@ -701,10 +701,10 @@ const renderGroups = [
         'The command keeps running in the background. You will be notified when it finishes; '
           + 'read newer output with job_output, stop it with job_kill.',
         RC2_BASH_RENDER_SHA),
-      E('bash.lossy_notice', BASH_RENDER, 106, 106, {
+      E('bash.lossy_notice', BASH_RENDER, 107, 107, {
         subs: { "spillPaths.length > 0 ? spillPaths.join(', ') : '(unavailable)'": '{s}' },
       }),
-      E('bash.sandbox_runner_failed', BASH_RENDER, 109, 109, { subs: { 'sandbox.mode': '{s}' } }),
+      E('bash.sandbox_runner_failed', BASH_RENDER, 110, 110, { subs: { 'sandbox.mode': '{s}' } }),
     ],
   },
   {
@@ -720,7 +720,7 @@ const renderGroups = [
   {
     name: 'todo_write',
     consts: [
-      E('todo_write.success', TOOL_TODO, 227, 227, {
+      E('todo_write.success', TOOL_TODO, 228, 228, {
         subs: {
           'value.counts.pending': '{d}',
           'value.counts.inProgress': '{d}',
@@ -733,7 +733,7 @@ const renderGroups = [
       E('todo_write.error_duplicate_content', TOOL_TODO, 130, 130, {
         subs: { 'JSON.stringify(content)': '{s}', index: '{d}' },
       }),
-      E('todo_write.error_requires_agent', TOOL_TODO, 235, 235),
+      E('todo_write.error_requires_agent', TOOL_TODO, 236, 236),
       // The base deployment keeps allowParallelInProgress: true, so this
       // template is anchored and byte-tested but unreachable at runtime.
       E('todo_write.error_single_in_progress', TOOL_TODO, 137, 137, {
@@ -788,7 +788,7 @@ function generateSystemPrompt() {
   // Deployment-owned plan:policy text from the base bundle, appended while plan
   // mode is active (PLAN_POLICY order below).
   out += moduleConst('system_prompt', 'plan_policy_text',
-    yamlBlockScalar('plan_policy_text', BASE_BUNDLE, 351, 362))
+    yamlBlockScalar('plan_policy_text', BASE_BUNDLE, 357, 368))
   const orders = sectionOrders()
   out += '\npub const section_orders = struct {\n'
   for (const order of orders) out += `    pub const ${order.name}: i32 = ${order.value};\n`
@@ -841,18 +841,18 @@ function generateToolSchemas() {
     properties: {
       todos: {
         type: 'array',
-        description: extract(E('todo_write.todos.description', TOOL_TODO, 180, 180)).value,
+        description: extract(E('todo_write.todos.description', TOOL_TODO, 181, 181)).value,
         items: {
           type: 'object',
           additionalProperties: false,
           properties: {
             content: {
               type: 'string',
-              description: extract(E('todo_write.content.description', TOOL_TODO, 185, 185, { pick: [1] })).value,
+              description: extract(E('todo_write.content.description', TOOL_TODO, 186, 186, { pick: [1] })).value,
             },
             status: {
               type: 'string',
-              description: extract(E('todo_write.status.description', TOOL_TODO, 190, 190)).value,
+              description: extract(E('todo_write.status.description', TOOL_TODO, 191, 191)).value,
               enum: ['pending', 'in_progress', 'completed'],
             },
           },
@@ -869,8 +869,8 @@ function generateToolSchemas() {
   out += structConst('tool_schemas', 'todo_write', 'input_schema_json', {
     id: 'todo_write.input_schema_json',
     file: TOOL_TODO,
-    start: 177,
-    end: 194,
+    start: 178,
+    end: 195,
     value: todoSchema,
     source_sha256: readSource(TOOL_TODO).sha,
     content_sha256: sha256hex(Buffer.from(todoSchema, 'utf8')),
@@ -897,14 +897,14 @@ function generateCompaction() {
   const open = extract(E('compaction.summary_open_tag', SUMMARIZER, 25, 25))
   out += moduleConst('compaction', 'summary_open_tag', open)
   out += moduleConst('compaction', 'summary_close_tag', extract(E('compaction.summary_close_tag', SUMMARIZER, 26, 26)))
-  out += moduleConst('compaction', 'instruction', extract(E('compaction.instruction', SUMMARIZER, 36, 69, {
+  out += moduleConst('compaction', 'instruction', extract(E('compaction.instruction', SUMMARIZER, 36, 48, {
     join: '\n',
     subs: { SUMMARY_OPEN_TAG: open.value },
   })))
-  const preamble = extract(E('compaction.checkpoint_preamble', SUMMARIZER, 73, 74))
+  const preamble = extract(E('compaction.checkpoint_preamble', SUMMARIZER, 52, 53))
   out += moduleConst('compaction', 'checkpoint_preamble', preamble)
   out += '/// Replacement user message: replacement_prefix, then the summary, then summary_close_tag.\n'
-  out += moduleConst('compaction', 'replacement_prefix', extract(E('compaction.replacement_prefix', SUMMARIZER, 188, 188, {
+  out += moduleConst('compaction', 'replacement_prefix', extract(E('compaction.replacement_prefix', SUMMARIZER, 167, 167, {
     pick: 1,
     subs: { CHECKPOINT_PREAMBLE: preamble.value, SUMMARY_OPEN_TAG: open.value },
   })))
@@ -930,28 +930,28 @@ function buildAskUserQuestionSchema() {
     properties: {
       questions: {
         type: 'array',
-        description: askUserDescription(46),
+        description: askUserDescription(47),
         items: {
           type: 'object',
           additionalProperties: true,
           properties: {
-            id: { type: 'string', description: askUserDescription(51, 1) },
-            question: { type: 'string', description: askUserDescription(52, 1) },
-            header: { type: 'string', description: askUserDescription(55) },
+            id: { type: 'string', description: askUserDescription(52, 1) },
+            question: { type: 'string', description: askUserDescription(53, 1) },
+            header: { type: 'string', description: askUserDescription(56) },
             options: {
               type: 'array',
-              description: askUserDescription(59),
+              description: askUserDescription(60),
               items: {
                 type: 'object',
                 additionalProperties: true,
                 properties: {
-                  label: { type: 'string', description: askUserDescription(64, 1) },
-                  description: { type: 'string', description: askUserDescription(65, 1) },
+                  label: { type: 'string', description: askUserDescription(65, 1) },
+                  description: { type: 'string', description: askUserDescription(66, 1) },
                 },
                 required: ['label'],
               },
             },
-            multi_select: { type: 'boolean', description: askUserDescription(71) },
+            multi_select: { type: 'boolean', description: askUserDescription(72) },
           },
           required: ['id', 'question'],
         },
@@ -974,11 +974,11 @@ function generateInteraction() {
     })))
   // rc.1 moved the approval denials from core/tools/src/index.ts to pipeline.ts.
   const denials = [
-    ['deny_no_service', 529],
-    ['deny_no_agent', 535],
-    ['deny_rejected', 550],
-    ['deny_cancelled', 554],
-    ['deny_no_channel', 558],
+    ['deny_no_service', 575],
+    ['deny_no_agent', 581],
+    ['deny_rejected', 596],
+    ['deny_cancelled', 600],
+    ['deny_no_channel', 604],
   ]
   for (const [name, line] of denials) {
     out += structConst('interaction', 'approval', name,
@@ -1000,8 +1000,8 @@ function generateInteraction() {
   out += structConst('interaction', 'ask_user_question', 'input_schema_json', {
     id: 'questions.input_schema_json',
     file: TOOL_ASK_USER,
-    start: 42,
-    end: 76,
+    start: 43,
+    end: 77,
     value: schema,
     source_sha256: readSource(TOOL_ASK_USER).sha,
     content_sha256: sha256hex(Buffer.from(schema, 'utf8')),
@@ -1021,20 +1021,20 @@ function generateInteraction() {
     ['off_already_inactive', 289, 1],
     ['on_committed', 305],
     ['on_queued', 306],
-    ['narration_on', 522],
-    ['narration_off', 523],
+    ['narration_on', 523],
+    ['narration_off', 524],
     // plan:status section text (alpha.3 `<PLAN_POLICY> + 1`).
     ['status_active', 226],
     ['status_inactive', 227],
     // exit_plan_mode model-visible result and failure text (B35).
-    ['exit_approved_result', 329],
-    ['exit_dismissed_result', 330],
-    ['exit_requires_plan_mode', 340, 0, { EXIT_PLAN_MODE: '{s}' }],
-    ['exit_requires_heading', 343, undefined, { EXIT_PLAN_MODE: '{s}' }],
-    ['exit_no_channel', 348],
-    ['exit_reloaded', 386],
-    ['exit_keep_planning', 395],
-    ['exit_keep_planning_feedback', 396, 0, { feedback: '{s}' }],
+    ['exit_approved_result', 330],
+    ['exit_dismissed_result', 331],
+    ['exit_requires_plan_mode', 341, 0, { EXIT_PLAN_MODE: '{s}' }],
+    ['exit_requires_heading', 344, undefined, { EXIT_PLAN_MODE: '{s}' }],
+    ['exit_no_channel', 349],
+    ['exit_reloaded', 387],
+    ['exit_keep_planning', 396],
+    ['exit_keep_planning_feedback', 397, 0, { feedback: '{s}' }],
   ]
   // The plan:policy body gains this deployment-owned prefix while the mode has
   // been entered (or a selection is pending); the check runs in plan.zig.

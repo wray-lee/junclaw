@@ -13,7 +13,7 @@
 - Optional `agent.harness = "freehand"` engine adapted from Microsoft FreeHand: minimal prompt, one policy-governed `bash` tool, per-turn usage/cost meter, and a validated, secret-redacted model-editable transcript. `dsh` remains the default.
 
 - in-process dsh engine: model-visible text and tool-error classes re-anchored
-  to `dsh-v0.2.3-alpha.3`. The `read` guidance now names `sed`, `head` and
+  to `dsh-v0.2.3-alpha.4`. The `read` guidance now names `sed`, `head` and
   `tail` and the line-range wording; every custom argument check (`read`,
   `write`, `edit`, `grep`, `glob`, `bash`, `exit_plan_mode`) is a
   `ToolArgsError` (`Error: invalid arguments: ...`, `INVALID_ARGS`) and bash's
@@ -21,9 +21,19 @@
   indexed `todos[i].content ...` violations and `ToolContextUnavailableError`
   without an owning session; `exit_plan_mode` reports `PlanModeError`
   (`PLAN_NOT_ACTIVE`, `PLAN_REVISION_REQUESTED`) and
-  `ToolContextUnavailableError`. The plan prompt gains the alpha.3
+  `ToolContextUnavailableError`. The plan prompt gains the alpha.4
   `plan:policy` prefix and the `plan:status` section (active/inactive), kept
   once plan mode has been entered.
+  The compaction checkpoint instruction follows alpha.4's rewritten
+  `CONTEXT CHECKPOINT COMPACTION` text, and all generator anchors are
+  re-aligned to alpha.4. A completed tool call whose arguments are not one
+  JSON object now fails the attempt before any tool runs with
+  `INVALID_TOOL_ARGUMENTS`, retries the model request up to 5 times, and
+  the failed attempts never enter the surface message stream; an abort
+  landing while such an attempt settles wins over the retry. `bash`'s
+  output-truncated notice no longer carries a leading newline when the
+  captured output is empty. The `dsh-sidecar` sidecar stays pinned to
+  `0.2.1-rc.2`.
 
 ## 1.1.2 - 2026-10-28
 
