@@ -237,6 +237,8 @@ fn hostEmit(context: *anyopaque, event: loop_mod.Event) anyerror!u64 {
         },
         .assistant_attempt => return error.UnsupportedEvent,
         .assistant_closer => return error.UnsupportedEvent,
+        .llm_retry => return error.UnsupportedEvent,
+        .llm_retry_started => return error.UnsupportedEvent,
         .tool_call => |payload| {
             var data = try positionValue(allocator, payload.position);
             try data.put(allocator, "callId", .{ .string = payload.call.id });

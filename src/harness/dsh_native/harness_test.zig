@@ -988,6 +988,126 @@ test "dsh-native adapter: tool turn runs the read tool and feeds the result back
     try testing.expect(saw_call and saw_result);
 }
 
+test "dsh-native adapter: invalid tool arguments retry without entering the surface" {
+    // Regression: malformed completed arguments used to reach execute.zig as a
+    // plain INVALID_ARGS tool failure, so no retry happened and the failed
+    // attempt stayed in the assistant/message surface.
+    const allocator = testing.allocator;
+    var fx = try Fixture.init(allocator, &.{
+        .{ .tool_calls = &.{.{ .id = "call-bad-1", .name = "read", .arguments = "{\"file_path\":" }} },
+        .{ .tool_calls = &.{.{ .id = "call-bad-2", .name = "read", .arguments = "[]" }} },
+        .{ .tool_calls = &.{.{ .id = "call-good", .name = "read", .arguments = "{\"file_path\":\"note.txt\"}" }} },
+        .{ .text = "read once" },
+    });
+    defer fx.deinit();
+
+    const note = try std.fs.path.join(allocator, &.{ fx.workspace, "note.txt" });
+    defer allocator.free(note);
+    {
+        const file = try fs_compat.createPath(note, .{ .truncate = true });
+        defer file.close();
+        try file.writeAll("alpha\n");
+    }
+
+    var engine = try fx.harness();
+    defer engine.deinit(allocator);
+    const h = engine.harness();
+
+    const result = try h.runTurn(turnInput("read note.txt"));
+    defer allocator.free(result.reply);
+    try testing.expectEqual(port.EndReason.completed, result.end_reason);
+    try testing.expectEqualStrings("read once", result.reply);
+    try testing.expectEqual(@as(usize, 4), fx.provider.requests.items.len);
+    try testing.expectEqual(@as(u64, 4), result.turn_count);
+
+    const path = try fx.logPath(allocator, engine.session_id);
+    defer allocator.free(path);
+    var read = try session_log.readLog(allocator, path);
+    defer read.deinit();
+    try testing.expectEqual(@as(usize, 2), eventCount(read.events, "assistant/attempt"));
+    try testing.expectEqual(@as(usize, 2), eventCount(read.events, "assistant/message"));
+    try testing.expectEqual(@as(usize, 2), eventCount(read.events, "llm/retry"));
+    try testing.expectEqual(@as(usize, 2), eventCount(read.events, "llm/retry-started"));
+    try testing.expectEqual(@as(usize, 1), eventCount(read.events, "tool/call"));
+    try testing.expectEqual(@as(usize, 1), eventCount(read.events, "tool/result"));
+
+    var retry_index: usize = 0;
+    for (read.events) |event| {
+        if (!std.mem.eql(u8, event.event_type, "llm/retry")) continue;
+        retry_index += 1;
+        const data = event.data.object;
+        try testing.expectEqual(@as(i64, @intCast(retry_index)), data.get("retry").?.integer);
+        try testing.expectEqual(@as(i64, 5), data.get("maxRetries").?.integer);
+        try testing.expectEqualStrings("normal", data.get("mode").?.string);
+        try testing.expectEqualStrings("scripted", data.get("provider").?.string);
+        const failure = data.get("failure").?.object;
+        try testing.expectEqualStrings("INVALID_TOOL_ARGUMENTS", failure.get("code").?.string);
+        if (retry_index == 1) {
+            try testing.expect(std.mem.startsWith(u8, failure.get("message").?.string, "Tool call \"read\": "));
+            try testing.expect(std.mem.endsWith(u8, failure.get("message").?.string, "Received arguments:\n{\"file_path\":"));
+        } else {
+            try testing.expect(std.mem.endsWith(u8, failure.get("message").?.string, "Received arguments:\n[]"));
+        }
+    }
+    try testing.expectEqual(@as(usize, 2), retry_index);
+
+    // The model-visible surface holds only the valid round: exactly one
+    // assistant message carries a tool call and it is the valid one. Neither
+    // failed attempt's message id appears anywhere in the surface.
+    var assistant_tool_calls: usize = 0;
+    for (engine.messages.items) |message| {
+        for (message.content) |block| switch (block) {
+            .tool_call => |call| {
+                try testing.expect(!std.mem.startsWith(u8, call.id, "call-bad"));
+                assistant_tool_calls += 1;
+            },
+            .text => |text| try testing.expect(std.mem.indexOf(u8, text, "call-bad") == null),
+            else => {},
+        };
+    }
+    try testing.expectEqual(@as(usize, 1), assistant_tool_calls);
+}
+
+test "dsh-native adapter: exhausted invalid tool arguments fail with INVALID_TOOL_ARGUMENTS" {
+    const allocator = testing.allocator;
+    var fx = try Fixture.init(allocator, &.{
+        .{ .tool_calls = &.{.{ .id = "call-bad-1", .name = "read", .arguments = "[]" }} },
+        .{ .tool_calls = &.{.{ .id = "call-bad-2", .name = "read", .arguments = "[]" }} },
+        .{ .tool_calls = &.{.{ .id = "call-bad-3", .name = "read", .arguments = "[]" }} },
+        .{ .tool_calls = &.{.{ .id = "call-bad-4", .name = "read", .arguments = "[]" }} },
+        .{ .tool_calls = &.{.{ .id = "call-bad-5", .name = "read", .arguments = "[]" }} },
+        .{ .tool_calls = &.{.{ .id = "call-bad-6", .name = "read", .arguments = "[]" }} },
+    });
+    defer fx.deinit();
+
+    var engine = try fx.harness();
+    defer engine.deinit(allocator);
+    const h = engine.harness();
+
+    const failed = try h.runTurn(turnInput("read"));
+    defer allocator.free(failed.reply);
+    defer if (failed.@"error") |text| allocator.free(text);
+    try testing.expectEqual(port.EndReason.@"error", failed.end_reason);
+    try testing.expectEqualStrings("INVALID_TOOL_ARGUMENTS", failed.error_code.?);
+    try testing.expectEqualStrings(
+        "Tool call \"read\": Tool arguments must be a JSON object\n\nReceived arguments:\n[]",
+        failed.@"error".?,
+    );
+    try testing.expectEqual(@as(usize, 6), fx.provider.requests.items.len);
+    try testing.expectEqual(@as(u64, 6), failed.turn_count);
+
+    const path = try fx.logPath(allocator, engine.session_id);
+    defer allocator.free(path);
+    var read = try session_log.readLog(allocator, path);
+    defer read.deinit();
+    try testing.expectEqual(@as(usize, 6), eventCount(read.events, "assistant/attempt"));
+    try testing.expectEqual(@as(usize, 5), eventCount(read.events, "llm/retry"));
+    try testing.expectEqual(@as(usize, 5), eventCount(read.events, "llm/retry-started"));
+    try testing.expectEqual(@as(usize, 0), eventCount(read.events, "assistant/message"));
+    try testing.expectEqual(@as(usize, 0), eventCount(read.events, "tool/call"));
+    try testing.expectEqual(@as(usize, 0), eventCount(read.events, "tool/result"));
+}
+
 test "dsh-native adapter: an attachment-marker reply becomes a telegram attachment" {
     // Combo check for the attachment work: the dsh-composed reply reaches
     // Telegram's legacy payload builder and yields the file attachment.

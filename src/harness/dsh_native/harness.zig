@@ -1766,6 +1766,29 @@ pub const DshNativeHarness = struct {
             },
             .assistant_attempt => |payload| return self.appendAssistant(payload.position, payload.settlement, true),
             .assistant_closer => |payload| return self.appendAssistantCloser(payload.position, payload.message),
+            .llm_retry => |payload| {
+                const arena = self.arena.allocator();
+                var data = try objectWithPosition(arena, payload.position, 0, 0);
+                try data.put(arena, "retryId", .{ .string = payload.retry_id });
+                try data.put(arena, "provider", .{ .string = payload.provider });
+                try data.put(arena, "mode", .{ .string = "normal" });
+                try data.put(arena, "policyKey", .{ .string = payload.policy_key });
+                try data.put(arena, "retry", .{ .integer = @intCast(payload.retry) });
+                try data.put(arena, "maxRetries", .{ .integer = @intCast(payload.max_retries) });
+                try data.put(arena, "delayMs", .{ .integer = @intCast(payload.delay_ms) });
+                var failure: std.json.ObjectMap = .empty;
+                try failure.put(arena, "code", .{ .string = payload.failure.code });
+                try failure.put(arena, "message", .{ .string = payload.failure.message });
+                try data.put(arena, "failure", .{ .object = failure });
+                return self.appendEvent("llm/retry", .{ .object = data }, null, null);
+            },
+            .llm_retry_started => |payload| {
+                const arena = self.arena.allocator();
+                var data = try objectWithPosition(arena, payload.position, 0, 0);
+                try data.put(arena, "retryId", .{ .string = payload.retry_id });
+                try data.put(arena, "retry", .{ .integer = @intCast(payload.retry) });
+                return self.appendEvent("llm/retry-started", .{ .object = data }, null, null);
+            },
             .tool_call => |payload| return self.appendToolCall(payload.position, payload.call),
             .tool_result => |payload| return self.appendToolResult(payload.position, payload.result),
             .step_end => |position| {
