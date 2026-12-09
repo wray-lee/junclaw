@@ -1068,7 +1068,13 @@ pub const Session = struct {
 
     fn handleHarnessCommand(self: *Session, content: []const u8) !?[]const u8 {
         // parseSlashCommand already removed the name and a leading ':'.
-        const raw_name = agent_mod.commands.harnessCommandArg(content);
+        // Mirror the bare-Agent handler: only the first token names the
+        // target, so "/harness dsh please" is not an unknown harness.
+        const raw_with_tail = agent_mod.commands.harnessCommandArg(content);
+        const raw_name = blk: {
+            var it = std.mem.tokenizeAny(u8, raw_with_tail, " \t");
+            break :blk it.next() orelse "";
+        };
         if (raw_name.len == 0 or std.ascii.eqlIgnoreCase(raw_name, "status")) {
             return try formatHarnessStatus(self.agent.allocator, self.harness_kind);
         }
@@ -1466,6 +1472,13 @@ pub const SessionManager = struct {
     /// Global runtime engine target. Atomic so a turn can read it after taking
     /// its own Session.mutex without acquiring the manager's table lock.
     active_harness: std.atomic.Value(config_types.HarnessKind) = std.atomic.Value(config_types.HarnessKind).init(.native),
+    /// Serializes the active_harness store+persist pair in handleHarnessCommand
+    /// so concurrent /harness from two sessions cannot publish out of order.
+    /// Never held while building or deiniting a session harness.
+    harness_switch_mutex: std_compat.sync.Mutex,
+    /// Last persist outcome for the current active_harness value, guarded by
+    /// harness_switch_mutex; an already-on resend retries the write when set.
+    harness_persist_failed: bool = false,
     /// Process-wide dsh engine, created lazily under its own lock. Empty in a
     /// default build (the field is compiled away).
     dsh_engine: DshEngineSlot = .{},
@@ -1523,6 +1536,7 @@ pub const SessionManager = struct {
                 if (config.agent.harness == .dsh_sidecar and !dsh_enabled) .native else config.agent.harness,
             ),
             .usage_log_mutex = .{},
+            .harness_switch_mutex = .{},
             .claim_state_io_mutex = .{},
             .usage_ledger_state_initialized = false,
             .usage_ledger_window_started_at = 0,
@@ -3625,9 +3639,35 @@ pub const SessionManager = struct {
             );
         }
         if (session.harness_kind == resolved and self.active_harness.load(.acquire) == resolved) {
-            return try std.fmt.allocPrint(self.allocator, "Already on harness: {s}", .{resolved.toSlice()});
+            // Serialize with the store+persist writers below. A previously
+            // failed persist is retried here instead of silently keeping the
+            // on-disk value stale forever. null = another session moved the
+            // global target first; fall through and switch this session below.
+            const already_reply: ?[]const u8 = blk: {
+                self.harness_switch_mutex.lock();
+                defer self.harness_switch_mutex.unlock();
+                if (self.active_harness.load(.acquire) != resolved) break :blk null;
+                if (!self.harness_persist_failed) {
+                    break :blk try std.fmt.allocPrint(self.allocator, "Already on harness: {s}", .{resolved.toSlice()});
+                }
+                break :blk switch (self.persistHarnessToConfig(resolved)) {
+                    .ok, .unchanged => blk2: {
+                        self.harness_persist_failed = false;
+                        break :blk2 try std.fmt.allocPrint(self.allocator, "Already on harness: {s}", .{resolved.toSlice()});
+                    },
+                    .failed => |err| blk2: {
+                        const status = try formatHarnessStatus(self.allocator, session.harness_kind);
+                        defer self.allocator.free(status);
+                        break :blk2 try std.fmt.allocPrint(
+                            self.allocator,
+                            "Already on harness: {s}\nWarning: could not persist agent.harness to config.json ({s}); the switch lasts until restart.\n{s}",
+                            .{ resolved.toSlice(), @errorName(err), status },
+                        );
+                    },
+                };
+            };
+            if (already_reply) |reply| return reply;
         }
-
         self.switchSessionHarnessLocked(session, resolved, .{ .verify_sidecar = true }) catch |err| {
             const reason = harnessSwitchErrorText(err);
             return try std.fmt.allocPrint(
@@ -3636,9 +3676,18 @@ pub const SessionManager = struct {
                 .{ resolved.toSlice(), reason, session.harness_kind.toSlice() },
             );
         };
+        // Store+persist as one serialized pair (the harness build above stays
+        // outside the lock): the file can never disagree with active_harness
+        // because a concurrent /harness published in between.
+        self.harness_switch_mutex.lock();
+        defer self.harness_switch_mutex.unlock();
         self.active_harness.store(resolved, .release);
 
         const persisted = self.persistHarnessToConfig(resolved);
+        self.harness_persist_failed = switch (persisted) {
+            .failed => true,
+            else => false,
+        };
         const notice = if (resolved != .native) harness_history_notice else "";
         const status = try formatHarnessStatus(self.allocator, session.harness_kind);
         defer self.allocator.free(status);
@@ -3659,10 +3708,11 @@ pub const SessionManager = struct {
     };
 
     fn persistHarnessToConfig(self: *SessionManager, kind: config_types.HarnessKind) HarnessPersistResult {
-        // Under test, writes still go through the mutator but only with an
-        // explicit config path (the session's own file in a temp dir), so a
-        // real ~/.nullclaw is never touched and the value round-trips.
-        const explicit_path: ?[]const u8 = if (builtin.is_test) self.config.config_path else null;
+        // Always write the config this manager was loaded from; only fall
+        // back to the default NULLCLAW_HOME/~/.nullclaw resolution when no
+        // path is set. (Under test this is the temp-dir config.json, so a
+        // real ~/.nullclaw is never touched.)
+        const explicit_path: ?[]const u8 = if (self.config.config_path.len > 0) self.config.config_path else null;
         var result = config_mutator.mutateDefaultConfig(
             self.allocator,
             .set,
@@ -3701,6 +3751,17 @@ pub const SessionManager = struct {
         // the spawn tool's origin route must be refreshed here or subagent
         // results go to the synthetic "system" channel.
         agent_mod.commands.refreshSubagentToolContext(&session.agent);
+
+        // Global hot-switch issued elsewhere applies here too (same sync as
+        // the turn path), so /harness status and /new see this session's real
+        // engine instead of a stale one.
+        self.switchSessionHarnessLocked(session, self.active_harness.load(.acquire), .{}) catch |err| {
+            log.warn("harness switch deferred for key={s} target={s}: {}", .{
+                session_key,
+                self.active_harness.load(.acquire).toSlice(),
+                err,
+            });
+        };
 
         const maybe_response = try session.handleLocalCommand(content);
         if (maybe_response == null) return null;
@@ -13658,6 +13719,146 @@ test "/harness persists agent.harness atomically" {
     };
     try reloaded.parseJson(written);
     try testing.expectEqual(config_types.HarnessKind.freehand, reloaded.agent.harness);
+}
+
+test "/harness issued on one session is visible to another session via handleLocalSlashCommand" {
+    // Regression: handleLocalSlashCommand did not sync the session to
+    // active_harness, so /harness status reported the stale engine and /new
+    // skipped the dsh reset, resurrecting the pre-/new JSONL next turn.
+    var fixture = try DshNativeFixture.init();
+    defer fixture.deinit();
+    fixture.cfg.agent.harness = .native;
+    {
+        const seed = "{\"agents\":{\"defaults\":{\"model\":{\"provider\":\"openrouter\",\"primary\":\"test/mock-model\"}}}}\n";
+        const file = try std_compat.fs.createFileAbsolute(fixture.config_path, .{});
+        defer file.close();
+        try file.writeAll(seed);
+    }
+    var mock = MockProvider{ .response = "unused" };
+    var sm = testSessionManagerWithMemory(testing.allocator, &mock, &fixture.cfg, null, null);
+    defer sm.deinit();
+
+    const key_a = "cli:main:harness-sync-a";
+    const key_b = "cli:main:harness-sync-b";
+    const session_b = try sm.getOrCreate(key_b);
+    try testing.expectEqual(config_types.HarnessKind.native, session_b.harness_kind);
+
+    const switched = try sm.processMessage(key_a, "/harness dsh", null);
+    defer testing.allocator.free(switched);
+    try testing.expect(std.mem.indexOf(u8, switched, "Switched to harness: dsh") != null);
+
+    const status = (try sm.handleLocalSlashCommand(key_b, "/harness status", null)) orelse
+        return error.CommandNotClaimed;
+    defer testing.allocator.free(status);
+    try testing.expect(std.mem.indexOf(u8, status, "Current harness: dsh") != null);
+    try testing.expectEqual(config_types.HarnessKind.dsh, session_b.harness_kind);
+    try testing.expect(session_b.dsh_native != null);
+}
+
+test "/harness switch retries a failed persist on same-name resend" {
+    // Regression: the already-on early return skipped persistence, so a
+    // failed first write (e.g. unwritable config dir) was never retried and
+    // the file silently stayed on the old value.
+    var fixture = try DshNativeFixture.init();
+    defer fixture.deinit();
+    fixture.cfg.agent.harness = .native;
+    {
+        const seed = "{\"agents\":{\"defaults\":{\"model\":{\"provider\":\"openrouter\",\"primary\":\"test/mock-model\"}}}}\n";
+        const file = try std_compat.fs.createFileAbsolute(fixture.config_path, .{});
+        defer file.close();
+        try file.writeAll(seed);
+    }
+    // Block the mutator fixed tmp path with a directory so the first
+    // persist fails; removing it lets the resend succeed.
+    const tmp_block = try std.fmt.allocPrint(testing.allocator, "{s}.tmp", .{fixture.config_path});
+    defer testing.allocator.free(tmp_block);
+    try std_compat.fs.makeDirAbsolute(tmp_block);
+    defer std_compat.fs.deleteDirAbsolute(tmp_block) catch {};
+
+    var mock = MockProvider{ .response = "unused" };
+    var sm = testSessionManagerWithMemory(testing.allocator, &mock, &fixture.cfg, null, null);
+    defer sm.deinit();
+
+    const key = "cli:main:harness-persist-retry";
+    const session = try sm.getOrCreate(key);
+    const first = (try session.handleLocalCommand("/harness freehand")).?;
+    defer testing.allocator.free(first);
+    try testing.expect(std.mem.indexOf(u8, first, "Warning: could not persist") != null);
+    try testing.expectEqual(config_types.HarnessKind.freehand, session.harness_kind);
+
+    try std_compat.fs.deleteDirAbsolute(tmp_block);
+
+    const retry = (try session.handleLocalCommand("/harness freehand")).?;
+    defer testing.allocator.free(retry);
+    try testing.expectEqualStrings("Already on harness: freehand", retry);
+
+    const written = try fs_compat.readFileAlloc(std_compat.fs.cwd(), testing.allocator, fixture.config_path, 1 << 20);
+    defer testing.allocator.free(written);
+    try testing.expect(std.mem.indexOf(u8, written, "\"harness\": \"freehand\"") != null);
+}
+
+test "concurrent /harness from two sessions leaves config matching active_harness" {
+    // Regression: store+persist was unsynchronized per session, so two
+    // writers could tear the fixed tmp file or publish out of store order,
+    // leaving config.json disagreeing with active_harness.
+    var fixture = try DshNativeFixture.init();
+    defer fixture.deinit();
+    fixture.cfg.agent.harness = .native;
+    {
+        const seed = "{\"agents\":{\"defaults\":{\"model\":{\"provider\":\"openrouter\",\"primary\":\"test/mock-model\"}}}}\n";
+        const file = try std_compat.fs.createFileAbsolute(fixture.config_path, .{});
+        defer file.close();
+        try file.writeAll(seed);
+    }
+    var mock = MockProvider{ .response = "unused" };
+    var sm = testSessionManagerWithMemory(testing.allocator, &mock, &fixture.cfg, null, null);
+    defer sm.deinit();
+
+    const Worker = struct {
+        sm: *SessionManager,
+        key: []const u8,
+        command: []const u8,
+        reply: ?[]const u8 = null,
+        failure: ?anyerror = null,
+        fn run(self: *@This()) void {
+            self.reply = self.sm.processMessage(self.key, self.command, null) catch |err| blk: {
+                self.failure = err;
+                break :blk null;
+            };
+        }
+    };
+    var wa = Worker{ .sm = &sm, .key = "cli:main:harness-race-a", .command = "/harness dsh" };
+    var wb = Worker{ .sm = &sm, .key = "cli:main:harness-race-b", .command = "/harness freehand" };
+    const ta = try std.Thread.spawn(.{ .stack_size = thread_stacks.SESSION_TURN_STACK_SIZE }, Worker.run, .{&wa});
+    const tb = try std.Thread.spawn(.{ .stack_size = thread_stacks.SESSION_TURN_STACK_SIZE }, Worker.run, .{&wb});
+    ta.join();
+    tb.join();
+    try testing.expect(wa.failure == null and wb.failure == null);
+    if (wa.reply) |r| testing.allocator.free(r);
+    if (wb.reply) |r| testing.allocator.free(r);
+
+    const active = sm.active_harness.load(.acquire);
+    const written = try fs_compat.readFileAlloc(std_compat.fs.cwd(), testing.allocator, fixture.config_path, 1 << 20);
+    defer testing.allocator.free(written);
+    const needle = try std.fmt.allocPrint(testing.allocator, "\"harness\": \"{s}\"", .{active.toSlice()});
+    defer testing.allocator.free(needle);
+    try testing.expect(std.mem.indexOf(u8, written, needle) != null);
+}
+
+test "/harness accepts trailing words after the harness name" {
+    // Regression: Session.handleHarnessCommand compared the whole argument,
+    // so "/harness freehand please" was reported as an unknown harness.
+    var mock = MockProvider{ .response = "unused" };
+    const cfg = testConfig();
+    var sm = testSessionManager(testing.allocator, &mock, &cfg);
+    defer sm.deinit();
+
+    const key = "cli:main:harness-trailing";
+    const session = try sm.getOrCreate(key);
+    const reply = (try session.handleLocalCommand("/harness freehand please")).?;
+    defer testing.allocator.free(reply);
+    try testing.expect(std.mem.indexOf(u8, reply, "Switched to harness: freehand") != null);
+    try testing.expectEqual(config_types.HarnessKind.freehand, session.harness_kind);
 }
 
 test "/harness refuses for an agent with its own autonomy" {

@@ -33,6 +33,11 @@ pub const Error = error{
     InvalidJson,
 };
 
+/// Serializes mutateDefaultConfig read-modify-write cycles process-wide so
+/// concurrent writers (/config set, /harness) cannot tear each other's
+/// fixed "<config>.tmp" file or publish out of order.
+var config_write_mutex: std_compat.sync.Mutex = .{};
+
 const primary_model_path = "agents.defaults.model.primary";
 const primary_model_tokens = [_][]const u8{ "agents", "defaults", "model", "primary" };
 const primary_model_provider_tokens = [_][]const u8{ "agents", "defaults", "model", "provider" };
@@ -425,6 +430,9 @@ pub fn mutateDefaultConfig(
     defer allocator.free(resolved_config_path);
     const config_path = options.config_path orelse resolved_config_path;
 
+    config_write_mutex.lock();
+    defer config_write_mutex.unlock();
+
     const current = try readConfigOrDefault(allocator, config_path);
     defer allocator.free(current.content);
 
@@ -480,6 +488,9 @@ pub fn mutateDefaultConfig(
     try validateCandidateJson(a, config_path, rendered);
 
     var backup_path_opt: ?[]const u8 = null;
+    // The in-block errdefer below ends with the block; a failing writeAtomic
+    // must still free the backup path (Regression: leaked on persist failure).
+    errdefer if (backup_path_opt) |p| allocator.free(p);
 
     if (options.apply and changed) {
         if (current.existed) {
