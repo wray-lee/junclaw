@@ -2586,3 +2586,42 @@ test "abort during an invalid tool-argument attempt does not retry" {
     try testing.expectEqual(@as(usize, 0), h.count(.llm_retry));
     try testing.expectEqual(@as(usize, 0), h.count(.llm_retry_started));
 }
+
+test "invalid then valid retry executes the tool once" {
+    // Regression: one malformed completed call used to reach the tool schema
+    // as INVALID_ARGS instead of being retried as a model request.
+    var h = Harness.init(std.testing.allocator);
+    defer h.deinit();
+    var loop = try newLoop(&h, testConfig());
+    h.loop = &loop;
+    defer loop.deinit();
+
+    h.dispatch_hook = struct {
+        fn hook(_: *Harness, allocator: Allocator, _: types.ToolCall) anyerror!registry.ToolResult {
+            const content = try allocator.alloc(types.ContentBlock, 1);
+            content[0] = .{ .text = try allocator.dupe(u8, "ok") };
+            return .{ .success = .{ .content = content, .concludes_turn = true } };
+        }
+    }.hook;
+
+    const bad = [_]types.ToolCall{
+        .{ .id = "call-bad", .name = "tool-a", .arguments = "not-json" },
+    };
+    const good = [_]types.ToolCall{
+        .{ .id = "call-good", .name = "tool-a", .arguments = "{}" },
+    };
+    const bad_events = [_]stream.Event{.{ .done = .{ .finish = .tool_calls, .tool_calls = &bad } }};
+    const good_events = [_]stream.Event{.{ .done = .{ .finish = .tool_calls, .tool_calls = &good } }};
+    try h.script(&.{ Harness.attempt(&bad_events), Harness.attempt(&good_events) });
+    try steerText(&h, &loop, "m1", "go");
+
+    const outcome = try loop.runTurn();
+    try testing.expect(isTag(reasonOf(outcome), .completed));
+    try testing.expectEqual(@as(usize, 2), h.requests.items.len);
+    try testing.expectEqual(@as(usize, 1), h.dispatches);
+    try testing.expectEqual(@as(usize, 1), h.count(.assistant_attempt));
+    try testing.expectEqual(@as(usize, 1), h.count(.assistant_message));
+    try testing.expectEqual(@as(usize, 1), h.count(.llm_retry));
+    try testing.expectEqual(@as(usize, 1), h.count(.tool_call));
+    try testing.expectEqual(@as(usize, 1), h.count(.tool_result));
+}
