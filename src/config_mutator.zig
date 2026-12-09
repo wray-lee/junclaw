@@ -11,6 +11,9 @@ pub const MutationAction = enum {
 
 pub const MutationOptions = struct {
     apply: bool = false,
+    /// Explicit config file for embedded runtimes and tests; null uses the
+    /// normal NULLCLAW_HOME/default resolution.
+    config_path: ?[]const u8 = null,
 };
 
 pub const MutationResult = struct {
@@ -418,8 +421,9 @@ pub fn mutateDefaultConfig(
     const trimmed_path = std.mem.trim(u8, path, " \t\r\n");
     if (!isAllowedPath(trimmed_path)) return error.PathNotAllowed;
 
-    const config_path = try defaultConfigPath(allocator);
-    defer allocator.free(config_path);
+    const resolved_config_path = try defaultConfigPath(allocator);
+    defer allocator.free(resolved_config_path);
+    const config_path = options.config_path orelse resolved_config_path;
 
     const current = try readConfigOrDefault(allocator, config_path);
     defer allocator.free(current.content);

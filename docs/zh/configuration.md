@@ -215,7 +215,8 @@ NullClaw 内置了原生的 Anthropic provider，可直接连接 Anthropic API�
 
 ### `agent.harness`
 
-- 选择新建会话使用的回合引擎，可选值为 `dsh`（默认，进程内）、`native`、`dsh-sidecar`（DeepSeek-Harness sidecar）和 `freehand`（Microsoft FreeHand 极简引擎）。省略该键即保持 `dsh`；`dsh-native` 作为 `dsh` 的别名继续接受，保存配置时统一写为 `dsh`。
+- 选择回合引擎，可选值为 `dsh`（默认，进程内）、`native`、`dsh-sidecar`（DeepSeek-Harness sidecar）和 `freehand`（Microsoft FreeHand 极简引擎）。省略该键即保持 `dsh`；`dsh-native` 作为 `dsh` 的别名继续接受，保存配置时统一写为 `dsh`。
+- `/harness [<name>|status]` 在运行期切换整个进程的引擎，无需重启：发起会话先校验并切换自己，其他会话在下一个回合切换，正在运行的回合仍在旧引擎上跑完。`/harness` 会原子写入 `agent.harness`，重启后仍生效；写入失败时回复会说明本次切换只持续到重启。默认构建切到 `dsh-sidecar` 会被直接拒绝；sidecar 启动失败（或 provider 不能被 dsh 路由）时保持原引擎不变。新引擎没有历史时，`native`、`dsh`、`freehand` 会从 session store 重新灌入历史，但工具状态和各引擎特有的对话记录（native 历史、dsh JSONL、FreeHand transcript、sidecar 远端会话）不会跟着迁移，回复中会明确说明。拥有独立 autonomy 的 agent 不能修改全局 harness。
 - `dsh` 是用 Zig 重写、在 nullclaw 进程内运行的实现，不需要构建开关，也不需要 `NULLCLAW_DSH_BIN`，由下面一组 `agent.dsh_*` 键配置。`native` 保留原来的引擎。两者互不改变对方路径。
 - `freehand` 为 opt-in，默认仍为 `dsh`。它使用约 200 词的 [Microsoft FreeHand](https://github.com/microsoft/FreeHand) 极简 prompt，只暴露一个 `bash` 工具。该工具仍受 junclaw 的 `security`/`autonomy` 策略、`allowed_commands` 检查和工作区边界约束，通过 POSIX `sh` 运行，Windows 上不可用。
 - 每个 turn 会追加一行 `[harness]` meter，包含 turn 序号、context 大小（已知时附 context window）、累计输入/输出 token、估算成本（model 没有已知价格时该字段省略）以及耗时。模型可编辑 `<配置目录>/freehand-sessions/<session>/transcript.json`；修改会经过校验、原子写入和磁盘 secret redaction。只要 provider 拒绝一个待接受的编辑，harness 就恢复 `transcript.last_good.json` 并重试一次；rate limit、超时、认证和网络这类瞬时错误会保留编辑，因为这些错误与编辑内容无关。

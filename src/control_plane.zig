@@ -30,6 +30,7 @@ pub const HELP_TEXT =
     \\
     \\Model and output:
     \\  /model, /models, /model <name>, /model auto
+    \\  /harness [<name>|status]
     \\  /think, /verbose, /reasoning
     \\  /exec, /queue, /usage, /tts, /voice
     \\

@@ -461,12 +461,12 @@ pub const ReasoningMode = enum {
     }
 };
 
-/// Turn engine for newly created sessions (`agent.harness`). `dsh` is the
-/// in-process Zig engine (`src/harness/dsh_native/`) and the default.
+/// Runtime turn engine (`agent.harness`, changeable with `/harness`). `dsh`
+/// is the in-process Zig engine (`src/harness/dsh_native/`) and the default.
 /// `dsh-sidecar` runs the DeepSeek-Harness Node sidecar over its Remote API
 /// and needs a `-Dharness_dsh=true` build. `dsh-native` is kept as an alias
 /// for `dsh`.
-pub const HarnessKind = enum {
+pub const HarnessKind = enum(u8) {
     native,
     /// dsh reimplemented in Zig, in process (config value `dsh`).
     dsh,
@@ -488,9 +488,11 @@ pub const HarnessKind = enum {
     pub fn fromSlice(s: []const u8) ?HarnessKind {
         if (std.ascii.eqlIgnoreCase(s, "native")) return .native;
         if (std.ascii.eqlIgnoreCase(s, "dsh")) return .dsh;
-        // Pre-rename spelling of the in-process engine.
+        // Pre-rename spelling and CLI-friendly separators of the engines.
         if (std.ascii.eqlIgnoreCase(s, "dsh-native")) return .dsh;
+        if (std.ascii.eqlIgnoreCase(s, "dsh_native")) return .dsh;
         if (std.ascii.eqlIgnoreCase(s, "dsh-sidecar")) return .dsh_sidecar;
+        if (std.ascii.eqlIgnoreCase(s, "dsh_sidecar")) return .dsh_sidecar;
         if (std.ascii.eqlIgnoreCase(s, "freehand")) return .freehand;
         return null;
     }
@@ -587,8 +589,8 @@ pub const AgentConfig = struct {
     /// message that arrives mid-turn is injected into the active turn instead
     /// of being silently dropped.
     default_queue_mode: QueueMode = .steer,
-    /// Turn engine for newly created sessions. Defaults to the in-process
-    /// dsh engine; `dsh-sidecar` requires a build with `-Dharness_dsh=true`.
+    /// Global runtime turn engine, initially used by new and existing sessions.
+    /// Defaults to dsh; `dsh-sidecar` requires `-Dharness_dsh=true`.
     harness: HarnessKind = .dsh,
     token_limit: u64 = DEFAULT_AGENT_TOKEN_LIMIT,
     /// Internal parse marker: true only when token_limit is explicitly set in config.
