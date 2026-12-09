@@ -820,6 +820,9 @@ pub const Loop = struct {
                 _ = try self.emit(.{
                     .assistant_attempt = .{ .position = position, .settlement = settlement },
                 });
+                // An abort that landed while the attempt settled wins over a
+                // retry (dsh stops at the next cancellable wait).
+                if (self.isAborted()) return .aborted;
                 argument_retries += 1;
                 if (argument_retries > DEFAULT_MAX_RETRIES) {
                     _ = try self.emit(.{ .step_end = position });
