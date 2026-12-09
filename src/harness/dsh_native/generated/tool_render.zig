@@ -51,7 +51,7 @@ pub const glob = struct {
 };
 
 pub const bash = struct {
-    pub const output_truncated = "{s}\n[output truncated; full output: {s}]";
+    pub const output_truncated = "[output truncated; full output: {s}]";
     pub const stderr_section = "[stderr]\n{s}";
     pub const no_output = "(no output)";
     pub const timed_out = "[timed out after {d}ms]";
