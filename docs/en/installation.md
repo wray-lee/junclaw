@@ -37,7 +37,20 @@ The output must be `0.16.0`.
 
 ## Option 1: Release binary (junclaw, recommended)
 
-Download the asset for your platform from [junclaw Releases](https://github.com/wray-lee/junclaw/releases/latest) — `junclaw-linux-x86_64.bin`, `junclaw-macos-aarch64.bin`, `junclaw-windows-x86_64.zip`, and so on (full list: [root README](../../README.md#install-junclaw)). The installed binary is named `junclaw`. For backward compatibility, Docker images keep the `/usr/local/bin/nullclaw` symlink and the `/nullclaw-data` path. `JUNCLAW_*` environment variables take precedence over `NULLCLAW_*`, and an existing `~/.nullclaw` is used as a fallback when `~/.junclaw` does not exist (without auto-migrating or deleting `~/.nullclaw`).
+Download the asset for your platform from [junclaw Releases](https://github.com/wray-lee/junclaw/releases/latest). The installed binary is named `junclaw`. For backward compatibility, Docker images keep the `/usr/local/bin/nullclaw` symlink and the `/nullclaw-data` path. `JUNCLAW_*` environment variables take precedence over `NULLCLAW_*`, and an existing `~/.nullclaw` is used as a fallback when `~/.junclaw` does not exist (without auto-migrating or deleting `~/.nullclaw`).
+
+Release assets (latest: `v1.1.2`, 2026-10-28):
+
+| Platform | Release asset |
+|---|---|
+| Linux x86_64 / aarch64 / riscv64 | `junclaw-linux-x86_64.bin`, `junclaw-linux-aarch64.bin`, `junclaw-linux-riscv64.bin` |
+| Linux arm32 (glibc / musl) | `junclaw-linux-arm32-gnu.bin`, `junclaw-linux-arm32-musl.bin` |
+| macOS aarch64 / x86_64 | `junclaw-macos-aarch64.bin`, `junclaw-macos-x86_64.bin` |
+| Windows x86_64 / aarch64 | `junclaw-windows-x86_64.zip` / `junclaw-windows-x86_64.exe`, `junclaw-windows-aarch64.zip` / `junclaw-windows-aarch64.exe` (contains `junclaw.exe`) |
+| Android aarch64 / armv7 / x86_64 | `junclaw-android-aarch64.bin`, `junclaw-android-armv7.bin`, `junclaw-android-x86_64.bin` |
+| Source | `junclaw-source-v1.1.2.tar.gz` |
+
+> **Upstream ecosystem:** [nullhub](https://github.com/nullclaw/nullhub) is a UI for installing and managing upstream NullClaw (beta). It installs upstream nullclaw, not this fork.
 
 ```bash
 # Linux x86_64; macOS: junclaw-macos-aarch64.bin or junclaw-macos-x86_64.bin
@@ -157,9 +170,29 @@ JUNCLAW_IMAGE=ghcr.io/wray-lee/junclaw:v1.1.2 docker compose --profile gateway p
 JUNCLAW_IMAGE=ghcr.io/wray-lee/junclaw:v1.1.2 docker compose --profile gateway up -d gateway
 ```
 
+#### Makefile shortcuts
+
+Build locally and run with the Makefile wrapper around Docker Compose:
+
+```bash
+make build
+make config
+make config CONFIG_ARGS="--provider openrouter"
+make up
+make up JUNCLAW_PORT=8080
+make up JUNCLAW_BIND=0.0.0.0
+make logs
+make down
+make shell
+```
+
+`make config` runs `junclaw onboard --interactive` inside the agent container (`nullclaw onboard --interactive` in builds before the rename). The compose gateway defaults to `JUNCLAW_PORT=3210` and `JUNCLAW_BIND=127.0.0.1` on the host publish side, binding `0.0.0.0` inside the container; `NULLCLAW_PORT` and `NULLCLAW_BIND` remain accepted as backward-compatible aliases for the old `NULLCLAW_*` names.
+
+> **Security:** pass only non-secret flags through `CONFIG_ARGS`. Do not put API keys or bot tokens in `CONFIG_ARGS`; command line arguments can be exposed through shell history and process listings. Only set `JUNCLAW_BIND=0.0.0.0` (or `NULLCLAW_BIND=0.0.0.0`) on trusted networks with pairing, webhook secrets, allowlists, and host firewall rules configured.
+
 ### Full dsh image (optional)
 
-The fork also publishes a full image that bundles the [dsh](https://github.com/deepseek-ai/deepseek-harness) sidecar harness with the same `junclaw` binary:
+The fork also publishes a full image that bundles the [dsh](https://github.com/deepseek-ai/deepseek-harness) sidecar harness with the same `junclaw` binary. The `full-dsh` target is based on `node:26-slim`, so the bundled Node.js runtime in the image is Node 26. Building the dsh sidecar from local source separately requires Node 22+:
 
 ```bash
 docker pull ghcr.io/wray-lee/junclaw:full-dsh

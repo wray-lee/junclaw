@@ -88,6 +88,9 @@
 - `gateway` 只是覆盖 host/port，其他安全策略仍以配置文件为准。
 - `agent --workspace` 和 `gateway --workspace` 只覆盖当前进程解析到的 workspace，效果等同于设置 `JUNCLAW_WORKSPACE`。
 
+- `junclaw update [--check] [--yes]` 从 junclaw releases 检查并安装更新：`--check` 只报告是否有可用更新，`--yes` 不再提示直接安装（在 Docker 中只提示 `docker pull` 命令）。
+- 从 1.1.0 或更早版本升级：那些旧构建的 `nullclaw update` 仍会拉取上游 nullclaw，并把 junclaw 替换掉。请先从 [Releases](https://github.com/wray-lee/junclaw/releases/latest) 手动安装一次新的 `junclaw-*` 资产；后续版本即可自动从 junclaw releases 更新。
+
 ## 渠道、任务与扩展
 
 ### Channel

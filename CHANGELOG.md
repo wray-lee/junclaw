@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Docs: restructured `README.md` into a shorter top-level overview, added `README.zh-CN.md` with the same structure, moved long reference material into `docs/en/` and `docs/zh/`, replaced `junclaw.png` with an AI-generated icon, and removed the unreferenced `assets/junclaw.svg` and `nullclaw.png`.
+
 - Renamed the binary/CLI from `nullclaw` to `junclaw`, with `JUNCLAW_*` environment variables and `~/.junclaw` taking precedence over the legacy `NULLCLAW_*` variables and an existing `~/.nullclaw` fallback (no auto-migration or deletion of `~/.nullclaw`); Docker images keep the `/usr/local/bin/nullclaw` symlink and `/nullclaw-data` path for backward compatibility.
 
 - `main-lightpanda` image: Lightpanda 1.0.2 -> 1.0.7 (pinned SHA-256 per architecture; the ten allowlisted MCP tools are unchanged, the full `tools/list` grew to 40 tools, about 50 KB).

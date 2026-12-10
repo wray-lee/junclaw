@@ -102,6 +102,9 @@ Notes:
 - `gateway --host/--port` overrides only the bind settings; the rest of gateway security still comes from config.
 - `agent --workspace` and `gateway --workspace` override the resolved workspace for the current process, equivalent to setting `JUNCLAW_WORKSPACE`.
 
+- `junclaw update [--check] [--yes]` checks for and installs updates from junclaw releases: `--check` only reports whether an update is available, `--yes` installs without prompting (in Docker it prints the `docker pull` command instead).
+- Upgrading from 1.1.0 or earlier: those builds still fetch upstream nullclaw on `nullclaw update` and would replace junclaw with it. Install the new `junclaw-*` asset from [Releases](https://github.com/wray-lee/junclaw/releases/latest) once by hand; later builds update from junclaw releases automatically.
+
 ## Channels, scheduling, and extensions
 
 ### `channel`

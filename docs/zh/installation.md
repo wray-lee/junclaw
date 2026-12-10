@@ -24,7 +24,20 @@ zig version
 ## 方式一：使用二进制文件
 ### junclaw 发布二进制（推荐）
 
-从 [junclaw Releases](https://github.com/wray-lee/junclaw/releases/latest) 下载对应平台的资产——`junclaw-linux-x86_64.bin`、`junclaw-macos-aarch64.bin`、`junclaw-windows-x86_64.zip` 等（完整列表见[根 README](../../README.md#install-junclaw)）。安装后的二进制名为 `junclaw`。为保持向后兼容，Docker 镜像仍保留 `/usr/local/bin/nullclaw` 软链和 `/nullclaw-data` 路径。`JUNCLAW_*` 环境变量优先于 `NULLCLAW_*`；当 `~/.junclaw` 不存在时会回退使用已有 `~/.nullclaw`（不会自动迁移或删除 `~/.nullclaw`）。
+从 [junclaw Releases](https://github.com/wray-lee/junclaw/releases/latest) 下载对应平台的资产。安装后的二进制名为 `junclaw`。为保持向后兼容，Docker 镜像仍保留 `/usr/local/bin/nullclaw` 软链和 `/nullclaw-data` 路径。`JUNCLAW_*` 环境变量优先于 `NULLCLAW_*`；当 `~/.junclaw` 不存在时会回退使用已有 `~/.nullclaw`（不会自动迁移或删除 `~/.nullclaw`）。
+
+发布资产（最新：`v1.1.2`，2026-10-28）：
+
+| 平台 | 发布资产 |
+|---|---|
+| Linux x86_64 / aarch64 / riscv64 | `junclaw-linux-x86_64.bin`、`junclaw-linux-aarch64.bin`、`junclaw-linux-riscv64.bin` |
+| Linux arm32（glibc / musl） | `junclaw-linux-arm32-gnu.bin`、`junclaw-linux-arm32-musl.bin` |
+| macOS aarch64 / x86_64 | `junclaw-macos-aarch64.bin`、`junclaw-macos-x86_64.bin` |
+| Windows x86_64 / aarch64 | `junclaw-windows-x86_64.zip` / `junclaw-windows-x86_64.exe`、`junclaw-windows-aarch64.zip` / `junclaw-windows-aarch64.exe`（含 `junclaw.exe`） |
+| Android aarch64 / armv7 / x86_64 | `junclaw-android-aarch64.bin`、`junclaw-android-armv7.bin`、`junclaw-android-x86_64.bin` |
+| 源码 | `junclaw-source-v1.1.2.tar.gz` |
+
+> **上游生态：** [nullhub](https://github.com/nullclaw/nullhub) 是安装和管理上游 NullClaw 的界面（beta），仅安装上游 nullclaw，不是本 fork。
 
 ```bash
 # Linux x86_64；macOS 用 junclaw-macos-aarch64.bin 或 junclaw-macos-x86_64.bin
@@ -153,9 +166,29 @@ JUNCLAW_IMAGE=ghcr.io/wray-lee/junclaw:v1.1.2 docker compose --profile gateway p
 JUNCLAW_IMAGE=ghcr.io/wray-lee/junclaw:v1.1.2 docker compose --profile gateway up -d gateway
 ```
 
+#### Makefile 快捷命令
+
+用 Makefile 包装的 Docker Compose 在本地构建并运行：
+
+```bash
+make build
+make config
+make config CONFIG_ARGS="--provider openrouter"
+make up
+make up JUNCLAW_PORT=8080
+make up JUNCLAW_BIND=0.0.0.0
+make logs
+make down
+make shell
+```
+
+`make config` 在 agent 容器内运行 `junclaw onboard --interactive`（改名前为 `nullclaw onboard --interactive`）。Compose gateway 默认 `JUNCLAW_PORT=3210`、`JUNCLAW_BIND=127.0.0.1`（容器内绑定 `0.0.0.0`，宿主机发布到回环地址）；`NULLCLAW_PORT`、`NULLCLAW_BIND` 作为旧 `NULLCLAW_*` 名称的向后兼容别名仍可用。
+
+> **安全提醒：** `CONFIG_ARGS` 只传非机密参数。不要把 API key 或 token 放进 `CONFIG_ARGS`，命令行参数可能出现在 shell 历史和进程列表里。仅在可信网络且已配置配对、webhook secret、allowlist 和宿主机防火墙时，才设置 `JUNCLAW_BIND=0.0.0.0`（或兼容写法 `NULLCLAW_BIND=0.0.0.0`）。
+
 ### full-dsh 镜像（可选）
 
-本分叉还提供一个内置 [dsh](https://github.com/deepseek-ai/deepseek-harness) sidecar harness 的完整镜像，`junclaw` 二进制与精简镜像相同：
+本分叉还提供一个内置 [dsh](https://github.com/deepseek-ai/deepseek-harness) sidecar harness 的完整镜像，`junclaw` 二进制与精简镜像相同。`full-dsh` target 基于 `node:26-slim`，镜像内置 Node.js 运行时为 Node 26；sidecar 在本地单独从源码构建时需要 Node 22+：
 
 ```bash
 docker pull ghcr.io/wray-lee/junclaw:full-dsh
