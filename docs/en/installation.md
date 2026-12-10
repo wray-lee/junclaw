@@ -84,18 +84,30 @@ The bundled starter config already uses the current schema (`agents.defaults.mod
 A named volume keeps the ownership it was first populated with. If yours was created by an image where `/nullclaw-data` was owned by root, the container still fails with `AccessDenied` after the image is fixed. Repair it once, as root:
 
 ```bash
-docker run --rm -u 0 -v nullclaw-data:/nullclaw-data \
+docker run --rm -u 0 -v junclaw-data:/nullclaw-data \
   --entrypoint sh ghcr.io/wray-lee/junclaw:v1.1.2 \
   -c 'chown -R 65534:65534 /nullclaw-data'
 ```
 
 Bind mounts are not covered by that command: they carry the host directory's ownership, so the directory you mount must be writable by uid `65534`.
 
+### Migrating from the `nullclaw-data` volume
+
+The examples on this page used to name the volume `nullclaw-data`; they now use `junclaw-data`. The path inside the container is still `/nullclaw-data`. Docker cannot rename a volume, so copy the old one into the new name once, as root:
+
+```bash
+docker run --rm -u 0 -v nullclaw-data:/from -v junclaw-data:/to \
+  --entrypoint sh ghcr.io/wray-lee/junclaw:v1.1.2 \
+  -c 'cp -a /from/. /to/ && chown -R 65534:65534 /to'
+```
+
+The copy leaves `nullclaw-data` untouched; remove it with `docker volume rm nullclaw-data` after the new volume works. Docker Compose prefixes volume names with the project name (the directory name by default), so for the repository `docker-compose.yml` the names are `<project>_nullclaw-data` and `<project>_junclaw-data`; `docker volume ls` shows them. Run the copy before `docker compose up` so the gateway starts on the copied data.
+
 ### Quick one-off commands
 
 ```bash
 docker run --rm -it \
-  -v nullclaw-data:/nullclaw-data \
+  -v junclaw-data:/nullclaw-data \
   ghcr.io/wray-lee/junclaw:v1.1.2 status
 ```
 
@@ -103,7 +115,7 @@ Initialize config interactively:
 
 ```bash
 docker run --rm -it \
-  -v nullclaw-data:/nullclaw-data \
+  -v junclaw-data:/nullclaw-data \
   ghcr.io/wray-lee/junclaw:v1.1.2 onboard --interactive
 ```
 
@@ -111,7 +123,7 @@ Run the interactive agent:
 
 ```bash
 docker run --rm -it \
-  -v nullclaw-data:/nullclaw-data \
+  -v junclaw-data:/nullclaw-data \
   ghcr.io/wray-lee/junclaw:v1.1.2 agent
 ```
 
@@ -120,7 +132,7 @@ Run the HTTP gateway:
 ```bash
 docker run --rm -it \
   -p 127.0.0.1:3000:3000 \
-  -v nullclaw-data:/nullclaw-data \
+  -v junclaw-data:/nullclaw-data \
   ghcr.io/wray-lee/junclaw:v1.1.2
 ```
 

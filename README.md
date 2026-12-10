@@ -73,12 +73,12 @@ The [installation guide](docs/en/installation.md#option-1-release-binary-junclaw
 
 ### Docker
 
-All published images are `linux/amd64` only, published under `ghcr.io/wray-lee/junclaw`. Data persists in the `/nullclaw-data` directory (`/junclaw-data` is an alias), and the image keeps a `/usr/local/bin/nullclaw` symlink for compatibility.
+All published images are `linux/amd64` only, published under `ghcr.io/wray-lee/junclaw`. Data persists in the `/nullclaw-data` directory (`/junclaw-data` is an alias), and the image keeps a `/usr/local/bin/nullclaw` symlink for compatibility. If you used the older `nullclaw-data` volume name, see [migrating the volume](docs/en/installation.md#migrating-from-the-nullclaw-data-volume).
 
 ```bash
 docker pull ghcr.io/wray-lee/junclaw:v1.1.2
-docker run --rm -it -v nullclaw-data:/nullclaw-data ghcr.io/wray-lee/junclaw:v1.1.2 status
-docker run --rm -it -p 127.0.0.1:3000:3000 -v nullclaw-data:/nullclaw-data ghcr.io/wray-lee/junclaw:v1.1.2
+docker run --rm -it -v junclaw-data:/nullclaw-data ghcr.io/wray-lee/junclaw:v1.1.2 status
+docker run --rm -it -p 127.0.0.1:3000:3000 -v junclaw-data:/nullclaw-data ghcr.io/wray-lee/junclaw:v1.1.2
 ```
 
 The [installation guide](docs/en/installation.md) covers Docker Compose and the Makefile workflow.

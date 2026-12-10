@@ -24,7 +24,7 @@ services:
         mkdir -p /nullclaw-data/workspace
         chown -R "$$JUNCLAW_UID:$$JUNCLAW_GID" /nullclaw-data
     volumes:
-      - nullclaw-data:/nullclaw-data
+      - junclaw-data:/nullclaw-data
       - ./workspace:/nullclaw-data/workspace
     restart: "no"
 
@@ -43,7 +43,7 @@ services:
       - path: .env
         required: false
     volumes:
-      - nullclaw-data:/nullclaw-data
+      - junclaw-data:/nullclaw-data
       - ./workspace:/nullclaw-data/workspace
     restart: unless-stopped
 
@@ -62,7 +62,7 @@ services:
       - path: .env
         required: false
     volumes:
-      - nullclaw-data:/nullclaw-data
+      - junclaw-data:/nullclaw-data
       - ./workspace:/nullclaw-data/workspace
     restart: unless-stopped
     healthcheck:
@@ -72,4 +72,4 @@ services:
       retries: 3
 
 volumes:
-  nullclaw-data:
+  junclaw-data:

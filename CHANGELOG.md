@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Docs and compose: renamed the example Docker volume from `nullclaw-data` to `junclaw-data` (the in-container path stays `/nullclaw-data`) and documented a one-time copy from the old volume in `docs/en/installation.md` and `docs/zh/installation.md`.
+
 - Docs: restructured `README.md` into a shorter top-level overview, added `README.zh-CN.md` with the same structure, moved long reference material into `docs/en/` and `docs/zh/`, replaced `junclaw.png` with an AI-generated icon, and removed the unreferenced `assets/junclaw.svg` and `nullclaw.png`.
 
 - Renamed the binary/CLI from `nullclaw` to `junclaw`, with `JUNCLAW_*` environment variables and `~/.junclaw` taking precedence over the legacy `NULLCLAW_*` variables and an existing `~/.nullclaw` fallback (no auto-migration or deletion of `~/.nullclaw`); Docker images keep the `/usr/local/bin/nullclaw` symlink and `/nullclaw-data` path for backward compatibility.

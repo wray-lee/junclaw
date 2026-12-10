@@ -73,12 +73,12 @@ Windows: 从发布页面下载 `junclaw-windows-x86_64.zip`，解压后运行包
 
 ### Docker 容器
 
-全部已发布镜像仅支持 `linux/amd64`，发布于 `ghcr.io/wray-lee/junclaw`。数据保存在 `/nullclaw-data` 目录（`/junclaw-data` 为别名），镜像保留 `/usr/local/bin/nullclaw` symlink 以兼容旧部署。
+全部已发布镜像仅支持 `linux/amd64`，发布于 `ghcr.io/wray-lee/junclaw`。数据保存在 `/nullclaw-data` 目录（`/junclaw-data` 为别名），镜像保留 `/usr/local/bin/nullclaw` symlink 以兼容旧部署。如果之前使用旧卷名 `nullclaw-data`，见[数据卷迁移](docs/zh/installation.md#从-nullclaw-data-数据卷迁移)。
 
 ```bash
 docker pull ghcr.io/wray-lee/junclaw:v1.1.2
-docker run --rm -it -v nullclaw-data:/nullclaw-data ghcr.io/wray-lee/junclaw:v1.1.2 status
-docker run --rm -it -p 127.0.0.1:3000:3000 -v nullclaw-data:/nullclaw-data ghcr.io/wray-lee/junclaw:v1.1.2
+docker run --rm -it -v junclaw-data:/nullclaw-data ghcr.io/wray-lee/junclaw:v1.1.2 status
+docker run --rm -it -p 127.0.0.1:3000:3000 -v junclaw-data:/nullclaw-data ghcr.io/wray-lee/junclaw:v1.1.2
 ```
 
 [安装指南](docs/zh/installation.md)说明了 Docker Compose 与 Makefile 用法。

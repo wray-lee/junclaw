@@ -86,7 +86,7 @@ Docker 镜像（`ghcr.io/wray-lee/junclaw`，仅 `linux/amd64`）：
 
 ```bash
 docker pull ghcr.io/wray-lee/junclaw:v1.1.2
-docker run --rm -it -v nullclaw-data:/nullclaw-data ghcr.io/wray-lee/junclaw:v1.1.2 status
+docker run --rm -it -v junclaw-data:/nullclaw-data ghcr.io/wray-lee/junclaw:v1.1.2 status
 ```
 
 ### 源码构建
