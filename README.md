@@ -1,115 +1,79 @@
-<p align="center">
-  <img src="junclaw.png" alt="junclaw" width="200" />
-</p>
+<p align="center"><img src="junclaw.png" alt="junclaw" width="200" /></p>
 
-<h1 align="center">Junclaw</h1>
+<h1 align="center">junclaw</h1>
 
-<p align="center">
-  <strong>Null overhead. Null compromise. 100% Zig. 100% Agnostic.</strong><br>
-  <strong>~6 MB static binary. A few MB of RAM idle. Runs on anything with a CPU.</strong><br>
-  <strong>v1.1.2 · <a href="https://github.com/wray-lee/junclaw/releases/latest">latest release</a></strong>
-</p>
+<p align="center">Static Zig AI assistant runtime with pluggable agent engines, channels, memory, and browser images.</p>
 
 <p align="center">
   <a href="https://github.com/wray-lee/junclaw/actions/workflows/ci.yml"><img src="https://github.com/wray-lee/junclaw/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/wray-lee/junclaw/releases/latest"><img src="https://img.shields.io/github/v/release/wray-lee/junclaw?label=release" alt="Latest release" /></a>
+  <a href="https://github.com/wray-lee/junclaw/releases/latest"><img src="https://img.shields.io/github/v/release/wray-lee/junclaw?label=release" alt="Release" /></a>
   <a href="docs/en/README.md"><img src="https://img.shields.io/badge/docs-junclaw-informational" alt="Documentation" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT (code)" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
 </p>
 
-The smallest fully autonomous AI assistant infrastructure — a static Zig binary that fits on any $5 board, boots in milliseconds, and requires nothing but libc. The default binary is 100% Zig with no runtime; the full-dsh and browser images add Node 22, Firefox/geckodriver or Lightpanda.
+<p align="center">English | <a href="README.zh-CN.md">简体中文</a></p>
 
-Docs: [English](docs/en/README.md) · [中文](docs/zh/README.md) · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/wray-lee/junclaw/issues) · [Discord (upstream community)](https://discord.gg/Bfmdua22Ud)
+<p align="center">
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#agent-engines">Agent Engines</a> ·
+  <a href="#docker-images">Docker Images</a> ·
+  <a href="#documentation">Documentation</a> ·
+  <a href="#security">Security</a>
+</p>
 
-```
-~6 MB binary · 9,000+ tests · 50+ providers · 20+ channels · Pluggable everything
-```
+<p align="center">~6 MB static binary (linux-x86_64) · 9,000+ tests · 50+ providers · 20+ channels · Zig 0.16.0</p>
 
-> **Personal fork.** `junclaw` is a personal hard fork of
-> [nullclaw/nullclaw](https://github.com/nullclaw/nullclaw), maintained by
-> [@wray-lee](https://github.com/wray-lee). It tracks upstream by **merge**
-> (never rebase). Upstream-compatible fixes are queued for upstream; existing
-> upstream PRs are tracked in
-> [nullclaw/nullclaw#1066](https://github.com/nullclaw/nullclaw/issues/1066).
-> Fork-only work (the dsh harness, browser images) lives here — report junclaw
-> bugs at [wray-lee/junclaw/issues](https://github.com/wray-lee/junclaw/issues).
-> Code is MIT licensed with the original copyright retained; the binary name,
-> config directory (`~/.nullclaw`), `NULLCLAW_*` environment variables and the
-> Zig package name are intentionally unchanged for compatibility.
->
-> The icon is original fan art of Junko (Touhou Project, (c) Team Shanghai
-> Alice), drawn for this project; a non-commercial fan work (commercial reuse of
-> the icon is not granted).
+## Why junclaw
 
-## What junclaw adds
+junclaw ships one static binary with no runtime dependency beyond libc. The v1.1.2 `junclaw-linux-x86_64.bin` release asset is 6.08 MB. junclaw used about 2-3 MB RSS at idle in container measurements, and a single dsh turn peaked at about 288 MB. Startup takes milliseconds because there is no interpreter or framework layer to initialize.
 
-junclaw adds an agent-engine layer (1.0.0) and browser-ready images (1.1.0) on top of upstream nullclaw. The binary name and config format are unchanged, so existing upstream configs keep working. Per-version history: [CHANGELOG.md](CHANGELOG.md).
+Every core subsystem sits behind a vtable interface, so we can swap an implementation by changing configuration instead of forking call sites. junclaw combines several agent engines behind one harness port, ships browser image variants for Firefox WebDriver and Lightpanda, and keeps configuration and environment handling compatible with upstream `nullclaw` deployments.
 
-### Agent engines
+Full benchmark data lives in [docs/en/architecture.md](docs/en/architecture.md#benchmark-snapshot).
 
-`agent.harness` selects the engine that runs a turn ([configuration docs](docs/en/configuration.md#agentharness)):
+## Features
 
-| Value | Engine |
+| Area | What junclaw ships |
 |---|---|
-| `dsh` (default) | In-process Zig port of the [dsh](https://github.com/deepseek-ai/deepseek-harness) agent loop: JSONL session log, compaction, `/goal`, `/plan`, approvals, live streaming and reasoning display, junclaw tools bridged in, junclaw security policy enforced on its file and shell tools. `dsh-native` is accepted as an alias. |
-| `native` | The original upstream `Agent.turn` engine, unchanged. Set `"harness": "native"` to go back. |
-| `dsh-sidecar` | The real dsh run as a Node child process behind the same interface. Needs a `-Dharness_dsh=true` build and the full image. |
-| `freehand` | Opt-in minimal engine adapted from [Microsoft FreeHand](https://github.com/microsoft/FreeHand): a small prompt, one policy-governed `bash` tool, a per-turn usage/cost meter, and a model-editable JSON transcript. `dsh` remains the default. |
+| Binary and footprint | A single static binary of about 6 MB on linux-x86_64, a few MB of RSS at idle, and millisecond startup. |
+| Agent engines | Four engines behind one port: `dsh` (default), `native`, `dsh-sidecar`, and opt-in `freehand`, with the `/harness` command for runtime switching. |
+| Providers | 50+ providers, including OpenAI-compatible custom endpoints, so any compatible API can be configured as a provider. |
+| Channels | 20+ channels, including CLI, Telegram, Discord, Slack, Signal, Matrix, WhatsApp, Web, and webhook transports. |
+| Memory | 10 memory engines with SQLite FTS5 keyword search and vector search combined in one hybrid retrieval path. |
+| Tools and browser | 35+ tools, MCP support, a Firefox ESR WebDriver `browser` tool, and Lightpanda 1.0.7 over MCP in dedicated images. |
+| Security | 6-digit one-time pairing codes, Landlock, Firejail, Bubblewrap, and Docker sandbox backends, ChaCha20-Poly1305 secret encryption, and an SSRF-filtering proxy for browser traffic. |
+| Portability | Linux, macOS, Windows, Android, RISC-V, and WASM builds from one codebase. |
 
-Upgrading from an earlier fork build: configs that set `"harness": "dsh"` meant the sidecar and must now say `"dsh-sidecar"`. Existing chats are seeded from the stored history the first time the new engine opens them.
+## Quick Start
 
-### Browser images
+### Release Binary
 
-The default image stays slim. Three variants add browser automation:
+Download the release binary for your platform from the [latest release](https://github.com/wray-lee/junclaw/releases/latest), install it as `/usr/local/bin/junclaw`, and run `junclaw --version` to verify the install.
 
-- `main-lightpanda` — Lightpanda over MCP, lightest.
-- `main-browser` — Firefox ESR + geckodriver, W3C WebDriver backend, `browser` tool.
-- `full-dsh-browser` — `full-dsh` plus Firefox.
-
-Choosing between them, configuration and the security model: [docs/en/browser.md](docs/en/browser.md).
-
-## Install junclaw
-
-Release binaries: [github.com/wray-lee/junclaw/releases](https://github.com/wray-lee/junclaw/releases/latest) (latest: `v1.1.2`, 2026-10-28). The installed binary is still named `nullclaw`.
-
-| Platform | Release asset |
-|---|---|
-| Linux x86_64 / aarch64 / riscv64 | `junclaw-linux-x86_64.bin`, `junclaw-linux-aarch64.bin`, `junclaw-linux-riscv64.bin` |
-| Linux arm32 (glibc / musl) | `junclaw-linux-arm32-gnu.bin`, `junclaw-linux-arm32-musl.bin` |
-| macOS aarch64 / x86_64 | `junclaw-macos-aarch64.bin`, `junclaw-macos-x86_64.bin` |
-| Windows x86_64 / aarch64 | `junclaw-windows-x86_64.zip` / `.exe`, `junclaw-windows-aarch64.zip` / `.exe` (contains `nullclaw.exe`) |
-| Android aarch64 / armv7 / x86_64 | `junclaw-android-aarch64.bin`, `junclaw-android-armv7.bin`, `junclaw-android-x86_64.bin` |
-| Source | `junclaw-source-v1.1.2.tar.gz` |
-
-Linux (x86_64):
+Linux x86_64:
 
 ```bash
-curl -fsSL -o /tmp/nullclaw https://github.com/wray-lee/junclaw/releases/latest/download/junclaw-linux-x86_64.bin
-chmod +x /tmp/nullclaw && sudo mv /tmp/nullclaw /usr/local/bin/nullclaw
-nullclaw --version   # 1.1.2
+curl -fsSL -o /tmp/junclaw https://github.com/wray-lee/junclaw/releases/latest/download/junclaw-linux-x86_64.bin
+chmod +x /tmp/junclaw && sudo mv /tmp/junclaw /usr/local/bin/junclaw
+junclaw --version
 ```
 
-macOS (Apple Silicon; Intel: `junclaw-macos-x86_64.bin`):
+macOS aarch64 (Apple Silicon):
 
 ```bash
-curl -fsSL -o /tmp/nullclaw https://github.com/wray-lee/junclaw/releases/latest/download/junclaw-macos-aarch64.bin
-chmod +x /tmp/nullclaw && sudo mv /tmp/nullclaw /usr/local/bin/nullclaw
-nullclaw --version   # 1.1.2
+curl -fsSL -o /tmp/junclaw https://github.com/wray-lee/junclaw/releases/latest/download/junclaw-macos-aarch64.bin
+chmod +x /tmp/junclaw && sudo mv /tmp/junclaw /usr/local/bin/junclaw
+junclaw --version
 ```
 
-Windows: download `junclaw-windows-x86_64.zip`, extract, and run `nullclaw.exe`.
+Windows: download `junclaw-windows-x86_64.zip` from the release page, extract the archive, and run the included `junclaw` executable.
 
-Docker images ([GHCR](https://github.com/wray-lee/junclaw/pkgs/container/junclaw), `linux/amd64` only):
+The [installation guide](docs/en/installation.md#option-1-release-binary-junclaw-recommended) lists every platform asset. Homebrew is not a junclaw channel: the `nullclaw` formula installs upstream nullclaw, not junclaw.
 
-| Tag | Contents |
-|---|---|
-| `latest`, `v1.1.2`, `main-<sha>` | Slim image: release binary, in-process dsh engine |
-| `full-dsh`, `full-dsh-v1.1.2`, `full-dsh-main-<sha>` | Adds Node 22 and the dsh sidecar (set `"harness": "dsh-sidecar"`) |
-| `main-lightpanda`, `main-lightpanda-<sha>`, `v1.1.2-lightpanda` | Adds Lightpanda over MCP |
-| `main-browser`, `main-browser-<sha>`, `v1.1.2-browser` | Adds Firefox ESR + geckodriver (`browser` tool) |
-| `full-dsh-browser`, `full-dsh-browser-<sha>`, `v1.1.2-full-dsh-browser` | `full-dsh` plus Firefox |
+### Docker
 
-`full-dsh` and `full-dsh-v<version>` are rebuilt by a `full-dsh-v*` git tag (pushed with each release) or a manual `image-full-dsh` run.
+All published images are `linux/amd64` only, published under `ghcr.io/wray-lee/junclaw`. Data persists in the `/nullclaw-data` directory (`/junclaw-data` is an alias), and the image keeps a `/usr/local/bin/nullclaw` symlink for compatibility.
 
 ```bash
 docker pull ghcr.io/wray-lee/junclaw:v1.1.2
@@ -117,982 +81,179 @@ docker run --rm -it -v nullclaw-data:/nullclaw-data ghcr.io/wray-lee/junclaw:v1.
 docker run --rm -it -p 127.0.0.1:3000:3000 -v nullclaw-data:/nullclaw-data ghcr.io/wray-lee/junclaw:v1.1.2
 ```
 
-All images are `linux/amd64` only. On ARM, use the matching release binary or build the image locally.
+The [installation guide](docs/en/installation.md) covers Docker Compose and the Makefile workflow.
 
-### Build from source
+### Build from Source
 
-> **Prerequisite:** use **Zig 0.16.0** (exact version); other versions may fail to build. Verify with `zig version`.
+Building requires **Zig 0.16.0**. Follow the [Zig installation guide](docs/en/zig-installation.md) if `zig version` does not print `0.16.0`.
 
 ```bash
 git clone https://github.com/wray-lee/junclaw.git
 cd junclaw
-zig build -Doptimize=ReleaseSmall                      # in-process dsh engine (default)
-zig build -Doptimize=ReleaseSmall -Dharness_dsh=true   # optional: dsh sidecar (needs Node 22)
-zig build test --summary all
-```
-
-> **Upstream ecosystem:** [nullhub](https://github.com/nullclaw/nullhub) is a UI for installing and managing upstream NullClaw (beta). It installs upstream nullclaw, not this fork.
-
-## Features
-
-- **Impossibly Small:** ~6 MB static binary (ReleaseSmall, x86_64 musl, with the dsh engine) — no runtime, no VM, no framework overhead.
-- **Near-Zero Memory:** ~2–3 MB RSS idle; a few hundred MB during a dsh turn (measured in the container). Runs comfortably on the cheapest ARM SBCs.
-- **Instant Startup:** <2 ms on Apple Silicon, <8 ms on a 0.8 GHz edge core.
-- **True Portability:** Single self-contained binary across ARM, x86, and RISC-V. Drop it anywhere, it just runs.
-- **Feature-Complete:** 50+ providers, 20+ channels, 35+ tools, 10 memory engines, multi-layer sandbox, tunnels, hardware peripherals, MCP, subagents, streaming, voice — the full stack.
-
-## Why junclaw
-
-- **Lean by default:** Zig compiles to a tiny static binary. No allocator overhead, no garbage collector, no runtime.
-- **Secure by design:** pairing, strict sandboxing (landlock, firejail, bubblewrap, docker), explicit allowlists, workspace scoping, encrypted secrets.
-- **Fully swappable:** core systems are vtable interfaces (providers, channels, tools, memory, tunnels, peripherals, observers, runtimes).
-- **No lock-in:** OpenAI-compatible provider support + pluggable custom endpoints.
-
-## Benchmark Snapshot
-
-Comparison figures from a local machine benchmark (macOS arm64, Feb 2026), normalized for 0.8 GHz edge hardware. The Junclaw column uses the v1.1.0 release: binary size from the release asset, tests and source files from the tree, memory from the linux/amd64 container measurements (idle gateway / peak during a dsh turn) in [docs/en/installation.md](docs/en/installation.md).
-
-| | [OpenClaw](https://github.com/openclaw/openclaw) | [NanoBot](https://github.com/HKUDS/nanobot) | [PicoClaw](https://github.com/sipeed/picoclaw) | [ZeroClaw](https://github.com/zeroclaw-labs/zeroclaw) | **[🦞 Junclaw](https://github.com/wray-lee/junclaw)** |
-|---|---|---|---|---|---|
-| **Language** | TypeScript | Python | Go | Rust | **Zig** |
-| **RAM** | > 1 GB | > 100 MB | < 10 MB | < 5 MB | **~2–3 MB idle / ~288 MB peak** |
-| **Startup (0.8 GHz)** | > 500 s | > 30 s | < 1 s | < 10 ms | **few ms** |
-| **Binary Size** | ~28 MB (dist) | N/A (Scripts) | ~8 MB | ~8.8 MB | **~6 MB** |
-| **Tests** | — | — | — | 1,017 | **9,000+** |
-| **Source Files** | ~400+ | — | — | ~120 | **~370** |
-| **Cost** | Mac Mini $599 | Linux SBC ~$50 | Linux Board $10 | Any $10 hardware | **Any $5 hardware** |
-
-> Measured with `/usr/bin/time -l` on ReleaseSmall builds for the compared projects. The default Junclaw build is a static binary with zero runtime dependencies.
-
-Reproduce locally:
-
-```bash
 zig build -Doptimize=ReleaseSmall
-ls -lh zig-out/bin/nullclaw
-
-/usr/bin/time -l zig-out/bin/nullclaw --help
-/usr/bin/time -l zig-out/bin/nullclaw status
-```
-
-## Documentation
-
-Start here if you want the shortest path to install, configure, operate, or extend nullclaw.
-
-Localized documentation lives under `docs/en/` and `docs/zh/`. Use the links below to jump straight to the page you need.
-
-| Need | English | 中文 |
-|---|---|---|
-| Start here | [`docs/en/README.md`](docs/en/README.md) | [`docs/zh/README.md`](docs/zh/README.md) |
-| Install | [`docs/en/installation.md`](docs/en/installation.md) | [`docs/zh/installation.md`](docs/zh/installation.md) |
-| Install Zig | [`docs/en/zig-installation.md`](docs/en/zig-installation.md) | [`docs/zh/zig-installation.md`](docs/zh/zig-installation.md) |
-| Configure | [`docs/en/configuration.md`](docs/en/configuration.md) | [`docs/zh/configuration.md`](docs/zh/configuration.md) |
-| Browser (Firefox/WebDriver + Lightpanda) | [`docs/en/browser.md`](docs/en/browser.md) | [`docs/zh/browser.md`](docs/zh/browser.md) |
-| Commands | [`docs/en/commands.md`](docs/en/commands.md) | [`docs/zh/commands.md`](docs/zh/commands.md) |
-| Development | [`docs/en/development.md`](docs/en/development.md) | [`docs/zh/development.md`](docs/zh/development.md) |
-| Operations | [`docs/en/usage.md`](docs/en/usage.md) | [`docs/zh/usage.md`](docs/zh/usage.md) |
-| Architecture | [`docs/en/architecture.md`](docs/en/architecture.md) | [`docs/zh/architecture.md`](docs/zh/architecture.md) |
-| Security | [`docs/en/security.md`](docs/en/security.md) | [`docs/zh/security.md`](docs/zh/security.md) |
-| Gateway API | [`docs/en/gateway-api.md`](docs/en/gateway-api.md) | [`docs/zh/gateway-api.md`](docs/zh/gateway-api.md) |
-
-- Specialized guides: [`CONTRIBUTING.md`](CONTRIBUTING.md), [`SECURITY.md`](SECURITY.md), [`SIGNAL.md`](SIGNAL.md)
-
-## Choose Your Path
-
-| Goal | Open this first | Then go to |
-|---|---|---|
-| First run in English | [`docs/en/README.md`](docs/en/README.md) | [`docs/en/installation.md`](docs/en/installation.md) → [`docs/en/configuration.md`](docs/en/configuration.md) → [`docs/en/usage.md`](docs/en/usage.md) |
-| Chinese Quick Start (中文快速上手) | [`docs/zh/README.md`](docs/zh/README.md) | [`docs/zh/installation.md`](docs/zh/installation.md) → [`docs/zh/configuration.md`](docs/zh/configuration.md) → [`docs/zh/usage.md`](docs/zh/usage.md) |
-| Find the right CLI command | [`docs/en/commands.md`](docs/en/commands.md) / [`docs/zh/commands.md`](docs/zh/commands.md) | `nullclaw help` → task-specific subcommand page |
-| Contribute code or docs | [`CONTRIBUTING.md`](CONTRIBUTING.md) | [`docs/en/development.md`](docs/en/development.md) / [`docs/zh/development.md`](docs/zh/development.md) → relevant architecture page |
-| Operate or secure a deployment | [`docs/en/usage.md`](docs/en/usage.md) / [`docs/zh/usage.md`](docs/zh/usage.md) | [`docs/en/security.md`](docs/en/security.md) / [`docs/zh/security.md`](docs/zh/security.md) → Gateway API |
-
-## After This README
-
-- New here: jump to [`docs/en/README.md`](docs/en/README.md) or [`docs/zh/README.md`](docs/zh/README.md) and follow the guided reading order.
-- Want commands fast: open [`docs/en/commands.md`](docs/en/commands.md) or [`docs/zh/commands.md`](docs/zh/commands.md).
-- Want to submit a PR: start with [`CONTRIBUTING.md`](CONTRIBUTING.md), then read [`docs/en/development.md`](docs/en/development.md) or [`docs/zh/development.md`](docs/zh/development.md).
-
-## Quick Start
-
-### 1) Homebrew (upstream nullclaw only)
-
-Homebrew's `nullclaw` formula installs upstream nullclaw, not junclaw. For junclaw, use the [release assets](#install-junclaw) above.
-
-```bash
-brew install nullclaw
-nullclaw --help
-```
-
-### 2) Build from source
-
-> **Prerequisite:** use **Zig 0.16.0** (exact version).
-> Other Zig versions are currently unsupported and may fail to build.
-> Verify before building: `zig version` should print `0.16.0`.
-> Debian users who need Zig first can follow [`docs/en/zig-installation.md`](docs/en/zig-installation.md).
-
-```bash
-git clone https://github.com/wray-lee/junclaw.git
-cd junclaw
-zig build -Doptimize=ReleaseSmall   # in-process dsh engine (default)
+zig build -Doptimize=ReleaseSmall -Dharness_dsh=true
 zig build test --summary all
 ```
 
-Make `nullclaw` available on `PATH`:
+The default build produces `zig-out/bin/junclaw`. The `-Dharness_dsh=true` build adds the `dsh-sidecar` engine and requires Node at runtime.
 
-macOS/Linux (zsh/bash):
+### First Run
 
-```bash
-zig build -Doptimize=ReleaseSmall -p "$HOME/.local"
-echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
-# or ~/.bashrc
-```
-
-Windows (PowerShell):
-
-```powershell
-zig build -Doptimize=ReleaseSmall -p "$HOME\.local"
-
-$bin = "$HOME\.local\bin"
-$user_path = [Environment]::GetEnvironmentVariable("Path", "User")
-if (-not ($user_path -split ";" | Where-Object { $_ -eq $bin })) {
-  [Environment]::SetEnvironmentVariable("Path", "$user_path;$bin", "User")
-}
-$env:Path = "$env:Path;$bin"
-```
-
-Then:
+We create a minimal configuration with the onboarding command, then send a first message:
 
 ```bash
-nullclaw --help
+junclaw onboard --api-key test-key --provider openrouter
+junclaw onboard --interactive
+junclaw agent -m "Hello"
+junclaw gateway
+junclaw status
+junclaw doctor
 ```
 
-### 3) Run with Docker Compose
-
-The published image is the shortest path:
-
-```bash
-docker run --rm -it -v nullclaw-data:/nullclaw-data ghcr.io/wray-lee/junclaw:v1.1.2 status
-docker run --rm -it -p 127.0.0.1:3000:3000 -v nullclaw-data:/nullclaw-data ghcr.io/wray-lee/junclaw:v1.1.2
-```
-
-Or build the image locally with the Makefile wrapper around Docker Compose:
-
-```bash
-make build
-make config
-make up
-```
-
-`make config` runs `nullclaw onboard --interactive` inside the agent container.
-Pass only non-secret flags through `CONFIG_ARGS`:
-
-```bash
-make config CONFIG_ARGS="--provider openrouter"
-```
-
-Avoid putting API keys or bot tokens in `CONFIG_ARGS`; command-line arguments
-can be exposed through shell history and process listings.
-
-The compose gateway defaults to `NULLCLAW_PORT=3210`, binds inside the
-container on `0.0.0.0`, and publishes to localhost on the host:
-
-```bash
-curl http://127.0.0.1:3210/health
-```
-
-Override the port or host bind address when needed:
-
-```bash
-make up NULLCLAW_PORT=8080
-make up NULLCLAW_BIND=0.0.0.0
-```
-
-Operational shortcuts:
-
-```bash
-make logs
-make down
-make shell
-```
-
-Only set `NULLCLAW_BIND=0.0.0.0` on trusted networks with pairing, webhook
-secrets, allowlists, and host firewall rules configured.
-
-### 4) Common commands
-
-```bash
-
-# Quick setup
-nullclaw onboard --api-key sk-... --provider openrouter
-
-# Or interactive wizard
-nullclaw onboard --interactive
-
-# Chat
-nullclaw agent -m "Hello, nullclaw!"
-
-# Interactive mode
-nullclaw agent
-
-# Start gateway runtime (gateway + all configured channels/accounts + heartbeat + scheduler)
-nullclaw gateway                # default: 127.0.0.1:3000
-nullclaw gateway --port 8080    # custom port
-
-# Check status
-nullclaw status
-
-# Run system diagnostics
-nullclaw doctor
-
-# Check channel health
-nullclaw channel status
-
-# Start specific channels
-nullclaw channel start telegram
-nullclaw channel start discord
-nullclaw channel start signal
-
-# Manage background service
-# Linux supports systemd user services and OpenRC
-nullclaw service install
-nullclaw service status
-
-# Optional secret injection hook for service mode:
-# if ~/.nullclaw/service-env is executable, the installed service launcher runs it
-# before starting `nullclaw gateway` (for example via dotenvx or sops)
-
-# Migrate memory from OpenClaw
-nullclaw migrate openclaw --dry-run
-nullclaw migrate openclaw
-```
-
-## Edge MVP (Hybrid Host + WASM Logic)
-
-If you want edge deployment (Cloudflare Worker) with Telegram + OpenAI while keeping agent policy in WASM, see:
-
-`examples/edge/cloudflare-worker/`
-
-This pattern keeps networking/secrets in the edge host and lets you swap/update logic by replacing a tiny Zig WASM module.
+The [commands reference](docs/en/commands.md) documents every command, the OpenClaw migration flow, and the upgrade notes for builds at or before 1.1.0.
 
 ## Architecture
 
-Every subsystem is a **vtable interface** — swap implementations with a config change, zero code changes.
+Channels feed the gateway, the gateway feeds the agent and harness port, and the port calls providers, memory, tools, and the security policy layer.
 
-| Subsystem | Interface | Ships with | Extend |
-|-----------|-----------|------------|--------|
-| **AI Models** | `Provider` | 50+ providers (OpenRouter, Anthropic, OpenAI, Azure OpenAI, Gemini, Vertex AI, Ollama, Venice, NEAR AI Cloud, Atlas Cloud, Evolink, Eden AI, Cheaper Inference, Groq, Mistral, xAI, DeepSeek, Together, Fireworks, Perplexity, Cohere, Bedrock, and many OpenAI-compatible endpoints) | `custom:https://your-api.com` — any OpenAI-compatible API |
-| **Channels** | `Channel` | CLI, Telegram, Signal, Discord, Slack, iMessage, Matrix, WhatsApp, Webhook, IRC, Lark/Feishu, OneBot, Line, DingTalk, Email, Nostr, QQ, MaixCam, Mattermost, Teams, WeCom, WeChat, Max | Any messaging API |
-| **Memory** | `Memory` | SQLite with hybrid search (FTS5 + vector cosine similarity), Markdown, ClickHouse, PostgreSQL, Redis, LanceDB, Lucid, LRU, API | Any persistence backend |
-| **Tools** | `Tool` | shell, file_read, file_write, file_edit, file_edit_hashed, file_read_hashed, file_append, memory_store, memory_recall, memory_forget, memory_list, browser, browser_open, screenshot, composio, http_request, web_fetch, web_search, delegate, schedule, hardware_info, hardware_memory, pushover, message, spawn, git, image, i2c, spi, and more | Any capability |
-| **Observability** | `Observer` | Noop, Log, File, Multi | Prometheus, OTel |
-| **Runtime** | `RuntimeAdapter` | Native, Docker (sandboxed), WASM (wasmtime) | Any runtime |
-| **Security** | `Sandbox` | Landlock, Firejail, Bubblewrap, Docker, auto-detect | Any sandbox backend |
-| **Identity** | `IdentityConfig` | OpenClaw (markdown), AIEOS v1.1 (JSON) | Any identity format |
-| **Tunnel** | `Tunnel` | None, Cloudflare, Tailscale, ngrok, Custom | Any tunnel binary |
-| **Heartbeat** | Engine | HEARTBEAT.md periodic tasks | — |
-| **Skills** | Loader | TOML/JSON manifests or YAML frontmatter in `SKILL.md` | Community skill packs |
-| **Peripherals** | `Peripheral` | Serial, Arduino, Raspberry Pi GPIO, STM32/Nucleo | Any hardware interface |
-| **Cron** | Scheduler | Cron expressions + one-shot timers with JSON persistence | — |
-
-### Memory System
-
-All custom, zero external dependencies for the core path:
-
-| Layer | Implementation |
-|-------|---------------|
-| **Vector DB** | Embeddings stored as BLOB in SQLite, cosine similarity search |
-| **Keyword Search** | FTS5 virtual tables with BM25 scoring |
-| **Hybrid Merge** | Weighted merge (configurable vector/keyword weights) |
-| **Embeddings** | `EmbeddingProvider` vtable — OpenAI, custom URL, or noop |
-| **Hygiene** | Automatic archival + purge of stale memories |
-| **Snapshots** | Export/import full memory state for migration |
-| **Engines** | SQLite (default), Markdown, ClickHouse, PostgreSQL, Redis, LanceDB, Lucid, LRU, API, None |
-
-```json
-{
-  "memory": {
-    "backend": "sqlite",
-    "auto_save": true,
-    "embedding_provider": "openai",
-    "vector_weight": 0.7,
-    "keyword_weight": 0.3,
-    "hygiene_enabled": true,
-    "snapshot_enabled": false
-  }
-}
+```mermaid
+flowchart LR
+    A["Channels: CLI, Telegram, Discord, Slack, Web, 20+"]
+    B["Gateway: HTTP, pairing, webhooks, A2A"]
+    C["Agent and harness port: dsh, native, dsh-sidecar, freehand"]
+    D["Providers: 50+ LLM APIs"]
+    E["Memory: SQLite FTS5 and vector, 10 engines"]
+    F["Tools: 35+ tools, MCP, browser"]
+    G["Security: policy, sandbox, secrets"]
+    A --> B
+    B --> C
+    C --> D
+    C --> E
+    C --> F
+    C --> G
 ```
 
-## Security
+Each subsystem is a vtable interface. We implemented channels, providers, tools, memory backends, tunnels, sandboxes, observers, and runtimes against those interfaces, so an operator replaces an implementation through configuration. The [architecture guide](docs/en/architecture.md) lists every subsystem, the memory stack, and the Edge MVP WASM pattern. The [development guide](docs/en/development.md) covers the source layout, project statistics, channel flow coverage, and versioning rules.
 
-nullclaw enforces security at **every layer**.
+## Agent Engines
 
-| # | Item | Status | How |
-|---|------|--------|-----|
-| 1 | **Gateway not publicly exposed** | Done | Binds `127.0.0.1` by default. Refuses `0.0.0.0` without tunnel or explicit `allow_public_bind`. |
-| 2 | **Pairing required** | Done | 6-digit one-time code on startup. Exchange via `POST /pair` for bearer token. |
-| 3 | **Filesystem scoped** | Done | `workspace_only = true` by default. Null byte injection blocked. Symlink escape detection. |
-| 4 | **Access via tunnel only** | Done | Gateway refuses public bind without active tunnel. Supports Tailscale, Cloudflare, ngrok, or custom. |
-| 5 | **Sandbox isolation** | Done | Auto-detects best backend: Landlock, Firejail, Bubblewrap, or Docker. |
-| 6 | **Encrypted secrets** | Done | API keys encrypted with ChaCha20-Poly1305 using local key file. |
-| 7 | **Resource limits** | Done | Configurable memory, CPU, disk, and subprocess limits. |
-| 8 | **Audit logging** | Done | Signed event trail with configurable retention. |
+The `agent.harness` setting selects the engine that runs each turn.
 
-### Channel Allowlists
+| Value | Engine |
+|---|---|
+| `dsh` | Default engine. An in-process Zig port of the dsh agent loop aligned to `dsh-v0.2.3-alpha.4`, with JSONL session logs, compaction, approvals, streaming, and reasoning display. `dsh-native` is accepted as an alias. |
+| `native` | The upstream agent loop, unchanged. Set `"harness": "native"` to return to it. |
+| `dsh-sidecar` | The upstream dsh program running as a Node child process behind the same port. It needs a `-Dharness_dsh=true` build and the `full-dsh` image, and stays pinned to `0.2.1-rc.2`. |
+| `freehand` | An engine adapted from Microsoft FreeHand with a minimal prompt and one policy-governed `bash` tool. It is unavailable on Windows. |
 
-- Empty allowlist = **deny all inbound messages**
-- `"*"` = **allow all** (explicit opt-in)
-- Otherwise = exact-match allowlist
+At runtime, `/harness [<name>|status]` switches the engine for the current process without a restart and writes the new value to the configuration. Operators upgrading an older fork build must rewrite `"harness": "dsh"` to `"dsh-sidecar"` when the old value meant the sidecar. The [configuration guide](docs/en/configuration.md#agentharness) documents every engine option.
 
-Nostr additionally: the `owner_pubkey` is **always** allowed regardless of `dm_allowed_pubkeys`. Private keys are encrypted at rest via SecretStore (`enc2:` prefix) and only decrypted into memory while the channel is running; zeroed on channel stop.
+## Docker Images
 
-### Nostr Channel Setup
+We publish every variant under `ghcr.io/wray-lee/junclaw` for `linux/amd64`. The workflow files `.github/workflows/image.yml` and `.github/workflows/image-full-dsh.yml`, together with the `Dockerfile`, define the tag sets below.
 
-`nullclaw` speaks Nostr natively via NIP-17 (gift-wrapped private DMs) and NIP-04 (legacy DMs), using [`nak`](https://github.com/fiatjaf/nak).
+| Tags | Contents |
+|---|---|
+| `latest`, `v1.1.2`, `main-<sha>` | Slim Alpine image with the release binary and the in-process `dsh` engine. |
+| `main-lightpanda`, `main-lightpanda-<sha>`, `v1.1.2-lightpanda` | Debian image adding Lightpanda 1.0.7 over MCP. |
+| `main-browser`, `main-browser-<sha>`, `v1.1.2-browser` | Debian image adding Firefox ESR and geckodriver for the W3C WebDriver `browser` tool. |
+| `full-dsh`, `full-dsh-v1.1.2`, `full-dsh-main-<sha>` | Node 26 image adding the `dsh-sidecar` engine. A `full-dsh-v*` tag push or a manual `image-full-dsh` workflow run builds this variant. |
+| `full-dsh-browser`, `full-dsh-browser-<sha>`, `v1.1.2-full-dsh-browser` | The `full-dsh` image plus Firefox ESR and geckodriver. |
 
-**Prerequisites:** Install `nak` and ensure it's in your `$PATH`.
-
-**Setup via onboarding wizard:**
-
-```bash
-nullclaw onboard --interactive   # Step 7 configures Nostr
-```
-
-The wizard will:
-1. Generate a new keypair for your bot or import a key & encrypt it with ChaCha20-Poly1305
-2. Ask for your (owner) pubkey (npub or hex) — always allowed through DM policy
-3. Configure relays and DM relays (kind:10050 inbox)
-4. Display the bot's pubkey
-
-Or configure manually in the [config](#configuration).
-
-**How it works:** On startup, nullclaw announces its DM inbox relays (kind:10050), then listens for incoming NIP-17 gift wraps and NIP-04 encrypted DMs. Outbound messages mirror the sender's protocol. Multi-relay rumor deduplication prevents duplicate responses when the same message is delivered via multiple relays.
+The [browser guide](docs/en/browser.md) explains the browser backends, and the [installation guide](docs/en/installation.md) covers image selection and local builds.
 
 ## Configuration
 
-Config: `~/.nullclaw/config.json` (created by `onboard`)
-
-> **OpenClaw compatible:** nullclaw uses the same config structure as [OpenClaw](https://github.com/openclaw/openclaw) (snake_case). Providers live under `models.providers`, the default model under `agents.defaults.model.primary`, and channels use `accounts` wrappers.
-> Top-level `default_provider` / `default_model` keys are not supported.
->
-> **Vertex AI note:** `models.providers.vertex.api_key` supports either:
-> 1. a bearer token (`ya29...`), or
-> 2. a full Google service-account JSON object (same shape as Apps Script `GEMINI_KEY` with `project_id`, `client_email`, `private_key`).
->
-> `models.providers.vertex.base_url` can be set explicitly (`.../projects/<id>/locations/<loc>/publishers/google/models`), or omitted when service-account JSON is used (nullclaw will derive it from `project_id`, with `VERTEX_LOCATION` defaulting to `global`).
-> Service-account mode requires `openssl` available in `$PATH` for RS256 JWT signing.
-
-The turn engine is selected by `agent.harness`: `dsh` (default, in-process), `native` (the upstream engine), `dsh-sidecar` (a `-Dharness_dsh=true` build plus Node), or opt-in `freehand` (the minimal Microsoft FreeHand engine). A config written for the old sidecar spelling (`"dsh"`) must change to `"dsh-sidecar"`. See [docs/en/configuration.md](docs/en/configuration.md#agentharness).
+A minimal working `~/.junclaw/config.json` needs a provider entry, a default model, and an engine selection:
 
 ```json
 {
-  "default_temperature": 0.7,
-
   "models": {
     "providers": {
-      "openrouter": { "api_key": "sk-or-..." },
-      "nearai": { "api_key": "YOUR_NEARAI_API_KEY" },
-      "atlas-cloud": { "api_key": "YOUR_ATLASCLOUD_API_KEY" },
-      "evolink": { "api_key": "YOUR_EVOLINK_API_KEY" },
-      "edenai": { "api_key": "YOUR_EDENAI_API_KEY" },
-      "groq": { "api_key": "gsk_..." },
-      "azure": { "api_key": "YOUR_AZURE_OPENAI_API_KEY", "base_url": "https://your-resource.openai.azure.com" },
-      "vertex": {
-        "api_key": {
-          "type": "service_account",
-          "project_id": "your-project",
-          "client_email": "svc@your-project.iam.gserviceaccount.com",
-          "private_key": "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
-        },
-        "base_url": "https://aiplatform.googleapis.com/v1/projects/your-project/locations/global/publishers/google/models"
-      },
-      "anthropic": { "api_key": "sk-ant-..." }
+      "openrouter": { "api_key": "test-key" }
     }
   },
-
   "agents": {
     "defaults": {
-      "model": { "primary": "openrouter/anthropic/claude-sonnet-4" },
-      "heartbeat": { "every": "30m" }
-    },
-    "list": [
-      { "id": "researcher", "model": { "primary": "openrouter/anthropic/claude-opus-4" }, "system_prompt": "..." }
-    ]
-  },
-
-  "channels": {
-    "telegram": {
-      "accounts": {
-        "main": {
-          "bot_token": "123:ABC",
-          "allow_from": ["user1"],
-          "reply_in_private": true,
-          "proxy": "socks5://..."
-        }
-      }
-    },
-    "discord": {
-      "accounts": {
-        "main": {
-          "token": "disc-token",
-          "guild_id": "12345",
-          "allow_from": ["user1"],
-          "allow_bots": false
-        }
-      }
-    },
-    "irc": {
-      "accounts": {
-        "main": {
-          "host": "irc.libera.chat",
-          "port": 6697,
-          "nick": "nullclaw",
-          "channels": ["#nullclaw"],
-          "tls": true,
-          "allow_from": ["user1"]
-        },
-        "meshrelay": {
-          "host": "irc.meshrelay.xyz",
-          "port": 6697,
-          "nick": "nullclaw",
-          "channels": ["#agents"],
-          "tls": true,
-          "nickserv_password": "YOUR_NICKSERV_PASSWORD",
-          "allow_from": ["*"]
-        }
-      }
-    },
-    "slack": {
-      "accounts": {
-        "main": {
-          "bot_token": "xoxb-...",
-          "app_token": "xapp-...",
-          "allow_from": ["user1"]
-        }
-      }
-    },
-    "nostr": {
-      "private_key": "enc2:...",
-      "owner_pubkey": "hex-pubkey-of-owner",
-      "relays": ["wss://relay.damus.io", "wss://nos.lol", "wss://relay.nostr.band"],
-      "dm_allowed_pubkeys": ["*"],
-      "display_name": "NullClaw",
-      "about": "AI assistant on Nostr",
-      "nip05": "nullclaw@yourdomain.com",
-      "lnurl": "lnurl1..."
+      "model": { "primary": "openrouter/anthropic/claude-sonnet-4" }
     }
   },
-
-  "tools": {
-    "media": {
-      "audio": {
-        "enabled": true,
-        "language": "ru",
-        "models": [{ "provider": "groq", "model": "whisper-large-v3" }]
-      }
-    }
-  },
-
-  "mcp_servers": {
-    "filesystem": {
-      "transport": "stdio",
-      "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-filesystem"],
-      "timeout_ms": 10000
-    },
-    "remote": {
-      "transport": "http",
-      "url": "https://mcp.example.com/rpc",
-      "timeout_ms": 10000,
-      "headers": {
-        "Authorization": "Bearer example-token"
-      }
-    }
-  },
-
-  "memory": {
-    "backend": "sqlite",
-    "auto_save": true,
-    "embedding_provider": "openai",
-    "vector_weight": 0.7,
-    "keyword_weight": 0.3
-  },
-
-  "gateway": {
-    "port": 3000,
-    "require_pairing": true,
-    "allow_public_bind": false
-  },
-
-  "autonomy": {
-    "level": "supervised",
-    "workspace_only": true,
-    "max_actions_per_hour": 20
-  },
-
-  "runtime": {
-    "kind": "native",
-    "docker": {
-      "image": "alpine:3.24",
-      "network": "none",
-      "memory_limit_mb": 512,
-      "read_only_rootfs": true
-    }
-  },
-
-
-  "tunnel": { "provider": "none" },
-  "secrets": { "encrypt": true },
-  "identity": { "format": "openclaw" },
-
-  "security": {
-    "sandbox": { "backend": "auto" },
-    "resources": { "max_memory_mb": 512, "max_cpu_percent": 80 },
-    "audit": { "enabled": true, "retention_days": 90 }
-  }
+  "agent": { "harness": "dsh" }
 }
 ```
 
-Config values are literal. NullClaw does not expand `${VAR}` inside `config.json`
-strings, including custom header values. If you need environment-based secrets,
-render `config.json` ahead of time with your own deployment tooling.
-MCP `timeout_ms` bounds each HTTP or stdio request; a timed-out stdio server is
-terminated with its launcher process group so blocked child processes do not remain.
+junclaw reads `~/.junclaw` first. When that directory does not exist, junclaw reads an existing `~/.nullclaw` directory without migrating or deleting it. `JUNCLAW_*` environment variables take precedence over `NULLCLAW_*`, which remain as fallbacks. The configuration format follows the OpenClaw-compatible snake_case layout.
 
-Telegram forum topics:
+The [configuration guide](docs/en/configuration.md) documents all providers, Vertex AI, the WebChannel Relay, Web Search plus Shell Access, and multi-account routing. The [gateway API guide](docs/en/gateway-api.md) documents the gateway endpoints, A2A v0.3.0, and media transcription.
 
-- Topic session isolation is automatic. You do not add a `topic_id` field under `channels.telegram`.
-- The easiest operator flow is:
-  1. define named agent profiles under `agents.list`
-  2. open the target Telegram chat or forum topic
-  3. run `/bind <agent>`
-- To bind a specific Telegram forum topic to a specific agent, use `bindings[].match.peer.id` with the canonical thread form `"<chat_id>:thread:<topic_id>"`.
-- To bind the whole Telegram group as a fallback for all other topics, keep a normal group binding with `"<chat_id>"`.
-- `/bind status` shows the current effective route and the available agent ids.
-- `/bind clear` removes only the exact binding for the current account/chat/topic and falls back to the broader route.
-- `/bind` persists an exact `bindings[]` entry for the current Telegram account and peer.
-- `/bind status` distinguishes an exact local override from an inherited broader fallback.
-- Topic-specific bindings win over group fallback by route priority; the order in `bindings[]` does not matter.
-- Telegram menu visibility for `/bind` is controlled by `channels.telegram.accounts.<id>.binding_commands_enabled`.
+## Documentation
 
-Example:
+| Page | English | Chinese |
+|---|---|---|
+| Overview | [docs/en/README.md](docs/en/README.md) | [docs/zh/README.md](docs/zh/README.md) |
+| Beginner guide | [docs/en/beginners-guide.md](docs/en/beginners-guide.md) | [docs/zh/beginners-guide.md](docs/zh/beginners-guide.md) |
+| Installation | [docs/en/installation.md](docs/en/installation.md) | [docs/zh/installation.md](docs/zh/installation.md) |
+| Zig installation | [docs/en/zig-installation.md](docs/en/zig-installation.md) | [docs/zh/zig-installation.md](docs/zh/zig-installation.md) |
+| Configuration | [docs/en/configuration.md](docs/en/configuration.md) | [docs/zh/configuration.md](docs/zh/configuration.md) |
+| Commands | [docs/en/commands.md](docs/en/commands.md) | [docs/zh/commands.md](docs/zh/commands.md) |
+| Usage and operations | [docs/en/usage.md](docs/en/usage.md) | [docs/zh/usage.md](docs/zh/usage.md) |
+| Browser automation | [docs/en/browser.md](docs/en/browser.md) | [docs/zh/browser.md](docs/zh/browser.md) |
+| Architecture | [docs/en/architecture.md](docs/en/architecture.md) | [docs/zh/architecture.md](docs/zh/architecture.md) |
+| Security | [docs/en/security.md](docs/en/security.md) | [docs/zh/security.md](docs/zh/security.md) |
+| Gateway API | [docs/en/gateway-api.md](docs/en/gateway-api.md) | [docs/zh/gateway-api.md](docs/zh/gateway-api.md) |
+| MCP | [docs/en/mcp.md](docs/en/mcp.md) | [docs/zh/mcp.md](docs/zh/mcp.md) |
+| Subagents | [docs/en/subagents.md](docs/en/subagents.md) | [docs/zh/subagents.md](docs/zh/subagents.md) |
+| Voice | [docs/en/voice.md](docs/en/voice.md) | [docs/zh/voice.md](docs/zh/voice.md) |
+| Hardware | [docs/en/hardware.md](docs/en/hardware.md) | [docs/zh/hardware.md](docs/zh/hardware.md) |
+| Android bridge | [docs/en/android.md](docs/en/android.md) | [docs/zh/android.md](docs/zh/android.md) |
+| Termux | [docs/en/termux.md](docs/en/termux.md) | [docs/zh/termux.md](docs/zh/termux.md) |
+| External channel plugins | [docs/en/external-channels.md](docs/en/external-channels.md) | [docs/zh/external-channels.md](docs/zh/external-channels.md) |
+| Development | [docs/en/development.md](docs/en/development.md) | [docs/zh/development.md](docs/zh/development.md) |
 
-```json
-{
-  "bindings": [
-    {
-      "agent_id": "coder",
-      "match": {
-        "channel": "telegram",
-        "account_id": "main",
-        "peer": { "kind": "group", "id": "-1001234567890:thread:42" }
-      }
-    },
-    {
-      "agent_id": "orchestrator",
-      "match": {
-        "channel": "telegram",
-        "account_id": "main",
-        "peer": { "kind": "group", "id": "-1001234567890" }
-      }
-    }
-  ]
-}
-```
+Project documents: [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [SIGNAL.md](SIGNAL.md).
 
-In that setup, topic `42` routes to `coder`, while the rest of the forum falls back to `orchestrator`.
+## Security
 
-Named agent profiles are configured separately from bindings. Bindings only choose which named agent handles a given chat/topic.
+junclaw enforces eight controls by default:
 
-If a named agent should run from its own workspace, set `agents.list[].workspace_path`.
-Relative paths are resolved from the directory that contains `config.json`, the workspace is scaffolded on first use, and the agent gets a durable memory namespace `agent:<agent-id>`.
-Setting `workspace_path` does not disable `system_prompt`: when both are configured, the named profile prompt is still applied and the workspace bootstrap files are loaded from that dedicated workspace.
-This applies to `nullclaw agent --agent <id>`, `/subagents spawn --agent <id>`, and routed sessions resolved through `bindings`.
+| Control | Behavior |
+|---|---|
+| Loopback binding | The gateway binds `127.0.0.1` by default and refuses a public bind without a tunnel or an explicit opt-in. |
+| Pairing | The gateway issues a 6-digit one-time pairing code that a client exchanges for a bearer token. |
+| Workspace scope | `workspace_only` confines file access to the workspace by default. |
+| Tunnel requirement | Public binds require an active tunnel (Cloudflare, Tailscale, ngrok, or a custom binary). |
+| Sandbox backends | The runtime selects Landlock, Firejail, Bubblewrap, or Docker isolation. |
+| Encrypted secrets | junclaw encrypts stored API keys with ChaCha20-Poly1305 under a local key file. |
+| Resource limits | Memory, CPU, disk, and subprocess limits are configurable. |
+| Audit logging | junclaw records a signed audit trail with configurable retention. |
 
-Minimal end-to-end example:
-
-```json
-{
-  "agents": {
-    "list": [
-      {
-        "id": "orchestrator",
-        "provider": "openrouter",
-        "model": "anthropic/claude-sonnet-4"
-      },
-      {
-        "id": "coder",
-        "provider": "ollama",
-        "model": "qwen2.5-coder:14b",
-        "system_prompt": "You are the coding agent for this topic."
-      }
-    ]
-  },
-  "channels": {
-    "telegram": {
-      "accounts": {
-        "main": {
-          "bot_token": "123456:ABCDEF",
-          "allow_from": ["YOUR_TELEGRAM_USER_ID"],
-          "binding_commands_enabled": true,
-          "topic_commands_enabled": true,
-          "topic_map_command_enabled": true,
-          "commands_menu_mode": "scoped"
-        }
-      }
-    }
-  },
-  "bindings": [
-    {
-      "agent_id": "orchestrator",
-      "match": {
-        "channel": "telegram",
-        "account_id": "main",
-        "peer": { "kind": "group", "id": "-1001234567890" }
-      }
-    }
-  ]
-}
-```
-
-Operator flow:
-
-- Send `/bind coder` inside the target forum topic.
-- `nullclaw` writes a new exact `bindings[]` entry to `~/.nullclaw/config.json` for that topic and Telegram account.
-- The next message in that topic uses the new routed agent profile.
-- `nullclaw` must have write access to `~/.nullclaw/config.json` for `/bind` to persist changes.
-
-About `account_id`:
-
-- `account_id` identifies the configured Telegram account entry, not a topic and not an agent.
-- In the usual `channels.telegram.accounts` form, the object key becomes the account id. For example, `accounts.main` means `account_id = "main"`, and `accounts.backup` means `account_id = "backup"`.
-- In `bindings`, `match.account_id` limits that binding to one specific Telegram account.
-- If `match.account_id` is omitted, the binding can match any Telegram account for that channel.
-- Use different account ids only when you run multiple Telegram bot accounts/tokens in the same nullclaw instance.
-
-Effect on delivery:
-
-- Incoming Telegram updates are processed by the account that received them.
-- Routing uses that same `account_id`, so `match.account_id = "main"` matches only messages received by `channels.telegram.accounts.main`.
-- Replies go back out through the same Telegram account/runtime that handled the message.
-- Setting one binding to `account_id = "main"` and another to `account_id = "sub"` does not split one chat across two agents automatically; it scopes each binding to a different configured Telegram account.
-
-### Full Web Search + Shell Access
-
-Use this when you want full web-search provider control plus unrestricted shell command allowlist behavior:
-
-```json
-{
-  "http_request": {
-    "enabled": true,
-    "search_base_url": "https://searx.example.com",
-    "search_provider": "auto",
-    "search_fallback_providers": ["jina", "duckduckgo"]
-  },
-  "autonomy": {
-    "level": "full",
-    "allowed_commands": ["*"],
-    "allowed_paths": ["*"],
-    "require_approval_for_medium_risk": false,
-    "block_medium_risk_commands": false,
-    "block_high_risk_commands": false
-  }
-}
-```
-
-- `http_request.search_base_url` accepts either instance root (`https://host`) or explicit endpoint (`https://host/search`); local/private SearXNG instances may also use plain HTTP such as `http://localhost:8888` or `http://192.168.1.10:8888/search`.
-- Invalid `http_request.search_base_url` now fails config validation at startup (no automatic fallback for malformed URL).
-- `http_request.search_provider` supports: `auto`, `searxng`, `duckduckgo` (`ddg`), `brave`, `firecrawl`, `tavily`, `perplexity`, `exa`, `jina`.
-- `http_request.search_fallback_providers` is optional and is tried in order when the primary provider fails.
-- Provider env vars: `BRAVE_API_KEY`, `FIRECRAWL_API_KEY`, `TAVILY_API_KEY`, `PERPLEXITY_API_KEY`, `EXA_API_KEY`, `JINA_API_KEY` (or shared `WEB_SEARCH_API_KEY` where supported). DuckDuckGo and SearXNG do not require API keys.
-- `allowed_commands` entries support `"cmd"`, `"cmd *"`, and `"*"` formats.
-  - `"cmd"` and `"cmd *"` both allow that command family at the allowlist stage.
-  - `"*"` allows any command at the allowlist stage.
-- High-risk and medium-risk runtime gates still apply after the allowlist check; set `block_medium_risk_commands: false` when you intentionally allow network/transfer commands such as `curl`/`wget` or other medium-risk mutations.
-- `allowed_paths: ["*"]` allows access outside workspace, except system-protected paths.
-
-### Web UI (WebChannel Relay)
-
-Use `channels.web` for browser UI events (WebChannel v1). For browser automation (Firefox/Lightpanda image variants), see [docs/en/browser.md](docs/en/browser.md).
-
-```json
-{
-  "channels": {
-    "web": {
-      "accounts": {
-        "default": {
-          "transport": "local",
-          "listen": "127.0.0.1",
-          "port": 32123,
-          "path": "/ws",
-          "auth_token": "replace-with-long-random-token",
-          "message_auth_mode": "pairing",
-          "allowed_origins": ["http://localhost:5173", "chrome-extension://your-extension-id"]
-        }
-      }
-    }
-  }
-}
-```
-
-- Local: keep `"listen": "127.0.0.1"`.
-- `message_auth_mode` controls inbound `user_message` auth:
-  - `"pairing"` (default): send `pairing_request`, receive `pairing_result`, include UI `access_token` in every `user_message`.
-  - `"token"` (local transport only): include `auth_token` in each `user_message` payload (`access_token` is also accepted for compatibility).
-- `auth_token` hardens the WebSocket upgrade and becomes required when binding non-loopback addresses.
-- Unauthenticated WebSocket upgrade is loopback-only. Pairing-first local UX works on `127.0.0.1`, but a public/LAN bind must authenticate the `/ws` upgrade on the first hop with `?token=<auth_token>` or `Authorization: Bearer <auth_token>`.
-- Local loopback pairing no longer depends on a fixed shared code. `pairing_request` may omit `payload.pairing_code`, and legacy loopback clients that still send `123456` remain compatible.
-- `/ws` is the WebSocket endpoint. `/pair` belongs to the HTTP gateway API and is not part of the web channel handshake.
-- Remote/headless host: if you bind `"listen": "0.0.0.0"`, prefer a stable configured token plus `message_auth_mode: "token"` behind TLS/reverse proxy, or keep loopback bind and expose it through SSH tunnel/proxy.
-- UI/extension should live in a separate repository and connect via this WebSocket endpoint.
-- For orchestration, use local token mode with a stable token from config or env (`NULLCLAW_WEB_TOKEN`, `NULLCLAW_GATEWAY_TOKEN`, `OPENCLAW_GATEWAY_TOKEN`).
-- Relay transport (outbound agent socket) is configured via:
-
-```json
-{
-  "channels": {
-    "web": {
-      "accounts": {
-        "default": {
-          "transport": "relay",
-          "relay_url": "wss://relay.nullclaw.io/ws/agent",
-          "relay_agent_id": "default",
-          "relay_token": "replace-with-relay-token",
-          "relay_token_ttl_secs": 2592000,
-          "relay_pairing_code_ttl_secs": 300,
-          "relay_ui_token_ttl_secs": 86400,
-          "relay_e2e_required": false
-        }
-      }
-    }
-  }
-}
-```
-
-- Relay token lifecycle (dedicated): `relay_token` (config) -> `NULLCLAW_RELAY_TOKEN` (env) -> persisted `web-relay-<account_id>` credential -> generated token.
-- Relay UI handshake: send `pairing_request` with one-time `pairing_code`, receive `pairing_result` with UI `access_token` JWT (and optional `set_cookie` string for relay HTTP layer).
-- Relay `user_message` must include valid UI JWT in `access_token` (top-level or `payload.access_token`).
-- If E2E is enabled (`relay_e2e_required=true`), UI and agent exchange X25519 keys during pairing and send encrypted payloads in `payload.e2e`.
-- WebChannel event envelope is defined in [`spec/webchannel_v1.json`](spec/webchannel_v1.json).
-
-## Gateway API
-
-| Endpoint | Method | Auth | Description |
-|----------|--------|------|-------------|
-| `/health` | GET | None | Health check (always public) |
-| `/pair` | POST | `X-Pairing-Code` header | Exchange one-time code for bearer token |
-| `/webhook` | POST | `Authorization: Bearer <token>` | Send message: `{"message": "your prompt"}` |
-| `/media/transcribe` | POST | `Authorization: Bearer <token>` | Transcribe `audio_base64` payloads through configured STT |
-| `/.well-known/agent-card.json` | GET | None | A2A Agent Card discovery (public) |
-| `/a2a` | POST | `Authorization: Bearer <token>` | A2A JSON-RPC endpoint (canonical methods plus legacy slash aliases) |
-| `/whatsapp` | GET | Query params | Meta webhook verification |
-| `/whatsapp` | POST | None (Meta signature) | WhatsApp incoming message webhook |
-
-### A2A (Agent-to-Agent Protocol v0.3.0)
-
-NullClaw implements Google's [A2A protocol](https://github.com/google/A2A) v0.3.0, allowing any A2A-compatible agent or client to discover, authenticate, and interact with your instance over JSON-RPC 2.0.
-
-Enable in `~/.nullclaw/config.json`:
-
-```json
-{
-  "a2a": {
-    "enabled": true,
-    "name": "nullclaw",
-    "description": "General-purpose AI assistant",
-    "url": "https://example.com",
-    "version": "1.0.0"
-  }
-}
-```
-
-**Endpoints:**
-
-| Endpoint | Auth | Description |
-|----------|------|-------------|
-| `GET /.well-known/agent-card.json` | None | Agent Card discovery (public) |
-| `POST /a2a` | Bearer token | JSON-RPC 2.0 dispatch |
-
-**Supported methods:** `message/send`, `message/stream`, `tasks/get`, `tasks/cancel`, `tasks/list`, `tasks/resubscribe`.
-
-**Quick test:**
-
-```bash
-# 1. Get a bearer token
-# Set PAIRING_CODE to the one-time code for this gateway session.
-TOKEN=$(curl -s -X POST -H "X-Pairing-Code: $PAIRING_CODE" http://localhost:3000/pair | jq -r .token)
-
-# 2. Discover the agent
-curl http://localhost:3000/.well-known/agent-card.json
-
-# 3. Send a message
-curl -X POST -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"message/send","params":{"message":{"messageId":"msg-1","role":"user","parts":[{"kind":"text","text":"Hello"}]}}}' \
-  http://localhost:3000/a2a
-```
-
-See [Gateway API docs](docs/en/gateway-api.md) for full A2A reference including streaming, task lifecycle, and configuration details.
-
-### Media transcription
-
-`POST /media/transcribe` accepts JSON with `audio_base64`, `mime_type`, `source`, and optional `language`, then returns `{"text":"..."}` plus metadata. Configure STT under `tools.media.audio`; remote custom STT endpoints must use HTTPS. Raise `gateway.max_body_size_bytes`, `gateway.request_timeout_secs`, and `gateway.webhook_rate_limit_per_minute` for live desktop audio chunking.
-
-## Commands
-
-| Command | Description |
-|---------|-------------|
-| `onboard --api-key sk-... --provider openrouter` | Quick setup with API key and provider |
-| `onboard --interactive` | Full interactive wizard |
-| `onboard --channels-only` | Reconfigure channels/allowlists only |
-| `agent -m "..."` | Single message mode |
-| `acp` | Start the Agent Client Protocol stdio adapter for ACP-compatible editors |
-| `agent` | Interactive chat mode |
-| `gateway` | Start long-running runtime (default: `127.0.0.1:3000`) |
-| `service install\|start\|stop\|restart\|status\|uninstall` | Manage background service |
-| `doctor` | Diagnose system health |
-| `status [--json]` | Show full system status or emit the machine-readable runtime snapshot |
-| `channel list\|info\|start\|status\|add\|remove` | Manage channels, including JSON account inventory for automation |
-| `cron list\|status\|add\|add-agent\|once\|once-agent\|remove\|pause\|resume\|run\|update\|runs` | Manage scheduled tasks |
-| `skills list\|install\|remove\|info` | Manage skill packs, including `install --name <query>` registry search |
-| `history list\|show` | View session conversation history |
-| `memory stats\|count\|reindex\|search\|get\|list\|export-jsonl\|hygiene-report\|drain-outbox\|forget` | Inspect, export, and maintain memory |
-| `hardware scan\|flash\|monitor` | Hardware device management |
-| `config show\|get`, `models list\|summary\|info\|benchmark\|refresh` | Read config/model admin state and manage the model catalog |
-| `workspace edit\|reset-md` | Maintain workspace markdown/bootstrap files |
-| `capabilities [--json]` | Show runtime capabilities manifest |
-| `auth login\|status\|logout` | Manage OAuth authentication |
-| `migrate openclaw [--dry-run] [--source PATH]` | Import memory + migrate config from OpenClaw |
-| `update [--check] [--yes]` | Check for and install updates from junclaw releases |
-
-> **Upgrading from 1.1.0 or earlier:** those builds' `nullclaw update` still fetches upstream nullclaw and would replace junclaw with it. Install the new `junclaw-*` asset from [Releases](https://github.com/wray-lee/junclaw/releases/latest) once; later builds update from junclaw releases.
-
-## Development
-
-Build and tests are pinned to **Zig 0.16.0**.
-
-```bash
-zig build                          # Dev build
-zig build -Doptimize=ReleaseSmall  # Release build (~6 MB)
-zig build test --summary all       # 9,000+ tests
-```
-
-### Channel Flow Coverage
-
-Channel CJM coverage (ingress parsing/filtering, session key routing, account propagation, bus handoff) is validated by tests in:
-
-- `src/channel_manager.zig` (runtime channel registration/start semantics + listener mode wiring)
-- `src/config.zig` (OpenClaw-compatible `channels.*.accounts` parsing, multi-account selection/ordering, aliases)
-- `src/gateway.zig` (Telegram/WhatsApp/LINE/Lark routed session keys from webhook payloads)
-- `src/daemon.zig` (gateway-loop inbound route resolution for Discord/QQ/OneBot/Mattermost/MaixCam)
-- `src/channels/discord.zig`, `src/channels/mattermost.zig`, `src/channels/qq.zig`, `src/channels/onebot.zig`, `src/channels/signal.zig`, `src/channels/line.zig`, `src/channels/whatsapp.zig` (per-channel inbound/outbound contracts)
-
-### Project Stats
-
-```
-Language:     Zig 0.16.0
-Source files: ~370
-Lines of code: ~380,000
-Tests:        9,000+
-Binary:       ~6 MB (ReleaseSmall, including the dsh engine)
-RSS:          ~2–3 MB idle; ~288 MB peak during a dsh turn
-Startup:      milliseconds (no runtime)
-Dependencies: 0 (besides libc + optional SQLite)
-```
-
-### Source Layout
-
-```
-src/
-  main.zig              CLI entry point + argument parsing
-  root.zig              Module hierarchy (public API)
-  config.zig            JSON config loader + 30 sub-config structs
-  agent.zig             Native agent loop, auto-compaction, tool dispatch
-  harness/              Agent-engine port: dsh (default) and native engines
-  daemon.zig            Daemon supervisor with exponential backoff
-  gateway.zig           HTTP gateway (rate limiting, idempotency, pairing)
-  channels/             20+ channel implementations (telegram, signal, discord, slack, nostr, matrix, whatsapp, line, lark, onebot, mattermost, qq, ...)
-  providers/            50+ AI provider integrations
-  memory/               SQLite backend, embeddings, vector search, hygiene, snapshots
-  tools/                35+ tool implementations
-  security/             Secrets (ChaCha20), sandbox backends (landlock, firejail, ...)
-  cron.zig              Cron scheduler with JSON persistence
-  health.zig            Component health registry
-  tunnel.zig            Tunnel vtable (cloudflare, ngrok, tailscale, custom)
-  peripherals.zig       Hardware peripheral vtable (serial, Arduino, RPi, Nucleo)
-  runtime.zig           Runtime vtable (native, docker, WASM)
-  skillforge.zig        Skill discovery (GitHub), evaluation, integration
-  ...
-```
-
-## Versioning
-
-junclaw releases use **semver** (`vMAJOR.MINOR.PATCH`) — latest `v1.1.2` (2026-10-28, see [Releases](https://github.com/wray-lee/junclaw/releases)). The version is recorded in `build.zig.zon`.
-
-- **Tag format:** `vX.Y.Z` (e.g. `v1.1.2`)
-- **Release binaries derive their embedded version from the git tag** (`v...` -> `nullclaw --version`)
-- **Non-release builds default to `dev`** unless you override with `zig build -Dversion=...`
-- **1.x:** config and CLI may still change between minor releases; fork-only features are documented in [CHANGELOG.md](CHANGELOG.md)
-- **`nullclaw --version`** prints the current version
-
-Upstream nullclaw uses CalVer (`YYYY.M.D`, e.g. `v2026.2.20`); its tags are not junclaw releases.
+Channel allowlists default to deny: an empty allowlist rejects every inbound message, `"*"` allows every sender as an explicit opt-in, and any other value is an exact-match list. The [security guide](docs/en/security.md) documents the Nostr configuration and the full policy model. [SECURITY.md](SECURITY.md) describes how to report a vulnerability.
 
 ## Contributing
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) for development environment setup, workflow, validation commands, and the PR checklist.
+We accept implementations against the vtable extension points:
 
-junclaw is developed at [wray-lee/junclaw](https://github.com/wray-lee/junclaw); open junclaw PRs there. `CONTRIBUTING.md` is inherited from upstream, so its clone URL and workflow point at upstream nullclaw; upstream PRs are tracked in [nullclaw/nullclaw#1066](https://github.com/nullclaw/nullclaw/issues/1066).
+- `Provider` implementations live in `src/providers/`.
+- `Channel` implementations live in `src/channels/`.
+- `Tool` implementations live in `src/tools/`.
+- `Memory` backends live in `src/memory/`.
+- `Tunnel` implementations live in `src/tunnel.zig`.
+- `Sandbox` backends live in `src/security/`.
+- `Peripheral` implementations live in `src/peripherals.zig`.
+- `Skill` packs live in `~/.junclaw/workspace/skills/`.
 
-Implement a vtable interface, submit a PR:
+Send junclaw changes as pull requests to [wray-lee/junclaw](https://github.com/wray-lee/junclaw). We track upstream pull requests in [nullclaw/nullclaw#1066](https://github.com/nullclaw/nullclaw/issues/1066). [CONTRIBUTING.md](CONTRIBUTING.md) lists the validation commands, and the [development guide](docs/en/development.md) documents the source layout and versioning rules.
 
-- New `Provider` -> `src/providers/`
-- New `Channel` -> `src/channels/`
-- New `Tool` -> `src/tools/`
-- New `Memory` backend -> `src/memory/`
-- New `Tunnel` -> `src/tunnel.zig`
-- New `Sandbox` backend -> `src/security/`
-- New `Peripheral` -> `src/peripherals.zig`
-- New `Skill` -> `~/.nullclaw/workspace/skills/<name>/` or `~/.nullclaw/workspace/skills/<category>/<name>/`
+## Fork Notice
 
-## Chinese Docs (中文文档)
+`junclaw` is a personal hard fork of [nullclaw/nullclaw](https://github.com/nullclaw/nullclaw), maintained by [wray-lee](https://github.com/wray-lee). We sync upstream by merge, never by rebase.
 
-- [Chinese docs overview (中文文档总览)](docs/zh/README.md)
-- [Installation guide (安装指南)](docs/zh/installation.md)
-- [Zig installation (Zig 安装指南)](docs/zh/zig-installation.md)
-- [Configuration guide (配置指南)](docs/zh/configuration.md)
-- [Usage and operations (使用与运维)](docs/zh/usage.md)
-- [Architecture overview (架构总览)](docs/zh/architecture.md)
-- [Security model (安全机制)](docs/zh/security.md)
-- [Gateway API (中文)](docs/zh/gateway-api.md)
-- [Commands reference (命令参考)](docs/zh/commands.md)
-- [Browser automation (浏览器自动化)](docs/zh/browser.md)
-- [Development guide (开发指南)](docs/zh/development.md)
+The binary is now named `junclaw`, the configuration directory is `~/.junclaw`, and the environment prefix is `JUNCLAW_*`. junclaw keeps backward compatibility deliberately: Docker images keep the `/usr/local/bin/nullclaw` symlink and the `/nullclaw-data` path with `/junclaw-data` as an alias, an existing `~/.nullclaw` directory and `NULLCLAW_*` variables still work as fallbacks, and an installed `nullclaw` service unit is still recognized and can be uninstalled. Upstream projects remain separate: [nullhub](https://github.com/nullclaw/nullhub) installs upstream nullclaw, and the Homebrew `nullclaw` formula installs upstream nullclaw as well.
 
-## English Docs
-
-- [English docs overview](docs/en/README.md)
-- [Installation](docs/en/installation.md)
-- [Zig Installation](docs/en/zig-installation.md)
-- [Configuration](docs/en/configuration.md)
-- [Usage and operations](docs/en/usage.md)
-- [Architecture](docs/en/architecture.md)
-- [Security](docs/en/security.md)
-- [Gateway API](docs/en/gateway-api.md)
-- [Commands](docs/en/commands.md)
-- [Browser automation](docs/en/browser.md)
-- [Development](docs/en/development.md)
-
-## Disclaimer
-
-nullclaw is a pure open-source software project. It has **no token, no cryptocurrency, no blockchain component, and no financial instrument** of any kind. This project is not affiliated with any token or financial product.
+junclaw is pure open source software with no token, no cryptocurrency, and no financial instrument of any kind.
 
 ## License
 
-MIT for the code — see [LICENSE](LICENSE). The icon is a non-commercial fan work (see the notice above).
+The code is MIT licensed. See [LICENSE](LICENSE); the upstream copyright notice is retained.
 
----
-
-**junclaw** — Null overhead. Null compromise. Deploy anywhere. Swap anything.
-
-## Star History
-
-[![Star History Chart](https://api.star-history.com/svg?repos=wray-lee/junclaw&type=date&legend=top-left)](https://www.star-history.com/#wray-lee/junclaw&type=date&legend=top-left)
+`junclaw.png` is an AI-generated fan work depicting Junko, a character from the Touhou Project. Touhou Project copyright belongs to Team Shanghai Alice. The icon is for non-commercial use only, and commercial use is not authorized.

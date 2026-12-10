@@ -143,6 +143,29 @@ junclaw onboard --interactive
 - `max_streaming_prompt_bytes`：当估算 prompt 大小超过该阈值时跳过流式请求。
 - `chat_template_enable_thinking_param`：针对自定义 OpenAI 兼容的 vLLM/Qwen 端点，把 `reasoning_effort` 映射到 `chat_template_kwargs.enable_thinking`。
 
+#### Vertex AI `service_account` 模式
+
+`models.providers.vertex.api_key` 支持两种取值：bearer token（`ya29...`），或完整的 Google service-account JSON 对象（与 Apps Script `GEMINI_KEY` 同形，含 `project_id`、`client_email`、`private_key`）。`models.providers.vertex.base_url` 可以显式设置（`.../projects/<id>/locations/<loc>/publishers/google/models`），也可以在使用 service-account JSON 时省略：此时 junclaw 按 `project_id` 推导该 URL，`VERTEX_LOCATION` 默认 `global`。service_account 模式需要在 `$PATH` 中有 `openssl`，用于 RS256 JWT 签名。
+
+```json
+{
+  "models": {
+    "providers": {
+      "vertex": {
+        "api_key": {
+          "type": "service_account",
+          "project_id": "example-project",
+          "client_email": "svc@example-project.iam.gserviceaccount.com",
+          "private_key": "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+        }
+      }
+    }
+  }
+}
+```
+
+此模式下可以省略 `base_url`；仅当需要非默认 location 或端点形状时才显式设置。
+
 #### 原生 Anthropic provider
 
 Junclaw 内置了原生的 Anthropic provider，可直接连接 Anthropic API，无需经过 OpenRouter 或代理。
@@ -790,6 +813,38 @@ WeChat 说明：
 - 空 `allow_from` 会拒绝入站消息；请显式列出可信 OpenID，仅在有意开放账号时使用 `"*"`。
 - 如果当前二进制未编译 WeChat channel，请使用 `-Dchannels=wechat`（或 `-Dchannels=all`）重新构建。
 
+#### IRC 账号（含 meshrelay）
+
+```json
+{
+  "channels": {
+    "irc": {
+      "accounts": {
+        "main": {
+          "host": "irc.libera.chat",
+          "port": 6697,
+          "nick": "junclaw",
+          "channels": ["#junclaw"],
+          "tls": true,
+          "allow_from": ["user1"]
+        },
+        "meshrelay": {
+          "host": "irc.meshrelay.xyz",
+          "port": 6697,
+          "nick": "junclaw",
+          "channels": ["#agents"],
+          "tls": true,
+          "nickserv_password": "YOUR_NICKSERV_PASSWORD",
+          "allow_from": ["*"]
+        }
+      }
+    }
+  }
+}
+```
+
+`channels.irc.accounts` 下每个对象 key 是 `account_id`；上面的 `meshrelay` 是其中一个账号条目，不是单独的顶层 channel。
+
 #### Weixin — 微信 iLink Bot（扫码登录）
 
 `weixin` channel 通过二维码授权微信 iLink bot。这与上方使用签名 webhook 的
@@ -1056,6 +1111,35 @@ Telegram forum topics：
   }
 }
 ```
+
+Relay transport（agent 到 WebChannel relay 的出站 socket）通过 `transport: "relay"` 配置：
+
+```json
+{
+  "channels": {
+    "web": {
+      "accounts": {
+        "default": {
+          "transport": "relay",
+          "relay_url": "wss://relay.example.com/ws/agent",
+          "relay_agent_id": "default",
+          "relay_token": "replace-with-relay-token",
+          "relay_token_ttl_secs": 2592000,
+          "relay_pairing_code_ttl_secs": 300,
+          "relay_ui_token_ttl_secs": 86400,
+          "relay_e2e_required": false
+        }
+      }
+    }
+  }
+}
+```
+
+- `relay_url` 请替换为你自己的 relay 端点；`wss://relay.example.com/ws/agent` 是中性占位，不是默认托管 relay。
+- Relay token 生命周期：`relay_token`（配置）-> `JUNCLAW_RELAY_TOKEN`（环境变量，仍兼容 `NULLCLAW_RELAY_TOKEN`）-> 已持久化的 `web-relay-<account_id>` 凭据 -> 生成的 token。
+- Relay UI 握手：发送带一次性 `pairing_code` 的 `pairing_request`，收到带 UI `access_token` JWT 的 `pairing_result`（以及供 relay HTTP 层使用的可选 `set_cookie` 字符串）。Relay 的 `user_message` 必须在 `access_token`（顶层或 `payload.access_token`）中带有效 UI JWT。
+- 若 `relay_e2e_required` 为 true，UI 与 agent 在 pairing 阶段交换 X25519 密钥，并把加密 payload 放在 `payload.e2e` 中发送。
+- WebChannel 事件信封规范见 [spec/webchannel_v1.json](../../spec/webchannel_v1.json)。
 
 Max 示例：
 
@@ -1460,6 +1544,13 @@ junclaw channel status
   - **HTTPS-only 策略**：`http_request` 和 `web_fetch` 工具要求使用 `https://` URL。明文 HTTP 因安全原因被拒绝。注意：这不影响 `web_search` 工具的 `search_base_url`，后者允许本地主机使用 HTTP。
   - **失败说明**：`web_fetch` 返回 HTTP 状态码和可操作的原因，而不是笼统的 curl 失败——429 表示站点正在限流本服务器，403 表示站点拦截了请求，404 表示页面不存在，超时/DNS/TLS 错误分别说明。超过 4 MiB 的响应会被截断并标注 `[truncated: response exceeded N bytes]`，而不是直接报错。重定向不会自动跟随；错误信息会给出目标 URL，便于直接重试。
   - **检查顺序**：白名单在 DNS 解析之前检查，防止 DNS 渗漏攻击。
+
+- 畸形的 `http_request.search_base_url` 会在启动时直接让配置校验失败（不会对畸形 URL 自动 fallback）。
+- `http_request.search_provider` 支持：`auto`、`searxng`、`duckduckgo`（`ddg`）、`brave`、`firecrawl`、`tavily`、`perplexity`、`exa`、`jina`。
+- `http_request.search_fallback_providers` 可选，主 provider 失败时按顺序依次尝试。
+- Provider 环境变量：`BRAVE_API_KEY`、`FIRECRAWL_API_KEY`、`TAVILY_API_KEY`、`PERPLEXITY_API_KEY`、`EXA_API_KEY`、`JINA_API_KEY`（支持时可用共享的 `WEB_SEARCH_API_KEY`）。DuckDuckGo 与 SearXNG 不需要 API key。
+- `allowed_commands` 条目支持 `"cmd"`、`"cmd *"`、`"*"`：前两者在 allowlist 阶段放行该命令族，`"*"` 在 allowlist 阶段放行任意命令。allowlist 检查之后仍有高风险与中风险 runtime gate；当你有意允许 `curl`/`wget` 等网络或传输类命令时，把 `block_medium_risk_commands` 设为 false。
+- `allowed_paths: ["*"]` 允许访问 workspace 之外的路径，但系统保护路径除外。
 
 ## 配置变更后的验证
 

@@ -159,6 +159,65 @@ PR 描述至少写清楚：
 - 贡献流程：`CONTRIBUTING.md`
 - 工程协议：`AGENTS.md`
 
+## 源码布局
+
+```
+src/
+  main.zig              CLI 入口与参数解析
+  root.zig              模块层级（公开 API）
+  config.zig            JSON 配置加载器 + 30 个子配置结构
+  agent.zig             原生 agent 循环、auto-compaction、tool 分发
+  harness/              Agent engine 接口层：dsh（默认）、native、dsh-sidecar、freehand
+  daemon.zig            带指数退避的 daemon supervisor
+  gateway.zig           HTTP gateway（限流、幂等、配对）
+  channels/             20+ 渠道实现（telegram、signal、discord、slack、nostr、matrix、whatsapp、line、lark、onebot、mattermost、qq、...）
+  providers/            50+ AI provider 集成
+  memory/               SQLite backend、embedding、向量检索、hygiene、snapshot
+  tools/                35+ tool 实现
+  security/             Secret（ChaCha20）、sandbox backend（landlock、firejail、...）
+  cron.zig              JSON 持久化的 Cron scheduler
+  health.zig            组件健康注册表
+  tunnel.zig            Tunnel vtable（cloudflare、ngrok、tailscale、custom）
+  peripherals.zig       硬件外设 vtable（serial、Arduino、RPi、Nucleo）
+  runtime.zig           Runtime vtable（native、docker、WASM）
+  skillforge.zig        Skill 发现（GitHub）、评估与集成
+  ...
+```
+
+`harness/` 是 agent engine 接口层（port layer），包含四个 engine：`dsh`（进程内默认）、`native`、`dsh-sidecar`、`freehand`。
+
+## 渠道链路测试覆盖
+
+渠道 CJM 覆盖（ingress 解析/过滤、session key 路由、账号传播、bus handoff）由以下文件的测试验证：
+
+- `src/channel_manager.zig`（运行时渠道注册/启动语义 + listener mode 接线）
+- `src/config.zig`（OpenClaw 兼容的 `channels.*.accounts` 解析、多账号选择/排序、alias）
+- `src/gateway.zig`（来自 webhook payload 的 Telegram/WhatsApp/LINE/Lark 路由 session key）
+- `src/daemon.zig`（gateway 循环中 Discord/QQ/OneBot/Mattermost/MaixCam 的 inbound 路由解析）
+- `src/channels/discord.zig`、`src/channels/mattermost.zig`、`src/channels/qq.zig`、`src/channels/onebot.zig`、`src/channels/signal.zig`、`src/channels/line.zig`、`src/channels/whatsapp.zig`（各渠道 inbound/outbound 契约）
+
+## 项目统计
+
+```
+语言：        Zig 0.16.0
+源文件：      ~370
+测试：        9,000+
+二进制：      ~6 MB（ReleaseSmall，含 dsh engine）
+RSS：         空闲 ~2-3 MB；dsh 单轮峰值 ~288 MB
+```
+
+## 版本规范
+
+junclaw 发布使用 **semver**（`vMAJOR.MINOR.PATCH`），最新 `v1.1.2`（2026-10-28，见 [Releases](https://github.com/wray-lee/junclaw/releases)）。版本记录在 `build.zig.zon`。
+
+- **Tag 格式：** `vX.Y.Z`（如 `v1.1.2`）
+- **发布二进制的内置版本来自 git tag**（`v...` -> `junclaw --version`）
+- **非发布构建默认 `dev`**，可用 `zig build -Dversion=...` 覆盖
+- **1.x：** minor 版本之间 config 与 CLI 仍可能变化；fork 专属功能记录在 [CHANGELOG.md](../../CHANGELOG.md)
+- **`junclaw --version`** 输出当前版本
+
+上游 nullclaw 使用 CalVer（`YYYY.M.D`，如 `v2026.2.20`）；上游 tag 不是 junclaw 发布。
+
 ## 下一步
 
 - 要开始改代码：先读 [架构总览](./architecture.md)，再回到本页执行构建与测试。

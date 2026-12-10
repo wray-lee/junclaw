@@ -173,6 +173,65 @@ Suggested template:
 - Contribution guide: `CONTRIBUTING.md`
 - Engineering protocol: `AGENTS.md`
 
+## Source Layout
+
+```
+src/
+  main.zig              CLI entry point + argument parsing
+  root.zig              Module hierarchy (public API)
+  config.zig            JSON config loader + 30 sub-config structs
+  agent.zig             Native agent loop, auto-compaction, tool dispatch
+  harness/              Agent-engine port: dsh (default), native, dsh-sidecar, freehand
+  daemon.zig            Daemon supervisor with exponential backoff
+  gateway.zig           HTTP gateway (rate limiting, idempotency, pairing)
+  channels/             20+ channel implementations (telegram, signal, discord, slack, nostr, matrix, whatsapp, line, lark, onebot, mattermost, qq, ...)
+  providers/            50+ AI provider integrations
+  memory/               SQLite backend, embeddings, vector search, hygiene, snapshots
+  tools/                35+ tool implementations
+  security/             Secrets (ChaCha20), sandbox backends (landlock, firejail, ...)
+  cron.zig              Cron scheduler with JSON persistence
+  health.zig            Component health registry
+  tunnel.zig            Tunnel vtable (cloudflare, ngrok, tailscale, custom)
+  peripherals.zig       Hardware peripheral vtable (serial, Arduino, RPi, Nucleo)
+  runtime.zig           Runtime vtable (native, docker, WASM)
+  skillforge.zig        Skill discovery (GitHub), evaluation, integration
+  ...
+```
+
+`harness/` is the agent-engine port layer and contains four engines: `dsh` (in-process default), `native`, `dsh-sidecar`, and `freehand`.
+
+## Channel Flow Coverage
+
+Channel CJM coverage (ingress parsing/filtering, session key routing, account propagation, bus handoff) is validated by tests in:
+
+- `src/channel_manager.zig` (runtime channel registration/start semantics + listener mode wiring)
+- `src/config.zig` (OpenClaw-compatible `channels.*.accounts` parsing, multi-account selection/ordering, aliases)
+- `src/gateway.zig` (Telegram/WhatsApp/LINE/Lark routed session keys from webhook payloads)
+- `src/daemon.zig` (gateway-loop inbound route resolution for Discord/QQ/OneBot/Mattermost/MaixCam)
+- `src/channels/discord.zig`, `src/channels/mattermost.zig`, `src/channels/qq.zig`, `src/channels/onebot.zig`, `src/channels/signal.zig`, `src/channels/line.zig`, `src/channels/whatsapp.zig` (per-channel inbound/outbound contracts)
+
+## Project Stats
+
+```
+Language:     Zig 0.16.0
+Source files: ~370
+Tests:        9,000+
+Binary:       ~6 MB (ReleaseSmall, including the dsh engine)
+RSS:          ~2-3 MB idle; ~288 MB peak during a dsh turn
+```
+
+## Versioning
+
+junclaw releases use **semver** (`vMAJOR.MINOR.PATCH`) - latest `v1.1.2` (2026-10-28, see [Releases](https://github.com/wray-lee/junclaw/releases)). The version is recorded in `build.zig.zon`.
+
+- **Tag format:** `vX.Y.Z` (e.g. `v1.1.2`)
+- **Release binaries derive their embedded version from the git tag** (`v...` -> `junclaw --version`)
+- **Non-release builds default to `dev`** unless you override with `zig build -Dversion=...`
+- **1.x:** config and CLI may still change between minor releases; fork-only features are documented in [CHANGELOG.md](../../CHANGELOG.md)
+- **`junclaw --version`** prints the current version
+
+Upstream nullclaw uses CalVer (`YYYY.M.D`, e.g. `v2026.2.20`); its tags are not junclaw releases.
+
 ## Next Steps
 
 - Read [Architecture](./architecture.md) before editing deeper runtime, security, or provider code

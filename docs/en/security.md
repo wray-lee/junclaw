@@ -112,6 +112,28 @@ not inspect binary image contents, OCR text, or EXIF metadata.
 - `owner_pubkey` is always allowed even if `dm_allowed_pubkeys` is stricter.
 - Private keys are stored encrypted (`enc2:`), decrypted in memory only while the channel runs.
 
+### Nostr Channel Setup
+
+Junclaw speaks Nostr natively via NIP-17 (gift-wrapped private DMs) and NIP-04 (legacy DMs), using [`nak`](https://github.com/fiatjaf/nak).
+
+**Prerequisites:** install `nak` and ensure it is in your `$PATH`.
+
+**Setup via onboarding wizard:**
+
+```bash
+junclaw onboard --interactive   # Step 7 configures Nostr
+```
+
+The wizard will:
+1. Generate a new keypair for your bot or import a key and encrypt it with ChaCha20-Poly1305 (stored as `enc2:`).
+2. Ask for your (owner) pubkey (npub or hex), which is always allowed through DM policy.
+3. Configure relays and DM relays (kind:10050 inbox).
+4. Display the bot pubkey.
+
+Or configure manually under `channels.nostr` in [Configuration](./configuration.md#channels).
+
+**How it works:** on startup, junclaw announces its DM inbox relays (kind:10050), then listens for incoming NIP-17 gift wraps and NIP-04 encrypted DMs. Outbound messages mirror the sender protocol. Multi-relay rumor deduplication prevents duplicate responses when the same message arrives via multiple relays.
+
 ## Recommended Security Config
 
 ```json

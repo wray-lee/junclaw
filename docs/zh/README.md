@@ -6,8 +6,7 @@
 > [wray-lee/junclaw/issues](https://github.com/wray-lee/junclaw/issues)。
 > 代码为 MIT 许可，保留原始版权。junclaw 重命名后，二进制为 `junclaw`，配置目录优先使用 `~/.junclaw`，环境变量优先使用 `JUNCLAW_*`；`NULLCLAW_*` 环境变量和已有 `~/.nullclaw` 仍可回退使用（不会自动迁移或删除 `~/.nullclaw`），Docker 镜像保留 `/usr/local/bin/nullclaw` 软链和 `/nullclaw-data` 路径。
 >
-> 图标为原创同人画作，角色为东方 Project 的纯狐（Junko），(c) Team Shanghai
-> Alice，为本项目绘制；非商业同人作品（不授予图标商用许可）。
+> 图标为 AI 生成的东方 Project（Touhou Project）角色纯狐（Junko）同人图，东方 Project 版权归 Team Shanghai Alice 所有，仅限非商业使用，不授权商业用途。
 
 # Junclaw 中文文档
 
@@ -30,6 +29,7 @@ junclaw 在 1.0.0 中于上游 nullclaw 之上加入了代理引擎层，1.1.0 �
 | `dsh`（默认） | 进程内的 dsh 代理循环 Zig 移植版：JSONL 会话日志、压缩、`/goal`、`/plan`、审批、流式与推理显示，junclaw 工具已桥接，junclaw 安全策略作用于其文件与 shell 工具。`dsh-native` 是别名。 |
 | `native` | 上游原有 `Agent.turn` 引擎，未改动。设 `"harness": "native"` 可切回。 |
 | `dsh-sidecar` | 以 Node 子进程运行真正的 dsh。需要 `-Dharness_dsh=true` 构建和 full 镜像。 |
+| `freehand` | 可选的 Microsoft FreeHand 引擎改编版：极简 prompt、单一策略治理的 `bash` 工具、逐轮 usage/cost 计量、经校验且脱敏的模型可编辑 transcript。`dsh` 仍为默认。 |
 
 从更早的 fork 构建升级：旧配置里的 `"harness": "dsh"` 指的是 sidecar，现在必须写成 `"dsh-sidecar"`。
 
@@ -77,7 +77,7 @@ Docker 镜像（`ghcr.io/wray-lee/junclaw`，仅 `linux/amd64`）：
 | 标签 | 内容 |
 |---|---|
 | `latest`、`v1.1.2`、`main-<sha>` | 精简镜像：发布二进制 + 进程内 dsh 引擎 |
-| `full-dsh`、`full-dsh-v1.1.2`、`full-dsh-main-<sha>` | 加 Node 22 与 dsh sidecar（设 `"harness": "dsh-sidecar"`） |
+| `full-dsh`、`full-dsh-v1.1.2`、`full-dsh-main-<sha>` | 加 Node 26 与 dsh sidecar（设 `"harness": "dsh-sidecar"`） |
 | `main-lightpanda`、`main-lightpanda-<sha>`、`v1.1.2-lightpanda` | 加 Lightpanda（MCP） |
 | `main-browser`、`main-browser-<sha>`、`v1.1.2-browser` | 加 Firefox ESR + geckodriver（`browser` 工具） |
 | `full-dsh-browser`、`full-dsh-browser-<sha>`、`v1.1.2-full-dsh-browser` | `full-dsh` 加 Firefox |
@@ -95,7 +95,7 @@ docker run --rm -it -v nullclaw-data:/nullclaw-data ghcr.io/wray-lee/junclaw:v1.
 git clone https://github.com/wray-lee/junclaw.git
 cd junclaw
 zig build -Doptimize=ReleaseSmall                      # 默认：进程内 dsh 引擎
-zig build -Doptimize=ReleaseSmall -Dharness_dsh=true   # 可选：dsh sidecar（需要 Node 22）
+zig build -Doptimize=ReleaseSmall -Dharness_dsh=true   # 可选：dsh sidecar（需要 Node 22+）
 zig build test --summary all
 ```
 

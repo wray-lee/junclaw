@@ -26,6 +26,11 @@ Junclaw 采用 vtable 可插拔架构。多数能力通过接口实现并在工�
 | Runtime | `RuntimeAdapter` | Native、Docker、WASM | 新增 runtime adapter |
 | Security | `Sandbox` | Landlock、Firejail、Bubblewrap、Docker(auto) | 新增 sandbox backend |
 | Tunnel | `Tunnel` | None、Cloudflare、Tailscale、ngrok、Custom | 新增 tunnel provider |
+| Agent Harness | `Harness` | `dsh`（进程内默认）、`native`、`dsh-sidecar`、`freehand` | 新增 harness engine 并注册 |
+| Identity | `IdentityConfig` | OpenClaw markdown、AIEOS v1.1 JSON | 新增 identity 格式 |
+| Heartbeat | Engine | `HEARTBEAT.md` 周期任务 | - |
+| Skills | Loader | `SKILL.md` YAML frontmatter、TOML manifest、JSON manifest | 新增 skill pack 或 manifest 格式 |
+| Cron | Scheduler | Cron 表达式 + 一次性定时器，JSON 持久化 | - |
 | Peripheral | `Peripheral` | Serial、Arduino、RPi GPIO、STM32/Nucleo | 新增硬件外设驱动 |
 
 ## Memory 子系统
@@ -45,6 +50,40 @@ Junclaw 采用 vtable 可插拔架构。多数能力通过接口实现并在工�
 1. 优先通过新增实现扩展，不直接侵入核心流程。
 2. 保持模块职责单一：provider 不跨层依赖 channel 内部。
 3. 变更高风险路径（security/runtime/gateway/tools）时，必须补失败路径验证。
+
+## Edge MVP（混合宿主 + WASM 逻辑）
+
+如需边缘部署（Cloudflare Worker）并同时用 Telegram + OpenAI，且把 agent 策略放在 WASM 里，参见：
+
+`examples/edge/cloudflare-worker/`
+
+该模式把网络与 secret 留在边缘宿主，通过替换一个很小的 Zig WASM 模块来更换或更新逻辑。
+
+## 基准快照
+
+以下对比数字来自本机基准（macOS arm64，2026 年 2 月），按 0.8 GHz 边缘硬件归一化。Junclaw 一列使用 v1.1.0 发布：二进制大小来自发布资产，测试与源文件数来自源码树，内存来自 linux/amd64 容器测量（空闲 gateway / dsh 单轮峰值），见[安装指南](./installation.md)。
+
+| | [OpenClaw](https://github.com/openclaw/openclaw) | [NanoBot](https://github.com/HKUDS/nanobot) | [PicoClaw](https://github.com/sipeed/picoclaw) | [ZeroClaw](https://github.com/zeroclaw-labs/zeroclaw) | **[Junclaw](https://github.com/wray-lee/junclaw)** |
+|---|---|---|---|---|---|
+| **语言** | TypeScript | Python | Go | Rust | **Zig** |
+| **内存** | > 1 GB | > 100 MB | < 10 MB | < 5 MB | **空闲 ~2-3 MB / 峰值 ~288 MB** |
+| **启动（0.8 GHz）** | > 500 s | > 30 s | < 1 s | < 10 ms | **数毫秒** |
+| **二进制大小** | ~28 MB (dist) | N/A（脚本） | ~8 MB | ~8.8 MB | **~6 MB** |
+| **测试** | - | - | - | 1,017 | **9,000+** |
+| **源文件** | ~400+ | - | - | ~120 | **~370** |
+| **成本** | Mac Mini $599 | Linux SBC ~$50 | Linux 板 $10 | 任意 $10 硬件 | **任意 $5 硬件** |
+
+> 用 `/usr/bin/time -l` 对各对比项目的 ReleaseSmall 构建测量。Junclaw 默认构建是零运行时依赖的静态二进制。
+
+本地复现：
+
+```bash
+zig build -Doptimize=ReleaseSmall
+ls -lh zig-out/bin/junclaw
+
+/usr/bin/time -l zig-out/bin/junclaw --help
+/usr/bin/time -l zig-out/bin/junclaw status
+```
 
 ## 下一步
 

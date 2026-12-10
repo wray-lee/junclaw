@@ -40,6 +40,11 @@ Junclaw uses a vtable-driven pluggable architecture. Most capabilities are exten
 | Runtime | `RuntimeAdapter` | Native, Docker, WASM | Add runtime adapter |
 | Security | `Sandbox` | Landlock, Firejail, Bubblewrap, Docker(auto) | Add sandbox backend |
 | Tunnel | `Tunnel` | None, Cloudflare, Tailscale, ngrok, Custom | Add tunnel provider |
+| Agent Harness | `Harness` | `dsh` (in-process default), `native`, `dsh-sidecar`, `freehand` | Add a harness engine and register it |
+| Identity | `IdentityConfig` | OpenClaw markdown, AIEOS v1.1 JSON | Add an identity format |
+| Heartbeat | Engine | `HEARTBEAT.md` periodic tasks | - |
+| Skills | Loader | `SKILL.md` YAML frontmatter, TOML manifest, JSON manifest | Add a skill pack or manifest format |
+| Cron | Scheduler | Cron expressions + one-shot timers, JSON persistence | - |
 | Peripheral | `Peripheral` | Serial, Arduino, RPi GPIO, STM32/Nucleo | Add hardware driver |
 
 ## Memory Stack
@@ -59,6 +64,40 @@ Junclaw uses a vtable-driven pluggable architecture. Most capabilities are exten
 1. Prefer extension through implementations, not invasive core rewrites.
 2. Keep subsystem boundaries strict (avoid cross-subsystem internals coupling).
 3. For high-risk paths (`security/runtime/gateway/tools`), include boundary/failure-path validation.
+
+## Edge MVP (Hybrid Host + WASM Logic)
+
+If you want edge deployment (Cloudflare Worker) with Telegram + OpenAI while keeping agent policy in WASM, see:
+
+`examples/edge/cloudflare-worker/`
+
+This pattern keeps networking/secrets in the edge host and lets you swap/update logic by replacing a tiny Zig WASM module.
+
+## Benchmark Snapshot
+
+Comparison figures from a local machine benchmark (macOS arm64, Feb 2026), normalized for 0.8 GHz edge hardware. The Junclaw column uses the v1.1.0 release: binary size from the release asset, tests and source files from the tree, memory from the linux/amd64 container measurements (idle gateway / peak during a dsh turn) in [Installation](./installation.md).
+
+| | [OpenClaw](https://github.com/openclaw/openclaw) | [NanoBot](https://github.com/HKUDS/nanobot) | [PicoClaw](https://github.com/sipeed/picoclaw) | [ZeroClaw](https://github.com/zeroclaw-labs/zeroclaw) | **[Junclaw](https://github.com/wray-lee/junclaw)** |
+|---|---|---|---|---|---|
+| **Language** | TypeScript | Python | Go | Rust | **Zig** |
+| **RAM** | > 1 GB | > 100 MB | < 10 MB | < 5 MB | **~2-3 MB idle / ~288 MB peak** |
+| **Startup (0.8 GHz)** | > 500 s | > 30 s | < 1 s | < 10 ms | **few ms** |
+| **Binary Size** | ~28 MB (dist) | N/A (scripts) | ~8 MB | ~8.8 MB | **~6 MB** |
+| **Tests** | - | - | - | 1,017 | **9,000+** |
+| **Source Files** | ~400+ | - | - | ~120 | **~370** |
+| **Cost** | Mac Mini $599 | Linux SBC ~$50 | Linux Board $10 | Any $10 hardware | **Any $5 hardware** |
+
+> Measured with `/usr/bin/time -l` on ReleaseSmall builds for the compared projects. The default Junclaw build is a static binary with zero runtime dependencies.
+
+Reproduce locally:
+
+```bash
+zig build -Doptimize=ReleaseSmall
+ls -lh zig-out/bin/junclaw
+
+/usr/bin/time -l zig-out/bin/junclaw --help
+/usr/bin/time -l zig-out/bin/junclaw status
+```
 
 ## Next Steps
 

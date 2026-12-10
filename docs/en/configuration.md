@@ -159,6 +159,29 @@ Common per-provider fields:
 - `max_streaming_prompt_bytes`: skip streaming above this estimated prompt size.
 - `chat_template_enable_thinking_param`: for custom OpenAI-compatible vLLM/Qwen endpoints, map `reasoning_effort` to `chat_template_kwargs.enable_thinking`.
 
+#### Vertex AI `service_account` mode
+
+`models.providers.vertex.api_key` supports either a bearer token (`ya29...`) or a full Google service-account JSON object (same shape as the Apps Script `GEMINI_KEY`, with `project_id`, `client_email`, and `private_key`). `models.providers.vertex.base_url` can be set explicitly (`.../projects/<id>/locations/<loc>/publishers/google/models`), or omitted when service-account JSON is used: junclaw then derives it from `project_id`, with `VERTEX_LOCATION` defaulting to `global`. Service-account mode requires `openssl` in `$PATH` for RS256 JWT signing.
+
+```json
+{
+  "models": {
+    "providers": {
+      "vertex": {
+        "api_key": {
+          "type": "service_account",
+          "project_id": "example-project",
+          "client_email": "svc@example-project.iam.gserviceaccount.com",
+          "private_key": "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+        }
+      }
+    }
+  }
+}
+```
+
+Omitting `base_url` is supported in this mode; set it explicitly only when you need a non-default location or endpoint shape.
+
 #### Native Anthropic provider
 
 Junclaw has a dedicated Anthropic provider that connects directly to the Anthropic API
@@ -855,6 +878,38 @@ WeChat notes:
 - An empty `allow_from` denies inbound messages; list trusted OpenIDs explicitly, or use `"*"` only for an intentionally open account.
 - Build with `-Dchannels=wechat` (or `-Dchannels=all`) if your binary was compiled without the WeChat channel.
 
+#### IRC accounts (including meshrelay)
+
+```json
+{
+  "channels": {
+    "irc": {
+      "accounts": {
+        "main": {
+          "host": "irc.libera.chat",
+          "port": 6697,
+          "nick": "junclaw",
+          "channels": ["#junclaw"],
+          "tls": true,
+          "allow_from": ["user1"]
+        },
+        "meshrelay": {
+          "host": "irc.meshrelay.xyz",
+          "port": 6697,
+          "nick": "junclaw",
+          "channels": ["#agents"],
+          "tls": true,
+          "nickserv_password": "YOUR_NICKSERV_PASSWORD",
+          "allow_from": ["*"]
+        }
+      }
+    }
+  }
+}
+```
+
+Each object key under `channels.irc.accounts` is an `account_id`; `meshrelay` above is one such account entry, not a separate top-level channel.
+
 #### Weixin — WeChat iLink Bot (QR Code Login)
 
 The `weixin` channel authorizes a WeChat iLink bot by QR code. This is separate
@@ -1122,6 +1177,35 @@ Remote/headless example:
   }
 }
 ```
+
+Relay transport (outbound agent socket to a WebChannel relay) is configured with `transport: "relay"`:
+
+```json
+{
+  "channels": {
+    "web": {
+      "accounts": {
+        "default": {
+          "transport": "relay",
+          "relay_url": "wss://relay.example.com/ws/agent",
+          "relay_agent_id": "default",
+          "relay_token": "replace-with-relay-token",
+          "relay_token_ttl_secs": 2592000,
+          "relay_pairing_code_ttl_secs": 300,
+          "relay_ui_token_ttl_secs": 86400,
+          "relay_e2e_required": false
+        }
+      }
+    }
+  }
+}
+```
+
+- Replace `relay_url` with your relay endpoint; `wss://relay.example.com/ws/agent` is a neutral placeholder, not a default hosted relay.
+- Relay token lifecycle: `relay_token` (config) -> `JUNCLAW_RELAY_TOKEN` (env, `NULLCLAW_RELAY_TOKEN` still accepted) -> persisted `web-relay-<account_id>` credential -> generated token.
+- Relay UI handshake: send `pairing_request` with a one-time `pairing_code`, receive `pairing_result` with a UI `access_token` JWT (and an optional `set_cookie` string for the relay HTTP layer). Relay `user_message` must include a valid UI JWT in `access_token` (top-level or `payload.access_token`).
+- If `relay_e2e_required` is true, UI and agent exchange X25519 keys during pairing and send encrypted payloads in `payload.e2e`.
+- The WebChannel event envelope is defined in [spec/webchannel_v1.json](../../spec/webchannel_v1.json).
 
 Effect on delivery:
 
@@ -1758,6 +1842,13 @@ Notes:
   - **HTTPS-only policy**: The `http_request` and `web_fetch` tools require `https://` URLs. Plain HTTP is rejected for security. Note: This does not affect `web_search` tool's `search_base_url` which allows HTTP for local hosts.
   - **Failure reporting**: `web_fetch` reports the HTTP status and an actionable reason instead of a generic curl failure — 429 says the site is rate-limiting this server, 403 says the site blocked the request, 404 says the page was not found, and timeouts/DNS/TLS errors are named separately. Responses larger than 4 MiB are truncated and marked `[truncated: response exceeded N bytes]` instead of failing. Redirects are not followed automatically; the error names the target URL to retry directly.
   - **Check order**: Allowlist is checked BEFORE DNS resolution to prevent DNS exfiltration attacks.
+
+- Invalid `http_request.search_base_url` fails config validation at startup (no automatic fallback for a malformed URL).
+- `http_request.search_provider` supports: `auto`, `searxng`, `duckduckgo` (`ddg`), `brave`, `firecrawl`, `tavily`, `perplexity`, `exa`, `jina`.
+- `http_request.search_fallback_providers` is optional and is tried in order when the primary provider fails.
+- Provider env vars: `BRAVE_API_KEY`, `FIRECRAWL_API_KEY`, `TAVILY_API_KEY`, `PERPLEXITY_API_KEY`, `EXA_API_KEY`, `JINA_API_KEY` (or shared `WEB_SEARCH_API_KEY` where supported). DuckDuckGo and SearXNG do not require API keys.
+- `allowed_commands` entries support `"cmd"`, `"cmd *"`, and `"*"`: the first two allow that command family at the allowlist stage, `"*"` allows any command at the allowlist stage. High-risk and medium-risk runtime gates still apply after the allowlist check; set `block_medium_risk_commands: false` when you intentionally allow network/transfer commands such as `curl`/`wget` or other medium-risk mutations.
+- `allowed_paths: ["*"]` allows access outside the workspace, except system-protected paths.
 
 ## Validate After Config Changes
 

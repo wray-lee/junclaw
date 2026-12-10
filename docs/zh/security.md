@@ -42,6 +42,28 @@ Junclaw 默认走 secure-by-default：本地绑定、配对鉴权、沙箱隔离
 - `owner_pubkey` 始终允许（即使 `dm_allowed_pubkeys` 更严格）。
 - 私钥使用 `enc2:` 加密格式落盘，仅运行时解密到内存；停止 channel 后清理。
 
+### Nostr 渠道配置
+
+Junclaw 原生支持 Nostr，通过 NIP-17（gift-wrapped 私聊 DM）和 NIP-04（旧版 DM）通信，使用 [`nak`](https://github.com/fiatjaf/nak)。
+
+**前置条件：** 安装 `nak`，并确保它位于 `$PATH` 中。
+
+**通过 onboarding 向导配置：**
+
+```bash
+junclaw onboard --interactive   # Step 7 配置 Nostr
+```
+
+向导会：
+1. 为 bot 生成新的密钥对，或导入密钥并用 ChaCha20-Poly1305 加密（以 `enc2:` 存储）。
+2. 询问你的（owner）pubkey（npub 或 hex），它在 DM 策略中始终放行。
+3. 配置 relays 和 DM relays（kind:10050 inbox）。
+4. 显示 bot 的 pubkey。
+
+也可以在 [配置指南](./configuration.md#channels) 的 `channels.nostr` 下手动配置。
+
+**工作方式：** 启动时，junclaw 先公告自己的 DM inbox relays（kind:10050），再监听传入的 NIP-17 gift wraps 和 NIP-04 加密 DM。出站消息跟随对方使用的协议。多 relay rumor 去重避免同一条消息经多个 relay 到达时产生重复回复。
+
 ## 推荐安全配置
 
 ```json
