@@ -35,7 +35,7 @@ services:
       - path: .env.signal
         required: true
     volumes:
-      - nullclaw-data:/root/.nullclaw
+      - junclaw-data:/root/.nullclaw
       - ./config.signal.json:/nullclaw-data/.nullclaw/config.json:ro
     environment:
       # NULLCLAW_CONFIG kept for back-compat; src has no reader for it (config resolves from HOME).

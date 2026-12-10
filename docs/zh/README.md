@@ -1,7 +1,6 @@
 > **个人分叉。** `junclaw` 是 [nullclaw/nullclaw](https://github.com/nullclaw/nullclaw)
 > 的个人硬分叉，由 [@wray-lee](https://github.com/wray-lee) 维护。它以 **merge**
-> 方式跟随上游（绝不 rebase）。上游兼容的修复会排队提交上游；已有上游 PR 跟踪于
-> [nullclaw/nullclaw#1066](https://github.com/nullclaw/nullclaw/issues/1066)。
+> 方式跟随上游（绝不 rebase）。
 > 仅 fork 的功能（dsh harness、浏览器镜像）留在此仓库；junclaw 的问题请报到
 > [wray-lee/junclaw/issues](https://github.com/wray-lee/junclaw/issues)。
 > 代码为 MIT 许可，保留原始版权。junclaw 重命名后，二进制为 `junclaw`，配置目录优先使用 `~/.junclaw`，环境变量优先使用 `JUNCLAW_*`；`NULLCLAW_*` 环境变量和已有 `~/.nullclaw` 仍可回退使用（不会自动迁移或删除 `~/.nullclaw`），Docker 镜像保留 `/usr/local/bin/nullclaw` 软链和 `/nullclaw-data` 路径。
@@ -86,7 +85,7 @@ Docker 镜像（`ghcr.io/wray-lee/junclaw`，仅 `linux/amd64`）：
 
 ```bash
 docker pull ghcr.io/wray-lee/junclaw:v1.1.2
-docker run --rm -it -v nullclaw-data:/nullclaw-data ghcr.io/wray-lee/junclaw:v1.1.2 status
+docker run --rm -it -v junclaw-data:/nullclaw-data ghcr.io/wray-lee/junclaw:v1.1.2 status
 ```
 
 ### 源码构建

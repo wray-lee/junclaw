@@ -80,18 +80,30 @@ junclaw 提供自己的 OCI 镜像：`ghcr.io/wray-lee/junclaw`（仅 `linux/amd
 命名数据卷会保留首次填充时的属主。如果该卷是由 `/nullclaw-data` 属主为 root 的旧镜像创建的，即使镜像已经修复，容器仍会报 `AccessDenied`。以 root 身份执行一次修复：
 
 ```bash
-docker run --rm -u 0 -v nullclaw-data:/nullclaw-data \
+docker run --rm -u 0 -v junclaw-data:/nullclaw-data \
   --entrypoint sh ghcr.io/wray-lee/junclaw:v1.1.2 \
   -c 'chown -R 65534:65534 /nullclaw-data'
 ```
 
 绑定挂载（bind mount）不受该命令影响：它们继承宿主目录的属主，因此被挂载的目录必须对 uid `65534` 可写。
 
+### 从 `nullclaw-data` 数据卷迁移
+
+本页示例以前把数据卷命名为 `nullclaw-data`，现在改为 `junclaw-data`，容器内路径仍是 `/nullclaw-data`。Docker 不能重命名数据卷，因此以 root 身份把旧卷复制到新卷一次：
+
+```bash
+docker run --rm -u 0 -v nullclaw-data:/from -v junclaw-data:/to \
+  --entrypoint sh ghcr.io/wray-lee/junclaw:v1.1.2 \
+  -c 'cp -a /from/. /to/ && chown -R 65534:65534 /to'
+```
+
+复制不会改动 `nullclaw-data`；确认新卷可用后再用 `docker volume rm nullclaw-data` 删除旧卷。Docker Compose 会给数据卷加项目名前缀（默认是目录名），所以仓库自带的 `docker-compose.yml` 对应的卷名是 `<project>_nullclaw-data` 与 `<project>_junclaw-data`，可用 `docker volume ls` 查看。请在 `docker compose up` 之前完成复制，这样 gateway 启动时用的就是复制过来的数据。
+
 ### 单次命令
 
 ```bash
 docker run --rm -it \
-  -v nullclaw-data:/nullclaw-data \
+  -v junclaw-data:/nullclaw-data \
   ghcr.io/wray-lee/junclaw:v1.1.2 status
 ```
 
@@ -99,7 +111,7 @@ docker run --rm -it \
 
 ```bash
 docker run --rm -it \
-  -v nullclaw-data:/nullclaw-data \
+  -v junclaw-data:/nullclaw-data \
   ghcr.io/wray-lee/junclaw:v1.1.2 onboard --interactive
 ```
 
@@ -107,7 +119,7 @@ docker run --rm -it \
 
 ```bash
 docker run --rm -it \
-  -v nullclaw-data:/nullclaw-data \
+  -v junclaw-data:/nullclaw-data \
   ghcr.io/wray-lee/junclaw:v1.1.2 agent
 ```
 
@@ -116,7 +128,7 @@ docker run --rm -it \
 ```bash
 docker run --rm -it \
   -p 127.0.0.1:3000:3000 \
-  -v nullclaw-data:/nullclaw-data \
+  -v junclaw-data:/nullclaw-data \
   ghcr.io/wray-lee/junclaw:v1.1.2
 ```
 
