@@ -230,7 +230,7 @@ We accept implementations against the vtable extension points:
 - `Peripheral` implementations live in `src/peripherals.zig`.
 - `Skill` packs live in `~/.junclaw/workspace/skills/`.
 
-Send Junclaw changes as pull requests to [wray-lee/junclaw](https://github.com/wray-lee/junclaw). We track upstream pull requests in [nullclaw/nullclaw#1066](https://github.com/nullclaw/nullclaw/issues/1066). [CONTRIBUTING.md](CONTRIBUTING.md) lists the validation commands, and the [development guide](docs/en/development.md) documents the source layout and versioning rules.
+Send Junclaw changes as pull requests to [wray-lee/junclaw](https://github.com/wray-lee/junclaw). [CONTRIBUTING.md](CONTRIBUTING.md) lists the validation commands, and the [development guide](docs/en/development.md) documents the source layout and versioning rules.
 
 ## Fork Notice
 

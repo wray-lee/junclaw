@@ -230,7 +230,7 @@ Junclaw 默认强制八项控制:
 - `Peripheral` 实现放 `src/peripherals.zig`。
 - `Skill` 包放 `~/.junclaw/workspace/skills/`。
 
-Junclaw 的改动请向 [wray-lee/junclaw](https://github.com/wray-lee/junclaw) 提 PR。我们在 [nullclaw/nullclaw#1066](https://github.com/nullclaw/nullclaw/issues/1066) 追踪上游 PR。[CONTRIBUTING.md](CONTRIBUTING.md)列出了验证命令，[开发指南](docs/zh/development.md)说明源码布局与版本规范。
+Junclaw 的改动请向 [wray-lee/junclaw](https://github.com/wray-lee/junclaw) 提 PR。[CONTRIBUTING.md](CONTRIBUTING.md)列出了验证命令，[开发指南](docs/zh/development.md)说明源码布局与版本规范。
 
 ## 分叉说明
 
