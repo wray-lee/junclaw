@@ -476,7 +476,7 @@ fn uninstall(allocator: std.mem.Allocator) !void {
         const plist = try macosServiceFile(allocator);
         defer allocator.free(plist);
         std_compat.fs.deleteFileAbsolute(plist) catch {};
-        if (legacyMacosServiceFile(allocator)) |legacy_plist| {
+        if (legacyMacosServiceFile(allocator) catch null) |legacy_plist| {
             defer allocator.free(legacy_plist);
             std_compat.fs.deleteFileAbsolute(legacy_plist) catch {};
         }
