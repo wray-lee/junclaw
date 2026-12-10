@@ -19,6 +19,7 @@ const primary_telegram_commands = [_]TelegramCommand{
     .{ .command = "whoami", .description = "Show current session id" },
     .{ .command = "config", .description = "Manage runtime configuration" },
     .{ .command = "model", .description = "Switch model" },
+    .{ .command = "harness", .description = "Switch agent engine" },
     .{ .command = "think", .description = "Set thinking level" },
     .{ .command = "verbose", .description = "Set verbose level" },
     .{ .command = "reasoning", .description = "Set reasoning output" },
@@ -92,6 +93,8 @@ test "telegram command catalog appends grouped commands" {
 
     try std.testing.expect(std.mem.indexOf(u8, out.items, "\"command\":\"menu\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, out.items, "\"command\":\"config\"") != null);
+    // Regression: /harness worked but was missing from the Telegram command menu.
+    try std.testing.expect(std.mem.indexOf(u8, out.items, "\"command\":\"harness\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, out.items, "\"command\":\"memory\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, out.items, "\"command\":\"skills\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, out.items, "\"command\":\"iskill\"") != null);

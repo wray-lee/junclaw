@@ -43,6 +43,10 @@
   captured output is empty. The `dsh-sidecar` sidecar stays pinned to
   `0.2.1-rc.2`.
 
+### Fixed
+
+- Telegram: `/harness` now appears in the bot command menu (it worked when typed but was missing from the list registered with `setMyCommands`).
+
 ## 1.1.2 - 2026-10-28
 
 The in-process dsh engine now matches the native engine: channel attachments,
