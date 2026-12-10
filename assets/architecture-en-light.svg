@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+<title id="t">Junclaw architecture</title>
+<desc id="d">Channels send messages through the gateway and session manager to the harness port, which runs one of four engines and calls providers, memory, and sandboxed tools; replies stream back to the channel.</desc>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#B9AECB"/></marker><marker id="arrg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#B8891F"/></marker><marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#7A4DBC"/></marker></defs>
+<rect width="960" height="440" rx="14" fill="#F5F3F8"/>
+<text x="32" y="44" font-size="15" font-weight="600" fill="#2B1A3A">Channels</text>
+<rect x="32" y="60" width="112" height="26" rx="13" fill="#EEE9F5"/>
+<text x="46" y="77.5" font-size="12.5" fill="#2B1A3A">Telegram</text>
+<rect x="32" y="92" width="112" height="26" rx="13" fill="#EEE9F5"/>
+<text x="46" y="109.5" font-size="12.5" fill="#2B1A3A">Discord</text>
+<rect x="32" y="124" width="112" height="26" rx="13" fill="#EEE9F5"/>
+<text x="46" y="141.5" font-size="12.5" fill="#2B1A3A">Slack</text>
+<rect x="32" y="156" width="112" height="26" rx="13" fill="#EEE9F5"/>
+<text x="46" y="173.5" font-size="12.5" fill="#2B1A3A">Signal</text>
+<rect x="32" y="188" width="112" height="26" rx="13" fill="#EEE9F5"/>
+<text x="46" y="205.5" font-size="12.5" fill="#2B1A3A">Matrix</text>
+<rect x="32" y="220" width="112" height="26" rx="13" fill="#EEE9F5"/>
+<text x="46" y="237.5" font-size="12.5" fill="#2B1A3A">WhatsApp</text>
+<rect x="32" y="252" width="112" height="26" rx="13" fill="#EEE9F5"/>
+<text x="46" y="269.5" font-size="12.5" fill="#2B1A3A">Web</text>
+<rect x="32" y="284" width="112" height="26" rx="13" fill="#EEE9F5"/>
+<text x="46" y="301.5" font-size="12.5" fill="#2B1A3A">CLI</text>
+<text x="36" y="328" font-size="12" fill="#6B5C78">20+ in total</text>
+<rect x="196" y="107.0" width="196" height="64" rx="10" fill="#FFFFFF" stroke="#D9D1E4"/>
+<text x="212" y="134.0" font-size="15" font-weight="600" fill="#2B1A3A">Gateway</text>
+<text x="212" y="154.0" font-size="12" fill="#6B5C78">HTTP, webhooks, pairing, A2A</text>
+<rect x="196" y="199.0" width="196" height="64" rx="10" fill="#FFFFFF" stroke="#D9D1E4"/>
+<text x="212" y="226.0" font-size="15" font-weight="600" fill="#2B1A3A">Sessions</text>
+<text x="212" y="246.0" font-size="12" fill="#6B5C78">queue, steer, mid-turn input</text>
+<path d="M144,73 C172,73 166,139.0 194,139.0" fill="none" stroke="#B9AECB" stroke-width="1" opacity="0.55"/>
+<path d="M144,105 C172,105 166,139.0 194,139.0" fill="none" stroke="#B9AECB" stroke-width="1" opacity="0.55"/>
+<path d="M144,137 C172,137 166,139.0 194,139.0" fill="none" stroke="#B9AECB" stroke-width="1" opacity="0.55"/>
+<path d="M144,169 C172,169 166,139.0 194,139.0" fill="none" stroke="#B9AECB" stroke-width="1" opacity="0.55"/>
+<path d="M144,201 C172,201 166,139.0 194,139.0" fill="none" stroke="#B9AECB" stroke-width="1" opacity="0.55"/>
+<path d="M144,233 C172,233 166,139.0 194,139.0" fill="none" stroke="#B9AECB" stroke-width="1" opacity="0.55"/>
+<path d="M144,265 C172,265 166,139.0 194,139.0" fill="none" stroke="#B9AECB" stroke-width="1" opacity="0.55"/>
+<path d="M144,297 C172,297 166,139.0 194,139.0" fill="none" stroke="#B9AECB" stroke-width="1" opacity="0.55"/>
+<path d="M236,171.0 L236,197.0" stroke="#B9AECB" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="438" y="61.0" width="220" height="248" rx="16" fill="#FBF3DC" stroke="#B8891F" stroke-width="2"/>
+<text x="458" y="95.0" font-size="18" font-weight="700" fill="#2B1A3A">Harness port</text>
+<text x="458" y="115.0" font-size="12" fill="#6B5C78">one turn seam, four engines</text>
+<rect x="458" y="133.0" width="180" height="30" rx="7" fill="#FFFFFF" stroke="#B8891F" stroke-width="1.5"/>
+<circle cx="474" cy="148.0" r="4.5" fill="#B8891F" stroke="#B8891F" stroke-width="1.5"/>
+<text x="488" y="152.5" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#2B1A3A">dsh</text>
+<text x="626" y="152.5" font-size="11" text-anchor="end" fill="#B8891F">default</text>
+<rect x="458" y="169.0" width="180" height="30" rx="7" fill="#FFFFFF" stroke="#D9D1E4" stroke-width="1"/>
+<circle cx="474" cy="184.0" r="4.5" fill="none" stroke="#B8891F" stroke-width="1.5"/>
+<text x="488" y="188.5" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#2B1A3A">native</text>
+<rect x="458" y="205.0" width="180" height="30" rx="7" fill="#FFFFFF" stroke="#D9D1E4" stroke-width="1"/>
+<circle cx="474" cy="220.0" r="4.5" fill="none" stroke="#B8891F" stroke-width="1.5"/>
+<text x="488" y="224.5" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#2B1A3A">dsh-sidecar</text>
+<rect x="458" y="241.0" width="180" height="30" rx="7" fill="#FFFFFF" stroke="#D9D1E4" stroke-width="1"/>
+<circle cx="474" cy="256.0" r="4.5" fill="none" stroke="#B8891F" stroke-width="1.5"/>
+<text x="488" y="260.5" font-size="13" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" fill="#2B1A3A">freehand</text>
+<text x="458" y="291.0" font-size="11.5" fill="#6B5C78">switch at runtime with /harness</text>
+<path d="M392,231.0 C416,231.0 412,185.0 436,185.0" fill="none" stroke="#B8891F" stroke-width="1.8" marker-end="url(#arrg)"/>
+<rect x="706" y="55.0" width="228" height="62" rx="10" fill="#FFFFFF" stroke="#D9D1E4"/>
+<text x="722" y="82.0" font-size="15" font-weight="600" fill="#2B1A3A">Providers</text>
+<text x="722" y="102.0" font-size="12" fill="#6B5C78">50+ model APIs and any OpenAI API</text>
+<rect x="706" y="131.0" width="228" height="62" rx="10" fill="#FFFFFF" stroke="#D9D1E4"/>
+<text x="722" y="158.0" font-size="15" font-weight="600" fill="#2B1A3A">Memory</text>
+<text x="722" y="178.0" font-size="12" fill="#6B5C78">SQLite FTS5 + vectors, 10 engines</text>
+<rect x="696" y="215.0" width="248" height="120" rx="12" fill="none" stroke="#B3313E" stroke-width="1.4" stroke-dasharray="5 4"/>
+<rect x="706" y="225.0" width="228" height="62" rx="10" fill="#FFFFFF" stroke="#D9D1E4"/>
+<text x="722" y="252.0" font-size="15" font-weight="600" fill="#2B1A3A">Tools</text>
+<text x="722" y="272.0" font-size="12" fill="#6B5C78">35+ built-in, MCP, browser</text>
+<text x="710" y="309.0" font-size="12" font-weight="600" fill="#B3313E">Security policy and sandbox</text>
+<text x="710" y="325.0" font-size="11.5" fill="#6B5C78">Landlock, Firejail, Bubblewrap, Docker</text>
+<path d="M658,185.0 C682,185.0 666,86.0 704,86.0" fill="none" stroke="#B9AECB" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M658,185.0 C682,185.0 666,162.0 704,162.0" fill="none" stroke="#B9AECB" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M658,185.0 C682,185.0 666,256.0 694,256.0" fill="none" stroke="#B9AECB" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M548.0,309.0 C548.0,414 488.0,414 438,414 L182,414 C92,414 88,408 88,340" fill="none" stroke="#7A4DBC" stroke-width="1.6" stroke-dasharray="1 0" marker-end="url(#arr2)"/>
+<text x="196" y="406" font-size="12" fill="#7A4DBC">replies stream back to the same channel</text>
+</svg>

@@ -114,24 +114,12 @@ junclaw doctor
 
 ## 架构
 
-渠道把消息送入 gateway，gateway 把消息送入 agent 与 harness 端口，该端口再调用 provider、memory、工具与安全策略层。
+消息从渠道进入，经过 gateway 与会话管理，到达 harness 端口。当前引擎调用 provider、memory 与工具，工具运行在安全策略与沙箱之内。回复以流式返回消息来源的渠道。
 
-```mermaid
-flowchart LR
-    A["渠道: CLI、Telegram、Discord、Slack、Web、20+"]
-    B["Gateway: HTTP、配对、webhook、A2A"]
-    C["Agent 与 harness 端口: dsh、native、dsh-sidecar、freehand"]
-    D["Provider: 50+ LLM API"]
-    E["Memory: SQLite FTS5 与向量、10 引擎"]
-    F["工具: 35+ 工具、MCP、浏览器"]
-    G["安全: 策略、沙箱、密钥"]
-    A --> B
-    B --> C
-    C --> D
-    C --> E
-    C --> F
-    C --> G
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-zh-dark.svg" />
+  <img src="assets/architecture-zh-light.svg" alt="Junclaw 架构：渠道经 Gateway 与会话进入 harness 端口，端口运行四个引擎之一并调用 providers、memory 与沙箱内的工具，回复以流式返回原渠道。" width="100%" />
+</picture>
 
 每个子系统都是 vtable 接口。Junclaw 按这些接口实现了渠道、provider、工具、memory 后端、隧道、沙箱、Observer 与运行时，运营者通过配置替换实现。[架构指南](docs/zh/architecture.md)列出了完整子系统表、Memory 栈与 Edge MVP WASM 模式。[开发指南](docs/zh/development.md)说明了源码布局、项目统计、渠道链路覆盖与版本规范。
 

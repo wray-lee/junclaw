@@ -114,24 +114,12 @@ The [commands reference](docs/en/commands.md) documents every command, the OpenC
 
 ## Architecture
 
-Channels feed the gateway, the gateway feeds the agent and harness port, and the port calls providers, memory, tools, and the security policy layer.
+A message enters through a channel, passes the gateway and the session manager, and reaches the harness port. The selected engine calls providers, memory, and tools; tools run inside the security policy and sandbox. The reply streams back to the channel it came from.
 
-```mermaid
-flowchart LR
-    A["Channels: CLI, Telegram, Discord, Slack, Web, 20+"]
-    B["Gateway: HTTP, pairing, webhooks, A2A"]
-    C["Agent and harness port: dsh, native, dsh-sidecar, freehand"]
-    D["Providers: 50+ LLM APIs"]
-    E["Memory: SQLite FTS5 and vector, 10 engines"]
-    F["Tools: 35+ tools, MCP, browser"]
-    G["Security: policy, sandbox, secrets"]
-    A --> B
-    B --> C
-    C --> D
-    C --> E
-    C --> F
-    C --> G
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/architecture-en-dark.svg" />
+  <img src="assets/architecture-en-light.svg" alt="Junclaw architecture: channels pass through the gateway and sessions to the harness port, which runs one of four engines and calls providers, memory, and sandboxed tools; replies stream back to the channel." width="100%" />
+</picture>
 
 Each subsystem is a vtable interface. We implemented channels, providers, tools, memory backends, tunnels, sandboxes, observers, and runtimes against those interfaces, so an operator replaces an implementation through configuration. The [architecture guide](docs/en/architecture.md) lists every subsystem, the memory stack, and the Edge MVP WASM pattern. The [development guide](docs/en/development.md) covers the source layout, project statistics, channel flow coverage, and versioning rules.
 
