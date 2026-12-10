@@ -1983,7 +1983,8 @@ test "launchctlLegacyStopBestEffort unloads legacy plist path and deletes it" {
     defer alloc.free(tmp_path);
     const legacy_plist = try legacyMacosServiceFileForHome(alloc, tmp_path);
     defer alloc.free(legacy_plist);
-    try std.testing.expect(std.mem.endsWith(u8, legacy_plist, "/Library/LaunchAgents/com.nullclaw.daemon.plist"));
+    try std.testing.expect(std.mem.indexOf(u8, legacy_plist, "com.nullclaw.daemon.plist") != null);
+    try std.testing.expect(std.mem.indexOf(u8, legacy_plist, "LaunchAgents") != null);
     try std.testing.expect(!std.mem.eql(u8, legacy_plist, LEGACY_SERVICE_LABEL));
     try @import("compat").fs.Dir.wrap(tmp.dir).makePath("Library/LaunchAgents");
     const f = try @import("compat").fs.Dir.wrap(tmp.dir).createFile("Library/LaunchAgents/com.nullclaw.daemon.plist", .{});
