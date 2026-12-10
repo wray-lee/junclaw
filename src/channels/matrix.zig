@@ -415,7 +415,7 @@ pub const MatrixChannel = struct {
 
     fn nextTxnId(self: *MatrixChannel, buf: []u8) ![]const u8 {
         self.txn_counter += 1;
-        return std.fmt.bufPrint(buf, "nullclaw-{s}-{d}-{d}", .{
+        return std.fmt.bufPrint(buf, "junclaw-{s}-{d}-{d}", .{
             self.account_id,
             std_compat.time.timestamp(),
             self.txn_counter,

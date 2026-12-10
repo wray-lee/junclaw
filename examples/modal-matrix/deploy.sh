@@ -25,8 +25,8 @@ if [ ${#missing[@]} -gt 0 ]; then
 fi
 
 # --- Check binary + config ---
-if [ ! -f "$SCRIPT_DIR/nullclaw-linux-musl" ]; then
-  echo "Missing nullclaw-linux-musl — run ./install.sh first"
+if [ ! -f "$SCRIPT_DIR/junclaw-linux-musl" ]; then
+  echo "Missing junclaw-linux-musl — run ./install.sh first"
   exit 1
 fi
 
@@ -41,4 +41,4 @@ modal deploy "$SCRIPT_DIR/modal_app.py"
 
 echo ""
 echo ">>> Deployed! View logs:"
-echo "  modal app logs nullclaw-matrix"
+echo "  modal app logs junclaw-matrix"

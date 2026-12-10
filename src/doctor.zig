@@ -1,4 +1,4 @@
-//! Doctor -- system diagnostics for nullclaw.
+//! Doctor -- system diagnostics for junclaw.
 //!
 //! Mirrors ZeroClaw's doctor module with severity-based diagnostics:
 //!   - DiagItem system with ok/warn/err severity levels
@@ -6,7 +6,7 @@
 //!   - Workspace integrity (writable probe, disk space, key files)
 //!   - Daemon state with proper JSON parsing
 //!   - Environment checks (git, curl, shell, home)
-//!   - Sandbox, cron status, channel connectivity (nullclaw-specific)
+//!   - Sandbox, cron status, channel connectivity (junclaw-specific)
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -32,7 +32,7 @@ const SCHEDULER_STALE_SECONDS: i64 = 120;
 const CHANNEL_STALE_SECONDS: i64 = 300;
 const COMMAND_VERSION_PREVIEW_CHARS: usize = 60;
 const NON_CLI_CHANNEL_CONFIGURED_MESSAGE = "at least one non-CLI channel configured";
-const NO_NON_CLI_CHANNELS_CONFIGURED_MESSAGE = "no non-CLI channels configured -- run `nullclaw onboard` to set one up";
+const NO_NON_CLI_CHANNELS_CONFIGURED_MESSAGE = "no non-CLI channels configured -- run `junclaw onboard` to set one up";
 const CLI_ALWAYS_AVAILABLE_MESSAGE = "CLI always available";
 // ── ANSI color support ──────────────────────────────────────────
 
@@ -293,13 +293,13 @@ pub fn runDoctor(
     try checkDaemonState(allocator, config, &items);
     try checkEnvironment(allocator, &items);
 
-    // nullclaw-specific extras
+    // junclaw-specific extras
     checkSandbox(allocator, config, &items);
     try checkCronStatus(allocator, &items);
     checkChannels(allocator, config, &items);
 
     // Print grouped report
-    try writer.writeAll("nullclaw Doctor (enhanced)\n\n");
+    try writer.writeAll("junclaw Doctor (enhanced)\n\n");
 
     var current_cat: []const u8 = "";
     var ok_count: u32 = 0;
@@ -322,7 +322,7 @@ pub fn runDoctor(
 
     try writer.print("\nSummary: {d} ok, {d} warnings, {d} errors\n", .{ ok_count, warn_count, err_count });
     if (err_count > 0) {
-        try writer.writeAll("Run 'nullclaw doctor --fix' or check your config.\n");
+        try writer.writeAll("Run 'junclaw doctor --fix' or check your config.\n");
     }
 }
 
@@ -339,7 +339,7 @@ pub fn run(allocator: std.mem.Allocator) !void {
             Color.red ++ "[ERR]" ++ Color.reset
         else
             "[ERR]";
-        try stdout.print("{s} No config found -- run `nullclaw onboard` first\n", .{prefix});
+        try stdout.print("{s} No config found -- run `junclaw onboard` first\n", .{prefix});
         try stdout.flush();
         return;
     };
@@ -460,7 +460,7 @@ pub fn checkWorkspace(
     }
 
     // Writable probe
-    const probe_name = ".nullclaw_doctor_probe";
+    const probe_name = ".junclaw_doctor_probe";
     const probe_path = try std_compat.fs.path.join(allocator, &.{ ws, probe_name });
     defer allocator.free(probe_path);
 
@@ -808,7 +808,7 @@ pub fn truncateForDisplay(allocator: std.mem.Allocator, s: []const u8, max_len: 
     return allocator.dupe(u8, s[0..i]);
 }
 
-// ── Nullclaw-specific checks ────────────────────────────────────
+// ── Junclaw-specific checks ────────────────────────────────────
 
 /// Check sandbox availability.
 fn checkSandbox(allocator: std.mem.Allocator, cfg: *const Config, items: *std.ArrayList(DiagItem)) void {
@@ -1107,7 +1107,7 @@ test "checkDaemonState handles missing file" {
     var items: std.ArrayList(DiagItem) = .empty;
 
     var cfg = testConfig();
-    cfg.config_path = "/tmp/nonexistent-nullclaw-test/config.json";
+    cfg.config_path = "/tmp/nonexistent-junclaw-test/config.json";
 
     try checkDaemonState(allocator, &cfg, &items);
 
@@ -1205,8 +1205,8 @@ test "buildDoctorJson includes ready false when component unhealthy" {
 
 fn testConfig() Config {
     return Config{
-        .workspace_dir = "/tmp/nullclaw-test-workspace",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test-workspace",
+        .config_path = "/tmp/junclaw-test/config.json",
         .allocator = std.testing.allocator,
     };
 }

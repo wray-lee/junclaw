@@ -211,7 +211,7 @@ pub const FileAppendTool = struct {
         while (attempt < 32) : (attempt += 1) {
             const tmp_name = std.fmt.bufPrint(
                 &tmp_name_buf,
-                ".nullclaw-append-{d}-{d}.tmp",
+                ".junclaw-append-{d}-{d}.tmp",
                 .{ std_compat.time.nanoTimestamp(), attempt },
             ) catch unreachable;
             tmp_file = parent_dir.createFile(tmp_name, .{ .exclusive = true }) catch |err| switch (err) {

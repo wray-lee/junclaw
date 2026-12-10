@@ -12,10 +12,10 @@
 #   1. --test-timeout makes the build runner kill and NAME a hung test.
 #   2. A wall-clock watchdog kills the run if anything else wedges.
 #
-# Env: NULLCLAW_CI_TEST_TIMEOUT - wall-clock seconds, default 2700 (45 min).
+# Env: JUNCLAW_CI_TEST_TIMEOUT (fallback NULLCLAW_CI_TEST_TIMEOUT) - wall-clock seconds, default 2700 (45 min).
 set -u
 
-wall_clock="${NULLCLAW_CI_TEST_TIMEOUT:-2700}"
+wall_clock="${JUNCLAW_CI_TEST_TIMEOUT:-${NULLCLAW_CI_TEST_TIMEOUT:-2700}}"
 echo "ci-test: per-test timeout 300s, wall-clock watchdog ${wall_clock}s"
 
 zig build test --summary all --test-timeout 300s &

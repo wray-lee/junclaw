@@ -21,17 +21,17 @@ if [ ${#missing[@]} -gt 0 ]; then
 fi
 
 # --- Cross-compile for Linux musl ---
-echo ">>> Cross-compiling nullclaw for x86_64-linux-musl..."
+echo ">>> Cross-compiling junclaw for x86_64-linux-musl..."
 (cd "$REPO_ROOT" && zig build -Dtarget=x86_64-linux-musl -Doptimize=ReleaseSmall -Dchannels=matrix)
 
-BINARY="$REPO_ROOT/zig-out/bin/nullclaw"
+BINARY="$REPO_ROOT/zig-out/bin/junclaw"
 if [ ! -f "$BINARY" ]; then
   echo "Build failed — binary not found at $BINARY"
   exit 1
 fi
 
-cp "$BINARY" "$SCRIPT_DIR/nullclaw-linux-musl"
-echo "  Binary: $SCRIPT_DIR/nullclaw-linux-musl ($(du -h "$SCRIPT_DIR/nullclaw-linux-musl" | cut -f1))"
+cp "$BINARY" "$SCRIPT_DIR/junclaw-linux-musl"
+echo "  Binary: $SCRIPT_DIR/junclaw-linux-musl ($(du -h "$SCRIPT_DIR/junclaw-linux-musl" | cut -f1))"
 
 # --- Copy templates if they don't exist ---
 if [ ! -f "$SCRIPT_DIR/config.matrix.json" ]; then

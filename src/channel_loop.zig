@@ -730,9 +730,9 @@ fn sendTelegramStartGreeting(
     const name = first_name orelse fallback_name;
     const greeting = std.fmt.bufPrint(
         &greeting_buf,
-        "Hello, {s}! I'm nullClaw.\n\nModel: {s}\nType /help for available commands.",
+        "Hello, {s}! I'm Junclaw.\n\nModel: {s}\nType /help for available commands.",
         .{ name, model },
-    ) catch "Hello! I'm nullClaw. Type /help for commands.";
+    ) catch "Hello! I'm Junclaw. Type /help for commands.";
     tg_ptr.sendMessageWithReply(sender, greeting, reply_to_id) catch |err| {
         log.err("failed to send /start reply: {}", .{err});
     };
@@ -971,7 +971,7 @@ fn handleTelegramBuiltinCommand(
 
     const confirmation = std.fmt.allocPrint(
         allocator,
-        "Created topic \"{s}\" (thread {d}). Messages in that topic will use an isolated nullclaw session.",
+        "Created topic \"{s}\" (thread {d}). Messages in that topic will use an isolated junclaw session.",
         .{ topic_name, thread_id },
     ) catch null;
     defer if (confirmation) |msg| allocator.free(msg);
@@ -2129,7 +2129,7 @@ const SubagentResultDelivery = struct {
 
 /// Drain completed subagent results and deliver each one whose origin
 /// matches this polling channel account.
-/// In polling mode (`nullclaw channel start <channel>`) the subagent
+/// In polling mode (`junclaw channel start <channel>`) the subagent
 /// manager has no event bus, so `completeTask()` cannot publish outbound.
 /// Instead the result is parked on `TaskState` and collected here on the
 /// next polling tick.
@@ -2242,7 +2242,7 @@ pub fn runTelegramLoop(
     var evict_counter: u32 = 0;
 
     const model = config.default_model orelse {
-        log.err("No default model configured. Set agents.defaults.model.primary in config.json in your nullclaw config directory or run `nullclaw onboard`.", .{});
+        log.err("No default model configured. Set agents.defaults.model.primary in config.json in your junclaw config directory or run `junclaw onboard`.", .{});
         return;
     };
 
@@ -3596,7 +3596,7 @@ test "isStopLikeCommand matches stop and abort variants" {
     try std.testing.expect(control_plane.isStopLikeCommand("  /stop  "));
     try std.testing.expect(control_plane.isStopLikeCommand("/abort"));
     try std.testing.expect(control_plane.isStopLikeCommand("/STOP"));
-    try std.testing.expect(control_plane.isStopLikeCommand("/abort@nullclaw_bot"));
+    try std.testing.expect(control_plane.isStopLikeCommand("/abort@junclaw_bot"));
     try std.testing.expect(control_plane.isStopLikeCommand("/stop: now"));
     try std.testing.expect(control_plane.isStopLikeCommand("/abort please"));
 }
@@ -4185,8 +4185,8 @@ test "resolveTelegramBaseRouteKey matches topic-specific telegram binding before
         },
     };
     const cfg = Config{
-        .workspace_dir = "/tmp/nullclaw",
-        .config_path = "/tmp/nullclaw/config.json",
+        .workspace_dir = "/tmp/junclaw",
+        .config_path = "/tmp/junclaw/config.json",
         .allocator = allocator,
         .agent = .{ .harness = .native },
         .agents = &agents,
@@ -4214,8 +4214,8 @@ test "resolveTelegramBaseRouteKey falls back to base telegram group binding for 
         },
     }};
     const cfg = Config{
-        .workspace_dir = "/tmp/nullclaw",
-        .config_path = "/tmp/nullclaw/config.json",
+        .workspace_dir = "/tmp/junclaw",
+        .config_path = "/tmp/junclaw/config.json",
         .allocator = allocator,
         .agent = .{ .harness = .native },
         .agents = &agents,
@@ -4231,8 +4231,8 @@ test "resolveTelegramBaseRouteKey falls back to base telegram group binding for 
 test "resolveTelegramBaseRouteKey auto-provisions direct telegram peers" {
     const allocator = std.testing.allocator;
     const cfg = Config{
-        .workspace_dir = "/tmp/nullclaw",
-        .config_path = "/tmp/nullclaw/config.json",
+        .workspace_dir = "/tmp/junclaw",
+        .config_path = "/tmp/junclaw/config.json",
         .allocator = allocator,
         .agent = .{ .harness = .native },
         .session = .{
@@ -4272,8 +4272,8 @@ test "buildTelegramBindingStatusReply distinguishes exact and inherited peer bin
         },
     };
     const cfg = Config{
-        .workspace_dir = "/tmp/nullclaw",
-        .config_path = "/tmp/nullclaw/config.json",
+        .workspace_dir = "/tmp/junclaw",
+        .config_path = "/tmp/junclaw/config.json",
         .allocator = allocator,
         .agent = .{ .harness = .native },
         .agents = &agents,
@@ -4681,8 +4681,8 @@ test "telegramToolProgressUpdate maps retry hints" {
 test "buildTelegramBindingStatusReply shows synthetic peer agent for auto-provisioned dm" {
     const allocator = std.testing.allocator;
     const cfg = Config{
-        .workspace_dir = "/tmp/nullclaw",
-        .config_path = "/tmp/nullclaw/config.json",
+        .workspace_dir = "/tmp/junclaw",
+        .config_path = "/tmp/junclaw/config.json",
         .allocator = allocator,
         .agent = .{ .harness = .native },
         .session = .{
@@ -4713,8 +4713,8 @@ test "applyTelegramBindingCommand refuses rebinding a peer routed to a restricte
         },
     };
     const cfg = Config{
-        .workspace_dir = "/tmp/nullclaw",
-        .config_path = "/tmp/nullclaw/config.json",
+        .workspace_dir = "/tmp/junclaw",
+        .config_path = "/tmp/junclaw/config.json",
         .allocator = allocator,
         .agent = .{ .harness = .native },
         .agents = &agents,

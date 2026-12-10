@@ -1,6 +1,6 @@
 # Subagents
 
-NullClaw can spawn isolated background agents to handle tasks concurrently without blocking the main conversation.
+Junclaw can spawn isolated background agents to handle tasks concurrently without blocking the main conversation.
 
 ## Overview
 

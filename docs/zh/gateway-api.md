@@ -102,13 +102,13 @@ curl -X POST \
 
 Max webhook 说明：
 
-- `nullclaw` 对 `/max` 路由优先按 `account_id` query 参数匹配，其次按 `X-Max-Bot-Api-Secret` 匹配。
+- `junclaw` 对 `/max` 路由优先按 `account_id` query 参数匹配，其次按 `X-Max-Bot-Api-Secret` 匹配。
 - 如果 `channels.max.accounts.<id>.webhook_secret` 已配置，header 必须存在且完全匹配。
 - Max 侧配置的 webhook URL 必须使用 HTTPS。
 
 Teams webhook 说明：
 
-- `nullclaw` 会先用 Microsoft 发布的 OpenID metadata 和 signing keys 验证 Bot Framework bearer token，再接受该 activity。
+- `junclaw` 会先用 Microsoft 发布的 OpenID metadata 和 signing keys 验证 Bot Framework bearer token，再接受该 activity。
 - token 的 issuer 必须是 `https://api.botframework.com`，audience 必须匹配配置中的 Teams `client_id`，并且 token 中的 `serviceUrl` 必须与 activity body 一致。
 - 会按 Bot Framework key metadata 中公布的 endorsement 校验 Teams `channelId`。
 - 如果配置了 `channels.teams.accounts.<id>.webhook_secret`，还会额外要求 `X-Webhook-Secret` 精确匹配。
@@ -144,16 +144,16 @@ Teams webhook 说明：
 - `audio_base64` 必填；`mime_type` 默认是 `audio/ogg`。
 - 只接受 `audio/*` MIME type。
 - 实时桌面音频分片场景通常需要提高 `gateway.max_body_size_bytes`、`gateway.request_timeout_secs` 和 `gateway.webhook_rate_limit_per_minute`。
-- `tools.media.audio.models[0]` 选择 STT provider、model 和 endpoint。如果该 provider 没有 key，NullClaw 会在可用时回退到已配置 key 的 OpenAI/Groq/Telnyx provider。
+- `tools.media.audio.models[0]` 选择 STT provider、model 和 endpoint。如果该 provider 没有 key，Junclaw 会在可用时回退到已配置 key 的 OpenAI/Groq/Telnyx provider。
 - 自定义 STT endpoint 对远程主机必须使用 HTTPS；明文 HTTP 只允许用于本地/内网 endpoint，且 URL 不允许包含 query 或 fragment。
 
 ## A2A（Agent-to-Agent 协议）
 
-NullClaw 实现了 [Google A2A 协议 v0.3.0](https://github.com/google/A2A)，基于 JSON-RPC 2.0，支持与任何兼容 A2A 的代理或客户端互操作。
+Junclaw 实现了 [Google A2A 协议 v0.3.0](https://github.com/google/A2A)，基于 JSON-RPC 2.0，支持与任何兼容 A2A 的代理或客户端互操作。
 
 ### 配置
 
-在 `~/.nullclaw/config.json` 中添加：
+在 `~/.junclaw/config.json` 中添加：
 
 ```json
 {
@@ -170,7 +170,7 @@ NullClaw 实现了 [Google A2A 协议 v0.3.0](https://github.com/google/A2A)，�
 | 字段 | 默认值 | 说明 |
 |------|--------|------|
 | `enabled` | `false` | 启用 A2A 端点 |
-| `name` | `"NullClaw"` | Agent Card 中显示的名称 |
+| `name` | `"Junclaw"` | Agent Card 中显示的名称 |
 | `description` | `"AI assistant"` | 代理描述 |
 | `url` | `""` | 公开 URL（用于 Agent Card 和 `supportedInterfaces`） |
 | `version` | `"1.0.0"` | 代理版本号 |
@@ -241,7 +241,7 @@ curl -X POST \
       "message": {
         "messageId": "msg-1",
         "role": "user",
-        "parts": [{"kind": "text", "text": "什么是 nullclaw？"}]
+        "parts": [{"kind": "text", "text": "什么是 junclaw？"}]
       }
     }
   }' \

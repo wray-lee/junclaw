@@ -38,6 +38,7 @@ services:
       - nullclaw-data:/root/.nullclaw
       - ./config.signal.json:/nullclaw-data/.nullclaw/config.json:ro
     environment:
+      # NULLCLAW_CONFIG kept for back-compat; src has no reader for it (config resolves from HOME).
       - NULLCLAW_CONFIG=/nullclaw-data/.nullclaw/config.json
       - SIGNAL_USE_REST_API=${SIGNAL_USE_REST_API:-0}
     healthcheck:

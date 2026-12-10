@@ -5212,7 +5212,7 @@ test "Agent buildProviderMessages with own autonomy rejects platform temp dir im
     // Create an image inside the platform temp dir (outside this agent's workspace).
     const sys_temp = try platform.getTempDir(allocator);
     defer allocator.free(sys_temp);
-    const temp_img_name = "nullclaw-test-guest-temp.png";
+    const temp_img_name = "junclaw-test-guest-temp.png";
     const temp_img_path = try std_compat.fs.path.join(allocator, &.{ sys_temp, temp_img_name });
     defer allocator.free(temp_img_path);
     {
@@ -6678,7 +6678,7 @@ test "slash /status returns agent info" {
     const response = (try agent.handleSlashCommand("/status")).?;
     defer allocator.free(response);
 
-    try std.testing.expect(std.mem.indexOf(u8, response, "🌊 NullClaw ") != null);
+    try std.testing.expect(std.mem.indexOf(u8, response, "🌊 Junclaw ") != null);
     try std.testing.expect(std.mem.indexOf(u8, response, "test-model") != null);
     try std.testing.expect(std.mem.indexOf(u8, response, "42") != null);
 }
@@ -6742,7 +6742,7 @@ test "slash /status can render without emojis" {
     defer allocator.free(response);
 
     try std.testing.expect(std.mem.indexOf(u8, response, "🌊") == null);
-    try std.testing.expect(std.mem.indexOf(u8, response, "NullClaw") != null);
+    try std.testing.expect(std.mem.indexOf(u8, response, "Junclaw") != null);
     try std.testing.expect(std.mem.indexOf(u8, response, "Model:") != null);
     try std.testing.expect(std.mem.indexOf(u8, response, "🧠") == null);
     try std.testing.expect(std.mem.indexOf(u8, response, "Context: 0/1000 (0%)") != null);
@@ -6803,7 +6803,7 @@ test "slash /model with telegram bot mention switches model" {
     defer agent.deinit();
     agent.max_tokens = 111;
 
-    const response = (try agent.handleSlashCommand("/model@nullclaw_bot qianfan/custom-model")).?;
+    const response = (try agent.handleSlashCommand("/model@junclaw_bot qianfan/custom-model")).?;
     defer allocator.free(response);
 
     try std.testing.expect(std.mem.indexOf(u8, response, "qianfan/custom-model") != null);
@@ -7864,7 +7864,7 @@ test "slash /approve re-runs a medium-risk bash command instead of re-blocking i
     };
     defer agent.deinit();
 
-    const pending_resp = (try agent.handleSlashCommand("/bash touch nullclaw-900-test.txt")).?;
+    const pending_resp = (try agent.handleSlashCommand("/bash touch junclaw-900-test.txt")).?;
     defer allocator.free(pending_resp);
     try std.testing.expect(std.mem.indexOf(u8, pending_resp, "approval required") != null);
     try std.testing.expect(agent.pending_exec_command != null);
@@ -7876,7 +7876,7 @@ test "slash /approve re-runs a medium-risk bash command instead of re-blocking i
     try std.testing.expect(std.mem.indexOf(u8, approve_resp, "approval required") == null);
     try std.testing.expect(agent.pending_exec_command == null);
 
-    std_compat.fs.cwd().deleteFile("nullclaw-900-test.txt") catch {};
+    std_compat.fs.cwd().deleteFile("junclaw-900-test.txt") catch {};
 }
 
 test "slash /restart clears runtime command settings" {

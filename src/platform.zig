@@ -1,6 +1,7 @@
 const std = @import("std");
 const std_compat = @import("compat");
 const builtin = @import("builtin");
+const env_compat = @import("env_compat.zig");
 const log = std.log.scoped(.platform);
 
 const env_c = @cImport({
@@ -124,7 +125,7 @@ pub fn shellPath(abi: std.Target.Abi) []const u8 {
 
 /// Pure temp-dir selection; takes the abi so host tests can assert Android behavior.
 /// Android has no writable /tmp: TMPDIR, else <base>/tmp where base is
-/// $NULLCLAW_HOME or $HOME (resolved by the caller).
+/// $JUNCLAW_HOME (legacy $NULLCLAW_HOME) or $HOME (resolved by the caller).
 pub fn tempDirPath(
     allocator: std.mem.Allocator,
     abi: std.Target.Abi,
@@ -139,17 +140,17 @@ pub fn tempDirPath(
     return std.fmt.allocPrint(allocator, "{s}/tmp", .{parent});
 }
 
-/// Android temp dir: TMPDIR, else <NULLCLAW_HOME|HOME>/tmp. Takes the env
+/// Android temp dir: TMPDIR, else <JUNCLAW_HOME|NULLCLAW_HOME|HOME>/tmp. Takes the env
 /// values so host tests can assert the fallback chain. Creates only the tmp
 /// directory (0700): a missing or invalid home base fails closed instead of
 /// being created as a side effect. Caller owns the returned slice.
 pub fn androidTempDir(
     allocator: std.mem.Allocator,
     tmpdir: ?[]const u8,
-    nullclaw_home: ?[]const u8,
+    junclaw_home: ?[]const u8,
     home: ?[]const u8,
 ) ![]const u8 {
-    const dir = try tempDirPath(allocator, .android, tmpdir, nullclaw_home orelse home);
+    const dir = try tempDirPath(allocator, .android, tmpdir, junclaw_home orelse home);
     errdefer allocator.free(dir);
     if (tmpdir == null) {
         std.Io.Dir.createDirAbsolute(std_compat.io(), dir, std_compat.fs.permissionsFromMode(0o700)) catch |err| switch (err) {
@@ -163,11 +164,16 @@ pub fn androidTempDir(
 /// Name of the junclaw-owned subdirectory under the system temp dir. All
 /// channel attachment spool files live here so sweeps never touch unrelated
 /// temp files.
-pub const spool_dir_name = "nullclaw-spool";
+pub const spool_dir_name = "junclaw-spool";
+pub const legacy_spool_dir_name = "nullclaw-spool";
 
 /// Default lifetime for spool files that were not released with their message
 /// (for example after a crash). 24 hours.
 pub const spool_ttl_secs: i64 = 24 * 60 * 60;
+
+pub fn isSpoolDirName(name: []const u8) bool {
+    return std.mem.eql(u8, name, spool_dir_name) or std.mem.eql(u8, name, legacy_spool_dir_name);
+}
 
 /// True when an existing spool directory is safe to reuse. In a shared temp
 /// dir another local user can pre-create (or symlink) the name, so on POSIX
@@ -251,7 +257,7 @@ pub fn getSpoolTempDir(allocator: std.mem.Allocator) ![]const u8 {
 /// so a bad caller cannot delete arbitrary files.
 pub fn deleteSpoolFile(path: []const u8) void {
     const parent = std.fs.path.dirname(path) orelse return;
-    if (!std.mem.eql(u8, std.fs.path.basename(parent), spool_dir_name)) return;
+    if (!isSpoolDirName(std.fs.path.basename(parent))) return;
     std_compat.fs.deleteFileAbsolute(path) catch {};
 }
 
@@ -262,6 +268,7 @@ pub const spool_file_prefixes = [_][]const u8{
     "signal_",
     "whatsapp_",
     "discord_",
+    "junclaw_mattermost_",
     "nullclaw_mattermost_",
     "dsh-bash-",
 };
@@ -278,7 +285,7 @@ pub fn isWhitelistedSpoolFilename(name: []const u8) bool {
 /// named like the junclaw spool dir are touched, and only files matching
 /// known spool prefixes are removed.
 pub fn sweepSpoolFilesInDir(dir_path: []const u8, now_secs: i64, ttl_secs: i64) void {
-    if (!std.mem.eql(u8, std.fs.path.basename(dir_path), spool_dir_name)) return;
+    if (!isSpoolDirName(std.fs.path.basename(dir_path))) return;
 
     var dir = std_compat.fs.openDirAbsolute(dir_path, .{ .iterate = true }) catch return;
     defer dir.close();
@@ -305,7 +312,7 @@ pub fn sweepSpoolTempDir(allocator: std.mem.Allocator, now_secs: i64, ttl_secs: 
 
 /// Returns the system temp directory. Tries:
 ///   Windows: TEMP → TMP → "C:\\Temp"
-///   Android: TMPDIR → "$NULLCLAW_HOME/tmp" → "$HOME/tmp" (directory is created)
+///   Android: TMPDIR → "$JUNCLAW_HOME/tmp" (legacy "$NULLCLAW_HOME/tmp") → "$HOME/tmp" (directory is created)
 ///   Unix:    TMPDIR → "/tmp"
 /// Caller owns the returned slice.
 pub fn getTempDir(allocator: std.mem.Allocator) ![]const u8 {
@@ -318,14 +325,14 @@ pub fn getTempDir(allocator: std.mem.Allocator) ![]const u8 {
         if (getEnvOrNull(allocator, "TMPDIR")) |v| return v;
         return allocator.dupe(u8, "/tmp");
     }
-    // Android: no /tmp; TMPDIR, else $NULLCLAW_HOME/tmp or $HOME/tmp.
+    // Android: no /tmp; TMPDIR, else $JUNCLAW_HOME/tmp (legacy $NULLCLAW_HOME/tmp) or $HOME/tmp.
     const tmpdir = getEnvOrNull(allocator, "TMPDIR");
     defer if (tmpdir) |v| allocator.free(v);
-    const nullclaw_home = if (tmpdir == null) getEnvOrNull(allocator, "NULLCLAW_HOME") else null;
-    defer if (nullclaw_home) |v| allocator.free(v);
-    const home = if (tmpdir == null and nullclaw_home == null) getEnvOrNull(allocator, "HOME") else null;
+    const junclaw_home = if (tmpdir == null) (env_compat.getEnvVarOwned(allocator, "JUNCLAW_HOME", "NULLCLAW_HOME") catch null) else null;
+    defer if (junclaw_home) |v| allocator.free(v);
+    const home = if (tmpdir == null and junclaw_home == null) getEnvOrNull(allocator, "HOME") else null;
     defer if (home) |v| allocator.free(v);
-    return androidTempDir(allocator, tmpdir, nullclaw_home, home);
+    return androidTempDir(allocator, tmpdir, junclaw_home, home);
 }
 
 /// Returns the platform shell for executing commands.
@@ -341,12 +348,12 @@ pub fn getShellFlag() []const u8 {
 // ── Tests ────────────────────────────────────────────────────────
 
 test "getEnvOrNull returns null for missing var" {
-    try std.testing.expect(getEnvOrNull(std.testing.allocator, "NULLCLAW_NONEXISTENT_VAR_12345") == null);
+    try std.testing.expect(getEnvOrNull(std.testing.allocator, "JUNCLAW_NONEXISTENT_VAR_12345") == null);
 }
 
 test "setProcessEnv updates and clears process env var" {
     const allocator = std.testing.allocator;
-    const name = "NULLCLAW_PLATFORM_TEST_ENV";
+    const name = "JUNCLAW_PLATFORM_TEST_ENV";
     const previous = getEnvOrNull(allocator, name);
     defer if (previous) |value| allocator.free(value);
     defer setProcessEnv(allocator, name, previous) catch @panic("failed to restore platform test env");
@@ -364,7 +371,7 @@ test "setProcessEnv updates and clears process env var" {
 
 test "TestEnvGuard restores inherited values" {
     const allocator = std.testing.allocator;
-    const name = "NULLCLAW_PLATFORM_GUARD_TEST_ENV";
+    const name = "JUNCLAW_PLATFORM_GUARD_TEST_ENV";
     var outer = try TestEnvGuard.capture(allocator, &.{name});
     defer outer.deinit();
 
@@ -418,7 +425,7 @@ test "tempDirPath prefers TMPDIR on Android" {
 }
 
 test "tempDirPath falls back under the home base on Android" {
-    // Regression: /tmp is not writable on Android; NULLCLAW_HOME/HOME/tmp is used.
+    // Regression: /tmp is not writable on Android; JUNCLAW_HOME/NULLCLAW_HOME/HOME/tmp is used.
     const dir = try tempDirPath(std.testing.allocator, .android, null, "/data/user/0/com.example.app");
     defer std.testing.allocator.free(dir);
     try std.testing.expectEqualStrings("/data/user/0/com.example.app/tmp", dir);
@@ -456,7 +463,7 @@ test "androidTempDir does not create the home base" {
 }
 
 test "spoolDirStatIsTrusted rejects symlinks and foreign or group-writable dirs" {
-    // Regression: getSpoolTempDir trusted any pre-existing /tmp/nullclaw-spool,
+    // Regression: getSpoolTempDir trusted any pre-existing /tmp/junclaw-spool,
     // so another local user could own (or symlink) the dir and read attachments.
     const me: u32 = 1000;
     try std.testing.expect(spoolDirStatIsTrusted(0o040700, me, me));
@@ -586,7 +593,7 @@ test "sweepSpoolFilesInDir ignores directories that are not the spool dir" {
 
 test "sweepSpoolFilesInDir deletes only junclaw spool filenames" {
     // Regression: the sweep deleted every stale regular file in the spool dir,
-    // so an unrelated file a user or another tool kept in TMPDIR/nullclaw-spool
+    // so an unrelated file a user or another tool kept in TMPDIR/junclaw-spool
     // disappeared with it.
     const allocator = std.testing.allocator;
     var tmp = std.testing.tmpDir(.{});
@@ -597,6 +604,7 @@ test "sweepSpoolFilesInDir deletes only junclaw spool filenames" {
         spool_dir_name ++ "/signal_ab12.dat",
         spool_dir_name ++ "/whatsapp_ab12.dat",
         spool_dir_name ++ "/discord_ab12.dat",
+        spool_dir_name ++ "/junclaw_mattermost_1_1.bin",
         spool_dir_name ++ "/nullclaw_mattermost_1_1.bin",
         spool_dir_name ++ "/dsh-bash-aabbcc-label.log",
     };
@@ -630,4 +638,14 @@ test "androidTempDir creates the tmp directory 0700" {
         // Windows/WASI report no Unix mode bits; only existence is assertable.
         try std.testing.expect(stat.kind == .directory);
     }
+}
+
+// Regression: legacy nullclaw-spool dirs and junclaw_mattermost_ prefixes must
+// still be swept/deleted after the rename, or stale files leak forever.
+test "spool dual-accept recognizes legacy dir name and prefixes" {
+    try std.testing.expect(isSpoolDirName("junclaw-spool"));
+    try std.testing.expect(isSpoolDirName("nullclaw-spool"));
+    try std.testing.expect(!isSpoolDirName("not-spool"));
+    try std.testing.expect(isWhitelistedSpoolFilename("junclaw_mattermost_1_1.bin"));
+    try std.testing.expect(isWhitelistedSpoolFilename("nullclaw_mattermost_1_1.bin"));
 }

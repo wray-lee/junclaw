@@ -20,24 +20,24 @@ pub fn run() !void {
     try out.writeAll(
         \\{
         \\  "schema_version": 1,
-        \\  "name": "nullclaw",
-        \\  "display_name": "NullClaw",
+        \\  "name": "junclaw",
+        \\  "display_name": "Junclaw",
         \\  "description": "Autonomous AI agent runtime",
         \\  "icon": "agent",
-        \\  "repo": "nullclaw/nullclaw",
+        \\  "repo": "wray-lee/junclaw",
         \\
     );
 
     // ── Platforms ────────────────────────────────────────────────────
     try out.writeAll(
         \\  "platforms": {
-        \\    "aarch64-macos": { "asset": "nullclaw-macos-aarch64", "binary": "nullclaw" },
-        \\    "x86_64-macos": { "asset": "nullclaw-macos-x86_64", "binary": "nullclaw" },
-        \\    "x86_64-linux": { "asset": "nullclaw-linux-x86_64", "binary": "nullclaw" },
-        \\    "aarch64-linux": { "asset": "nullclaw-linux-aarch64", "binary": "nullclaw" },
-        \\    "riscv64-linux": { "asset": "nullclaw-linux-riscv64", "binary": "nullclaw" },
-        \\    "x86_64-windows": { "asset": "nullclaw-windows-x86_64.exe", "binary": "nullclaw.exe" },
-        \\    "aarch64-windows": { "asset": "nullclaw-windows-aarch64.exe", "binary": "nullclaw.exe" }
+        \\    "aarch64-macos": { "asset": "junclaw-macos-aarch64", "binary": "junclaw" },
+        \\    "x86_64-macos": { "asset": "junclaw-macos-x86_64", "binary": "junclaw" },
+        \\    "x86_64-linux": { "asset": "junclaw-linux-x86_64", "binary": "junclaw" },
+        \\    "aarch64-linux": { "asset": "junclaw-linux-aarch64", "binary": "junclaw" },
+        \\    "riscv64-linux": { "asset": "junclaw-linux-riscv64", "binary": "junclaw" },
+        \\    "x86_64-windows": { "asset": "junclaw-windows-x86_64.exe", "binary": "junclaw.exe" },
+        \\    "aarch64-windows": { "asset": "junclaw-windows-aarch64.exe", "binary": "junclaw.exe" }
         \\  },
         \\
     );
@@ -47,7 +47,7 @@ pub fn run() !void {
         \\  "build_from_source": {{
         \\    "zig_version": "{s}",
         \\    "command": "zig build -Doptimize=ReleaseSmall",
-        \\    "output": "zig-out/bin/nullclaw"
+        \\    "output": "zig-out/bin/junclaw"
         \\  }},
         \\
     , .{BUILD_FROM_SOURCE_ZIG_VERSION});

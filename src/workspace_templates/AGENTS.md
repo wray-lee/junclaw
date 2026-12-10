@@ -178,7 +178,7 @@ You are free to edit `HEARTBEAT.md` with a short checklist or reminders. Keep it
 - **Mentions** - Twitter/social notifications?
 - **Weather** - Relevant if your human might go out?
 
-**Track your checks** in `.nullclaw/heartbeat-state.json`:
+**Track your checks** in `.junclaw/heartbeat-state.json`:
 
 ```json
 {

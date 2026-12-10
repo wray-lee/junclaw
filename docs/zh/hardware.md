@@ -1,12 +1,12 @@
 # 硬件与外设（Hardware & Peripherals）
 
-NullClaw 可以发现和操控通过 USB 连接的微控制器开发板。CLI 目前只实现了发现，
+Junclaw 可以发现和操控通过 USB 连接的微控制器开发板。CLI 目前只实现了发现，
 其余见下方[尚未实现](#尚未实现)。
 
 ## CLI 命令
 
 ```bash
-nullclaw hardware scan             # 发现已连接的开发板
+junclaw hardware scan             # 发现已连接的开发板
 ```
 
 ### 尚未实现
@@ -15,8 +15,8 @@ nullclaw hardware scan             # 发现已连接的开发板
 
 | 命令 | 当前行为 | 源码 |
 |------|----------|------|
-| `nullclaw hardware flash <path>` | 打印固件路径，然后输出 `Flash not yet implemented.` | `src/main.zig` `runHardware` |
-| `nullclaw hardware monitor` | 输出 `Monitor not yet implemented.` 后退出。**不会**调用 `udevadm`，也不会监听热插拔事件。 | `src/main.zig` `runHardware` |
+| `junclaw hardware flash <path>` | 打印固件路径，然后输出 `Flash not yet implemented.` | `src/main.zig` `runHardware` |
+| `junclaw hardware monitor` | 输出 `Monitor not yet implemented.` 后退出。**不会**调用 `udevadm`，也不会监听热插拔事件。 | `src/main.zig` `runHardware` |
 
 不要基于这两个命令编写脚本，它们都不执行 I/O。烧录请直接使用 `arduino-cli`
 或 `probe-rs`（见[外设驱动](#外设驱动)）。

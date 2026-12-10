@@ -46,6 +46,7 @@ fail() {
 
 mkdir -p "$DATA/workspace"
 cp /tmp/smoke-config.json "$DATA/config.json"
+export JUNCLAW_HOME="$DATA"
 export NULLCLAW_HOME="$DATA"
 
 # The default harness (dsh) must be under test: nothing may pin it.
@@ -58,7 +59,7 @@ if [ "$MOCK" = "1" ]; then
   MOCK_PID=$!
 fi
 
-/tmp/nullclaw gateway --port 3001 --host 127.0.0.1 >"$GATEWAY_LOG" 2>&1 &
+/tmp/junclaw gateway --port 3001 --host 127.0.0.1 >"$GATEWAY_LOG" 2>&1 &
 GW_PID=$!
 
 # Readiness poll only; no assertion depends on elapsed time.
@@ -110,7 +111,7 @@ grep -q '"type":"tool/call".*"name":"bash"' "$JSONL" || fail "dsh JSONL has no b
 grep -q '"type":"tool/result".*SMOKE_TOOL_OUTPUT' "$JSONL" || fail "dsh JSONL tool result has no tool output"
 grep -q 'SMOKE_REPLY_OK' "$JSONL" || fail "dsh JSONL has no final reply"
 
-SESSIONS=$(/tmp/nullclaw agent sessions list --json) || fail "junclaw store is unreadable"
+SESSIONS=$(/tmp/junclaw agent sessions list --json) || fail "junclaw store is unreadable"
 case "$SESSIONS" in
   *"\"session_key\":\"webhook:$TOKEN\""*) ;;
   *) fail "junclaw store is missing session webhook:$TOKEN" ;;

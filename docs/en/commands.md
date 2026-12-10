@@ -1,14 +1,16 @@
 # Commands
 
-This page groups the NullClaw CLI by task so you can find the right command quickly without scanning the full help output.
+This page groups the Junclaw CLI by task so you can find the right command quickly without scanning the full help output.
 
-`nullclaw help` gives the top-level summary; this page stays aligned with it and expands into the detailed subcommands and notes.
+`junclaw help` gives the top-level summary; this page stays aligned with it and expands into the detailed subcommands and notes.
+
+Backward compatibility: `JUNCLAW_*` environment variables take precedence over the legacy `NULLCLAW_*` variables. If `~/.junclaw` does not exist yet, an existing `~/.nullclaw` directory is used as fallback; it is not auto-migrated or deleted. Docker images keep the `/usr/local/bin/nullclaw` symlink.
 
 ## Page Guide
 
 **Who this page is for**
 
-- Users who already have NullClaw installed and need the right CLI entry point
+- Users who already have Junclaw installed and need the right CLI entry point
 - Operators checking runtime, service, channel, or diagnostic commands
 - Contributors verifying command names, flags, and task groupings
 
@@ -22,36 +24,36 @@ This page groups the NullClaw CLI by task so you can find the right command quic
 
 - [README](./README.md): this page is the fastest way to find a concrete command
 - [Installation](./installation.md): after setup, use this page to validate the install and learn daily commands
-- `nullclaw help`: use this page when the built-in help is correct but too terse
+- `junclaw help`: use this page when the built-in help is correct but too terse
 
 ## Start with these
 
-- Show help: `nullclaw help`
-- Show version: `nullclaw version` or `nullclaw --version`
-- First-time setup: `nullclaw onboard --interactive`
-- Quick validation: `nullclaw agent -m "hello"`
-- Long-running mode: `nullclaw gateway`
+- Show help: `junclaw help`
+- Show version: `junclaw version` or `junclaw --version`
+- First-time setup: `junclaw onboard --interactive`
+- Quick validation: `junclaw agent -m "hello"`
+- Long-running mode: `junclaw gateway`
 
 ## Setup and interaction
 
 | Command | Purpose |
 |---|---|
-| `nullclaw help` | Show top-level help |
-| `nullclaw version` / `nullclaw --version` | Show CLI version |
-| `nullclaw onboard --interactive` | Run the interactive setup wizard |
-| `nullclaw onboard --api-key sk-... --provider openrouter` | Quick provider + API key setup |
-| `nullclaw onboard --api-key ... --provider ... --model ... --memory ...` | Set provider, model, and memory backend in one command |
-| `nullclaw onboard --channels-only` | Reconfigure channels and allowlists only |
-| `nullclaw agent -m "..."` | Run a single prompt |
-| `nullclaw agent --workspace /path/to/workspace -m "..."` | Run the agent against a specific workspace for this process |
-| `nullclaw agent --skill news-digest -m "..."` | Run a single prompt with a named skill active |
-| `nullclaw agent` | Start interactive chat mode |
-| `nullclaw acp` | Run the Agent Client Protocol stdio adapter for ACP-compatible editors |
-| `nullclaw acp --provider openai --model gpt-5.2` | Pin the ACP adapter to a provider/model for editor-launched sessions |
+| `junclaw help` | Show top-level help |
+| `junclaw version` / `junclaw --version` | Show CLI version |
+| `junclaw onboard --interactive` | Run the interactive setup wizard |
+| `junclaw onboard --api-key sk-... --provider openrouter` | Quick provider + API key setup |
+| `junclaw onboard --api-key ... --provider ... --model ... --memory ...` | Set provider, model, and memory backend in one command |
+| `junclaw onboard --channels-only` | Reconfigure channels and allowlists only |
+| `junclaw agent -m "..."` | Run a single prompt |
+| `junclaw agent --workspace /path/to/workspace -m "..."` | Run the agent against a specific workspace for this process |
+| `junclaw agent --skill news-digest -m "..."` | Run a single prompt with a named skill active |
+| `junclaw agent` | Start interactive chat mode |
+| `junclaw acp` | Run the Agent Client Protocol stdio adapter for ACP-compatible editors |
+| `junclaw acp --provider openai --model gpt-5.2` | Pin the ACP adapter to a provider/model for editor-launched sessions |
 
 ### Interactive model routing
 
-- In `nullclaw agent`, `/model` shows the current model plus configured routing/fallback status.
+- In `junclaw agent`, `/model` shows the current model plus configured routing/fallback status.
 - `/config reload` hot reloads supported keys from `config.json` (including agent profiles).
 - When auto-routing is configured, `/model` also shows the last auto-route decision and why it was chosen.
 - If a routed provider is temporarily rate-limited or out of credits, `/model` shows that route as degraded until its cooldown expires.
@@ -59,11 +61,11 @@ This page groups the NullClaw CLI by task so you can find the right command quic
 - `/model <provider/model>` pins the current session to that model and disables automatic routing.
 - `/model auto` clears the user pin, restores the configured default model, and re-enables `model_routes` for later turns in the same session.
 - If no `model_routes` are configured, `/model auto` still clears the pin and returns the session to the configured default model.
-- Starting `nullclaw agent` with `--model` or `--provider` also pins the run and bypasses `model_routes`.
-- Starting `nullclaw agent` with `--skill <name>` activates that skill before the first message or REPL turn.
+- Starting `junclaw agent` with `--model` or `--provider` also pins the run and bypasses `model_routes`.
+- Starting `junclaw agent` with `--skill <name>` activates that skill before the first message or REPL turn.
 - `/harness` shows the harness running this session plus the available ones (`native`, `dsh` also `dsh-native`, `freehand`, and `dsh-sidecar` when the build includes it); `/harness status` is the same. `/harness <name>` hot-switches the whole process to that engine without a restart and persists `agent.harness` in `config.json`. An agent with its own autonomy cannot change the global harness; `/harness` is refused for it.
 - A running turn always finishes on the engine it started with; other sessions pick up the new engine on their next turn. A switch that cannot start (sidecar missing from the build, sidecar boot failure, provider dsh cannot route) is refused with the reason and the current engine stays. History is re-seeded from the session store where the new engine has none, but tool state and engine-specific transcripts do not carry over, and the reply says so.
-- `nullclaw acp` speaks newline-delimited JSON-RPC on stdio. Editors create ACP sessions with an absolute `cwd`; NullClaw forwards that cwd as the workspace for `agent invoke`.
+- `junclaw acp` speaks newline-delimited JSON-RPC on stdio. Editors create ACP sessions with an absolute `cwd`; Junclaw forwards that cwd as the workspace for `agent invoke`.
 
 ### Session context
 
@@ -75,30 +77,30 @@ This page groups the NullClaw CLI by task so you can find the right command quic
 
 | Command | Purpose |
 |---|---|
-| `nullclaw gateway` | Start the long-running runtime using configured host and port |
-| `nullclaw gateway --port 8080` | Override the gateway port from the CLI |
-| `nullclaw gateway --host 0.0.0.0 --port 8080` | Override host and port from the CLI |
-| `nullclaw gateway --workspace /path/to/workspace` | Override the workspace directory for this gateway process |
-| `nullclaw service install` | Install the background service |
-| `nullclaw service start` | Start the background service |
-| `nullclaw service stop` | Stop the background service |
-| `nullclaw service restart` | Restart the background service |
-| `nullclaw service status` | Show service status |
-| `nullclaw service uninstall` | Remove the background service |
-| `nullclaw status [--json]` | Show overall system status or emit the machine-readable runtime snapshot |
-| `nullclaw doctor` | Run diagnostics |
-| `nullclaw update --check` | Check for updates without installing |
-| `nullclaw update --yes` | Install updates without prompting (from junclaw releases; in Docker it prints the `docker pull` command) |
-| `nullclaw auth login openai-codex` | Authenticate `openai-codex` via OAuth device flow |
-| `nullclaw auth login openai-codex --import-codex` | Import auth from `~/.codex/auth.json` |
-| `nullclaw auth status openai-codex` | Show authentication state |
-| `nullclaw auth logout openai-codex` | Remove stored credentials |
+| `junclaw gateway` | Start the long-running runtime using configured host and port |
+| `junclaw gateway --port 8080` | Override the gateway port from the CLI |
+| `junclaw gateway --host 0.0.0.0 --port 8080` | Override host and port from the CLI |
+| `junclaw gateway --workspace /path/to/workspace` | Override the workspace directory for this gateway process |
+| `junclaw service install` | Install the background service |
+| `junclaw service start` | Start the background service |
+| `junclaw service stop` | Stop the background service |
+| `junclaw service restart` | Restart the background service |
+| `junclaw service status` | Show service status |
+| `junclaw service uninstall` | Remove the background service |
+| `junclaw status [--json]` | Show overall system status or emit the machine-readable runtime snapshot |
+| `junclaw doctor` | Run diagnostics |
+| `junclaw update --check` | Check for updates without installing |
+| `junclaw update --yes` | Install updates without prompting (from junclaw releases; in Docker it prints the `docker pull` command) |
+| `junclaw auth login openai-codex` | Authenticate `openai-codex` via OAuth device flow |
+| `junclaw auth login openai-codex --import-codex` | Import auth from `~/.codex/auth.json` |
+| `junclaw auth status openai-codex` | Show authentication state |
+| `junclaw auth logout openai-codex` | Remove stored credentials |
 
 Notes:
 
 - `auth` currently supports only `openai-codex`.
 - `gateway --host/--port` overrides only the bind settings; the rest of gateway security still comes from config.
-- `agent --workspace` and `gateway --workspace` override the resolved workspace for the current process, equivalent to setting `NULLCLAW_WORKSPACE`.
+- `agent --workspace` and `gateway --workspace` override the resolved workspace for the current process, equivalent to setting `JUNCLAW_WORKSPACE`.
 
 ## Channels, scheduling, and extensions
 
@@ -106,46 +108,46 @@ Notes:
 
 | Command | Purpose |
 |---|---|
-| `nullclaw channel list [--json]` | List known and configured channels |
-| `nullclaw channel start` | Start the default available channel |
-| `nullclaw channel start telegram` | Start a specific channel |
-| `nullclaw channel status` | Show channel health |
-| `nullclaw channel info <type> [--json]` | Show configured accounts for one channel type |
-| `nullclaw channel add <type>` | Print guidance for adding a channel to config |
-| `nullclaw channel remove <name>` | Print guidance for removing a channel from config |
+| `junclaw channel list [--json]` | List known and configured channels |
+| `junclaw channel start` | Start the default available channel |
+| `junclaw channel start telegram` | Start a specific channel |
+| `junclaw channel status` | Show channel health |
+| `junclaw channel info <type> [--json]` | Show configured accounts for one channel type |
+| `junclaw channel add <type>` | Print guidance for adding a channel to config |
+| `junclaw channel remove <name>` | Print guidance for removing a channel from config |
 
 ### `cron`
 
 | Command | Purpose |
 |---|---|
-| `nullclaw cron list [--json]` | List scheduled tasks |
-| `nullclaw cron status [--json]` | Show scheduler-level status and job counters |
-| `nullclaw cron add "0 * * * *" "command"` | Add a recurring shell task |
-| `nullclaw cron add-agent "0 * * * *" "prompt" [--model <model>] [--session-target <isolated\|main>] [--announce] [--channel <name>] [--account <id>] [--to <id>]` | Add a recurring agent task |
-| `nullclaw cron once 10m "command"` | Add a one-shot delayed shell task |
-| `nullclaw cron once-agent 10m "prompt" [--model <model>] [--session-target <isolated\|main>] [--announce] [--channel <name>] [--account <id>] [--to <id>]` | Add a one-shot delayed agent task |
-| `nullclaw cron run <id>` | Run a task immediately |
-| `nullclaw cron pause <id>` / `resume <id>` | Pause or resume a task |
-| `nullclaw cron remove <id>` | Delete a task |
-| `nullclaw cron runs <id>` | Show recent run history |
-| `nullclaw cron update <id> --expression ... --command ... --prompt ... --model ... --enable/--disable` | Update an existing task |
+| `junclaw cron list [--json]` | List scheduled tasks |
+| `junclaw cron status [--json]` | Show scheduler-level status and job counters |
+| `junclaw cron add "0 * * * *" "command"` | Add a recurring shell task |
+| `junclaw cron add-agent "0 * * * *" "prompt" [--model <model>] [--session-target <isolated\|main>] [--announce] [--channel <name>] [--account <id>] [--to <id>]` | Add a recurring agent task |
+| `junclaw cron once 10m "command"` | Add a one-shot delayed shell task |
+| `junclaw cron once-agent 10m "prompt" [--model <model>] [--session-target <isolated\|main>] [--announce] [--channel <name>] [--account <id>] [--to <id>]` | Add a one-shot delayed agent task |
+| `junclaw cron run <id>` | Run a task immediately |
+| `junclaw cron pause <id>` / `resume <id>` | Pause or resume a task |
+| `junclaw cron remove <id>` | Delete a task |
+| `junclaw cron runs <id>` | Show recent run history |
+| `junclaw cron update <id> --expression ... --command ... --prompt ... --model ... --enable/--disable` | Update an existing task |
 
 ### `skills`
 
 | Command | Purpose |
 |---|---|
-| `nullclaw skills list` | List installed skills |
-| `nullclaw skills install <source>` | Install from a Git URL, local path, or HTTPS well-known skill endpoint |
-| `nullclaw skills install --name <query>` | Search the skill registry and install the best matching skill |
-| `nullclaw skills remove <name>` | Remove a skill |
-| `nullclaw skills info <name>` | Show skill metadata |
+| `junclaw skills list` | List installed skills |
+| `junclaw skills install <source>` | Install from a Git URL, local path, or HTTPS well-known skill endpoint |
+| `junclaw skills install --name <query>` | Search the skill registry and install the best matching skill |
+| `junclaw skills remove <name>` | Remove a skill |
+| `junclaw skills info <name>` | Show skill metadata |
 
 ### `history`
 
 | Command | Purpose |
 |---|---|
-| `nullclaw history list [--limit N] [--offset N] [--json]` | List conversation sessions |
-| `nullclaw history show <session_id> [--limit N] [--offset N] [--json]` | Show messages for a session |
+| `junclaw history list [--limit N] [--offset N] [--json]` | List conversation sessions |
+| `junclaw history show <session_id> [--limit N] [--offset N] [--json]` | Show messages for a session |
 
 ## Data, models, and workspace
 
@@ -153,16 +155,16 @@ Notes:
 
 | Command | Purpose |
 |---|---|
-| `nullclaw memory stats` | Show resolved memory config and counters |
-| `nullclaw memory count` | Show total number of memory entries |
-| `nullclaw memory reindex` | Rebuild the vector index |
-| `nullclaw memory search "query" --limit 10` | Run retrieval against memory |
-| `nullclaw memory get <key>` | Show one memory entry |
-| `nullclaw memory list --category task --limit 20` | List memory entries by category |
-| `nullclaw memory export-jsonl --limit 1000` | Export a governed, PII-redacted JSONL dataset from memory |
-| `nullclaw memory hygiene-report --json` | Dry-run exact/normalized duplicate report for memory |
-| `nullclaw memory drain-outbox` | Drain the durable vector outbox queue |
-| `nullclaw memory forget <key>` | Delete one memory entry |
+| `junclaw memory stats` | Show resolved memory config and counters |
+| `junclaw memory count` | Show total number of memory entries |
+| `junclaw memory reindex` | Rebuild the vector index |
+| `junclaw memory search "query" --limit 10` | Run retrieval against memory |
+| `junclaw memory get <key>` | Show one memory entry |
+| `junclaw memory list --category task --limit 20` | List memory entries by category |
+| `junclaw memory export-jsonl --limit 1000` | Export a governed, PII-redacted JSONL dataset from memory |
+| `junclaw memory hygiene-report --json` | Dry-run exact/normalized duplicate report for memory |
+| `junclaw memory drain-outbox` | Drain the durable vector outbox queue |
+| `junclaw memory forget <key>` | Delete one memory entry |
 
 `memory export-jsonl` emits one JSON object per line with a stable
 `schema_version`, `key`, `category`, `timestamp`, `session_id`, and `content`
@@ -179,26 +181,26 @@ whitespace differ. It does not delete or rewrite entries.
 
 | Command | Purpose |
 |---|---|
-| `nullclaw workspace edit AGENTS.md` | Open a bootstrap markdown file in `$EDITOR` |
-| `nullclaw workspace reset-md --dry-run` | Preview workspace markdown reset |
-| `nullclaw workspace reset-md --include-bootstrap --clear-memory-md` | Reset bundled markdown files and optionally clear extra files |
-| `nullclaw workspace audit` | Scan workspace files for likely secret leaks (token prefixes, PEM blocks, credentials in URLs, high-entropy strings) |
-| `nullclaw workspace audit --staged \| --commit <sha> \| --range a..b` | Audit a staged diff, a historical commit, or a git revision range instead of the workspace tree |
-| `nullclaw workspace audit --json [--only-secrets] [--fail-on <level>]` | Machine-readable output for CI integration; non-zero exit when findings meet the threshold |
-| `nullclaw workspace audit --llm-triage external` | Re-classify findings via `workspace_audit.llm_triage` or the configured primary LLM provider using privacy-preserving envelopes (no raw secret value leaves the machine) |
-| `nullclaw workspace audit --llm-provider ollama --llm-model qwen2.5-coder:7b --llm-max-calls 20` | Override the configured audit triage provider, model, and external-call budget for one run |
-| `nullclaw workspace audit --llm-triage dry-run` | Print the envelopes that would be sent without calling the LLM |
-| `nullclaw capabilities` | Show a text capability summary |
-| `nullclaw capabilities --json` | Show a JSON capability manifest |
-| `nullclaw config show [--json]` | Print the full on-disk config |
-| `nullclaw config get <path> [--json]` | Read one dotted config value from disk |
-| `nullclaw models list` | List providers and default models |
-| `nullclaw models info <model>` | Show model details |
-| `nullclaw models summary [--json]` | Print the provider/key-safe admin summary used by integrations |
-| `nullclaw models benchmark` | Run model latency benchmark |
-| `nullclaw models refresh` | Refresh the model catalog |
-| `nullclaw migrate openclaw --dry-run` | Preview OpenClaw migration |
-| `nullclaw migrate openclaw --source /path/to/workspace` | Migrate from a specific source workspace |
+| `junclaw workspace edit AGENTS.md` | Open a bootstrap markdown file in `$EDITOR` |
+| `junclaw workspace reset-md --dry-run` | Preview workspace markdown reset |
+| `junclaw workspace reset-md --include-bootstrap --clear-memory-md` | Reset bundled markdown files and optionally clear extra files |
+| `junclaw workspace audit` | Scan workspace files for likely secret leaks (token prefixes, PEM blocks, credentials in URLs, high-entropy strings) |
+| `junclaw workspace audit --staged \| --commit <sha> \| --range a..b` | Audit a staged diff, a historical commit, or a git revision range instead of the workspace tree |
+| `junclaw workspace audit --json [--only-secrets] [--fail-on <level>]` | Machine-readable output for CI integration; non-zero exit when findings meet the threshold |
+| `junclaw workspace audit --llm-triage external` | Re-classify findings via `workspace_audit.llm_triage` or the configured primary LLM provider using privacy-preserving envelopes (no raw secret value leaves the machine) |
+| `junclaw workspace audit --llm-provider ollama --llm-model qwen2.5-coder:7b --llm-max-calls 20` | Override the configured audit triage provider, model, and external-call budget for one run |
+| `junclaw workspace audit --llm-triage dry-run` | Print the envelopes that would be sent without calling the LLM |
+| `junclaw capabilities` | Show a text capability summary |
+| `junclaw capabilities --json` | Show a JSON capability manifest |
+| `junclaw config show [--json]` | Print the full on-disk config |
+| `junclaw config get <path> [--json]` | Read one dotted config value from disk |
+| `junclaw models list` | List providers and default models |
+| `junclaw models info <model>` | Show model details |
+| `junclaw models summary [--json]` | Print the provider/key-safe admin summary used by integrations |
+| `junclaw models benchmark` | Run model latency benchmark |
+| `junclaw models refresh` | Refresh the model catalog |
+| `junclaw migrate openclaw --dry-run` | Preview OpenClaw migration |
+| `junclaw migrate openclaw --source /path/to/workspace` | Migrate from a specific source workspace |
 
 Notes:
 
@@ -212,9 +214,9 @@ Notes:
 
 | Command | Purpose |
 |---|---|
-| `nullclaw hardware scan` | Scan connected hardware |
-| `nullclaw hardware flash <firmware_file> [--target <board>]` | Flash firmware to a device (currently a placeholder command) |
-| `nullclaw hardware monitor` | Monitor hardware devices (currently a placeholder command) |
+| `junclaw hardware scan` | Scan connected hardware |
+| `junclaw hardware flash <firmware_file> [--target <board>]` | Flash firmware to a device (currently a placeholder command) |
+| `junclaw hardware monitor` | Monitor hardware devices (currently a placeholder command) |
 
 ### Top-level machine-facing flags
 
@@ -222,18 +224,18 @@ These are more useful for automation, probing, or integrations than for normal d
 
 | Command | Purpose |
 |---|---|
-| `nullclaw --export-manifest` | Export the runtime manifest |
-| `nullclaw --list-models --provider <name> [--api-key <key>] [--base-url <url>]` | Print model information, including custom OpenAI-compatible endpoints |
-| `nullclaw --probe-provider-health` | Probe provider health |
-| `nullclaw --probe-channel-health` | Probe channel health |
-| `nullclaw --from-json` | Run a JSON-driven entry path |
+| `junclaw --export-manifest` | Export the runtime manifest |
+| `junclaw --list-models --provider <name> [--api-key <key>] [--base-url <url>]` | Print model information, including custom OpenAI-compatible endpoints |
+| `junclaw --probe-provider-health` | Probe provider health |
+| `junclaw --probe-channel-health` | Probe channel health |
+| `junclaw --from-json` | Run a JSON-driven entry path |
 
 ## Recommended troubleshooting order
 
-1. `nullclaw doctor`
-2. `nullclaw status`
-3. `nullclaw channel status`
-4. `nullclaw agent -m "self-check"`
+1. `junclaw doctor`
+2. `junclaw status`
+3. `junclaw channel status`
+4. `junclaw agent -m "self-check"`
 5. If gateway is involved, also run `curl http://127.0.0.1:3000/health`
 
 ## Next Steps

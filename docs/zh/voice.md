@@ -1,6 +1,6 @@
 # 语音（Voice）
 
-NullClaw 支持通过 OpenAI 兼容的 Whisper 端点进行音频转录，实现消息渠道的语音输入。
+Junclaw 支持通过 OpenAI 兼容的 Whisper 端点进行音频转录，实现消息渠道的语音输入。
 
 ## 配置
 

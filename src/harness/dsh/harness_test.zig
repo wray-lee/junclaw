@@ -2175,7 +2175,7 @@ test "empty configured bin resolves from env and the sweep spares the gateway" {
     const bin = try std.fs.path.join(allocator, &.{ root, "bin.js" });
     defer allocator.free(bin);
 
-    const key_z = try allocator.dupeZ(u8, "NULLCLAW_DSH_BIN");
+    const key_z = try allocator.dupeZ(u8, "JUNCLAW_DSH_BIN");
     defer allocator.free(key_z);
     const bin_z = try allocator.dupeZ(u8, bin);
     defer allocator.free(bin_z);
@@ -2206,8 +2206,8 @@ test "empty configured bin resolves from env and the sweep spares the gateway" {
     defer allocator.free(environ);
     const dsh_cmdline = try std.fmt.allocPrint(allocator, "node\x00{s}\x00", .{bin});
     defer allocator.free(dsh_cmdline);
-    // The gateway's own argv ("nullclaw") plus a real leftover dsh.
-    try writeFakeProc(raw, "100", "nullclaw\x00", environ);
+    // The gateway's own argv ("junclaw") plus a real leftover dsh.
+    try writeFakeProc(raw, "100", "junclaw\x00", environ);
     try writeFakeProc(raw, "101", dsh_cmdline, environ);
 
     var log = ProcKillLog{ .allocator = allocator, .root = root };

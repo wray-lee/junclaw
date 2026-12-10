@@ -407,7 +407,7 @@ pub const ToolSpec = struct {
 /// Request payload for provider chat calls.
 pub const ChatRequest = struct {
     messages: []const ChatMessage,
-    /// Optional upstream session identifier (for example, the NullClaw session key).
+    /// Optional upstream session identifier (for example, the Junclaw session key).
     /// Stateful providers can use this to scope their own resume/context handling.
     session_id: ?[]const u8 = null,
     model: []const u8 = "",

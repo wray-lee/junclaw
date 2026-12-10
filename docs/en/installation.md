@@ -6,7 +6,7 @@ This guide covers the main installation paths for macOS, Linux, and Windows.
 
 **Who this page is for**
 
-- First-time users installing NullClaw on a local machine
+- First-time users installing Junclaw on a local machine
 - Operators choosing between package install, container deployment, and source build
 - Contributors validating the baseline runtime before deeper setup
 
@@ -19,7 +19,7 @@ This guide covers the main installation paths for macOS, Linux, and Windows.
 **If you came from ...**
 
 - [README](./README.md): this page is the concrete first-run path after choosing the installation track
-- [Commands](./commands.md): come here first if the CLI is missing or `nullclaw --help` does not work yet
+- [Commands](./commands.md): come here first if the CLI is missing or `junclaw --help` does not work yet
 - [Development](./development.md): return here if a contributor workflow also needs a clean local binary setup
 
 ## Prerequisites
@@ -37,13 +37,13 @@ The output must be `0.16.0`.
 
 ## Option 1: Release binary (junclaw, recommended)
 
-Download the asset for your platform from [junclaw Releases](https://github.com/wray-lee/junclaw/releases/latest) — `junclaw-linux-x86_64.bin`, `junclaw-macos-aarch64.bin`, `junclaw-windows-x86_64.zip`, and so on (full list: [root README](../../README.md#install-junclaw)). The installed binary is still named `nullclaw`.
+Download the asset for your platform from [junclaw Releases](https://github.com/wray-lee/junclaw/releases/latest) — `junclaw-linux-x86_64.bin`, `junclaw-macos-aarch64.bin`, `junclaw-windows-x86_64.zip`, and so on (full list: [root README](../../README.md#install-junclaw)). The installed binary is named `junclaw`. For backward compatibility, Docker images keep the `/usr/local/bin/nullclaw` symlink and the `/nullclaw-data` path. `JUNCLAW_*` environment variables take precedence over `NULLCLAW_*`, and an existing `~/.nullclaw` is used as a fallback when `~/.junclaw` does not exist (without auto-migrating or deleting `~/.nullclaw`).
 
 ```bash
 # Linux x86_64; macOS: junclaw-macos-aarch64.bin or junclaw-macos-x86_64.bin
-curl -fsSL -o /tmp/nullclaw https://github.com/wray-lee/junclaw/releases/latest/download/junclaw-linux-x86_64.bin
-chmod +x /tmp/nullclaw && sudo mv /tmp/nullclaw /usr/local/bin/nullclaw
-nullclaw --help
+curl -fsSL -o /tmp/junclaw https://github.com/wray-lee/junclaw/releases/latest/download/junclaw-linux-x86_64.bin
+chmod +x /tmp/junclaw && sudo mv /tmp/junclaw /usr/local/bin/junclaw
+junclaw --help
 ```
 
 Homebrew's `nullclaw` formula installs upstream nullclaw, not this fork; there is no junclaw tap. Use it only if you want upstream:
@@ -113,10 +113,10 @@ docker run --rm -it \
 
 ### Docker Compose
 
-The repository's `docker-compose.yml` builds `nullclaw:local` from the Dockerfile by default, and `make up` forces a rebuild. To use the published junclaw image instead, pull it and start compose directly:
+The repository's `docker-compose.yml` builds `junclaw:local` from the Dockerfile by default, and `make up` forces a rebuild. To use the published junclaw image instead, pull it and start compose directly:
 
 ```bash
-export NULLCLAW_IMAGE=ghcr.io/wray-lee/junclaw:v1.1.2
+export JUNCLAW_IMAGE=ghcr.io/wray-lee/junclaw:v1.1.2
 docker compose --profile gateway pull gateway
 docker compose --profile gateway up -d gateway   # do not use `make up`; it adds --build
 ```
@@ -146,20 +146,20 @@ docker compose --profile gateway up -d gateway
 Profile behavior:
 
 - `agent`: one-off interactive CLI container
-- `gateway`: long-running HTTP gateway published on host loopback port `3210` (override with `NULLCLAW_PORT`)
+- `gateway`: long-running HTTP gateway published on host loopback port `3210` (override with `JUNCLAW_PORT`)
 
 If you need LAN or public exposure, change the published host IP deliberately and review [Security](./security.md) first.
 
-To pin a release tag or switch registries later, override `NULLCLAW_IMAGE`:
+To pin a release tag or switch registries later, override `JUNCLAW_IMAGE`:
 
 ```bash
-NULLCLAW_IMAGE=ghcr.io/wray-lee/junclaw:v1.1.2 docker compose --profile gateway pull gateway
-NULLCLAW_IMAGE=ghcr.io/wray-lee/junclaw:v1.1.2 docker compose --profile gateway up -d gateway
+JUNCLAW_IMAGE=ghcr.io/wray-lee/junclaw:v1.1.2 docker compose --profile gateway pull gateway
+JUNCLAW_IMAGE=ghcr.io/wray-lee/junclaw:v1.1.2 docker compose --profile gateway up -d gateway
 ```
 
 ### Full dsh image (optional)
 
-The fork also publishes a full image that bundles the [dsh](https://github.com/deepseek-ai/deepseek-harness) sidecar harness with the same `nullclaw` binary:
+The fork also publishes a full image that bundles the [dsh](https://github.com/deepseek-ai/deepseek-harness) sidecar harness with the same `junclaw` binary:
 
 ```bash
 docker pull ghcr.io/wray-lee/junclaw:full-dsh
@@ -188,7 +188,7 @@ docker build --target full-dsh -t junclaw:full-dsh .
 
 Plan for at least 512 MB of memory per container; 1 GB is safer.
 
-**Enabling the dsh sidecar:** `agent.harness` defaults to `dsh`, the in-process engine, which this image also runs. The image additionally bundles the DeepSeek-Harness sidecar and sets `NULLCLAW_DSH_BIN` and `DSH_HOME=/nullclaw-data/.dsh`; to use the bundled sidecar instead, opt in explicitly:
+**Enabling the dsh sidecar:** `agent.harness` defaults to `dsh`, the in-process engine, which this image also runs. The image additionally bundles the DeepSeek-Harness sidecar and sets `JUNCLAW_DSH_BIN` and `DSH_HOME=/nullclaw-data/.dsh`; to use the bundled sidecar instead, opt in explicitly:
 
 ```json
 {
@@ -198,7 +198,7 @@ Plan for at least 512 MB of memory per container; 1 GB is safer.
 }
 ```
 
-Keep your normal `models.providers` configuration in `config.json`; the harness writes a `junclaw` route into dsh's web profile. `HOME`, `NULLCLAW_HOME`, and the workspace stay under `/nullclaw-data` (uid 65534).
+Keep your normal `models.providers` configuration in `config.json`; the harness writes a `junclaw` route into dsh's web profile. `HOME`, `NULLCLAW_HOME` (the image default; set `JUNCLAW_HOME` to use the new name, it takes precedence), and the workspace stay under `/nullclaw-data` (uid 65534).
 
 **Behavior differences:**
 
@@ -223,7 +223,7 @@ zig build -Doptimize=ReleaseSmall -Dharness_dsh=true
 
 Build output:
 
-- `zig-out/bin/nullclaw`
+- `zig-out/bin/junclaw`
 
 ## Option 4: Android / Termux
 
@@ -242,7 +242,7 @@ git clone https://github.com/wray-lee/junclaw.git
 cd junclaw
 zig version
 zig build -Doptimize=ReleaseSmall
-./zig-out/bin/nullclaw --help
+./zig-out/bin/junclaw --help
 ```
 
 Notes:
@@ -298,33 +298,33 @@ if (-not ($user_path -split ";" | Where-Object { $_ -eq $bin })) {
 $env:Path = "$env:Path;$bin"
 ```
 
-### Downloaded nullclaw binary file (Windows, Powershell)
-Download `junclaw-windows-x86_64.zip` (or `junclaw-windows-aarch64.zip`) from [junclaw Releases](https://github.com/wray-lee/junclaw/releases/latest), extract it, and then run the following commands with administrator privileges in Powershell to add the directory containing `nullclaw.exe` to the Windows `PATH` environment variable:
+### Downloaded junclaw binary file (Windows, Powershell)
+Download `junclaw-windows-x86_64.zip` (or `junclaw-windows-aarch64.zip`) from [junclaw Releases](https://github.com/wray-lee/junclaw/releases/latest), extract it, and then run the following commands with administrator privileges in Powershell to add the directory containing `junclaw.exe` to the Windows `PATH` environment variable:
 
 ```Powershell 
 $old = [Environment]::GetEnvironmentVariable("Path", "Machine")
-$new = "$old;x:\path\to\nullclaw"
+$new = "$old;x:\path\to\junclaw"
 [Environment]::SetEnvironmentVariable("Path", $new, "Machine")
 ```
 
 ## Verify Installation
 
 ```bash
-nullclaw --help
-nullclaw --version
-nullclaw status
+junclaw --help
+junclaw --version
+junclaw status
 ```
 
 If `status` returns component state successfully, runtime basics are ready.
 
 ## Upgrade and Uninstall
 
-> **Upgrading from 1.1.0 or earlier:** those builds' `nullclaw update` still fetches upstream nullclaw and would replace junclaw with it. Download the new `junclaw-*` asset from [Releases](https://github.com/wray-lee/junclaw/releases/latest) once and replace the binary (same commands as Option 1); later builds update from junclaw releases with `nullclaw update`.
+> **Upgrading from 1.1.0 or earlier:** those builds' `junclaw update` still fetches upstream nullclaw and would replace junclaw with it. Download the new `junclaw-*` asset from [Releases](https://github.com/wray-lee/junclaw/releases/latest) once and replace the binary (same commands as Option 1); later builds update from junclaw releases with `junclaw update`.
 
 ### Release binary
 
-- upgrade: download the new `junclaw-<platform>.bin`, then `chmod +x` and move it over the installed `nullclaw`
-- uninstall: delete the `nullclaw` binary and remove its directory from `PATH`
+- upgrade: download the new `junclaw-<platform>.bin`, then `chmod +x` and move it over the installed `junclaw`
+- uninstall: delete the `junclaw` binary and remove its directory from `PATH`
 
 ### Homebrew (upstream nullclaw only)
 
@@ -334,11 +334,11 @@ If `status` returns component state successfully, runtime basics are ready.
 ### Source install
 
 - Upgrade: `git pull`, then rebuild with `zig build -Doptimize=ReleaseSmall`.
-- Uninstall: delete the installed `nullclaw` binary and remove the PATH entry.
+- Uninstall: delete the installed `junclaw` binary and remove the PATH entry.
 
 ## Next Steps
 
-- Run `nullclaw onboard --interactive`, then continue with [Configuration](./configuration.md)
+- Run `junclaw onboard --interactive`, then continue with [Configuration](./configuration.md)
 - Use [Usage and Operations](./usage.md) for first-run commands, service mode, and troubleshooting
 - Keep [Commands](./commands.md) nearby if you want a task-based CLI reference after install
 

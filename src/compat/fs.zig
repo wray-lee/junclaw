@@ -517,7 +517,7 @@ fn resolveArg0FallbackAlloc(allocator: Allocator) ![]u8 {
 pub fn selfExePathAlloc(allocator: Allocator) ![]u8 {
     if (builtin.is_test) {
         // Keep tests deterministic; runtime code still uses the real OS-backed path.
-        return try allocator.dupe(u8, "zig-out/bin/nullclaw");
+        return try allocator.dupe(u8, "zig-out/bin/junclaw");
     }
 
     var out_buffer: [max_path_bytes]u8 = undefined;
@@ -553,7 +553,7 @@ test "compat fs resolves argv0 through PATH fallback" {
     const base = try Dir.wrap(tmp.dir).realpathAlloc(std.testing.allocator, ".");
     defer std.testing.allocator.free(base);
 
-    const exe_name = "nullclaw-test";
+    const exe_name = "junclaw-test";
     const exe_path = try path.join(std.testing.allocator, &.{ base, exe_name });
     defer std.testing.allocator.free(exe_path);
 

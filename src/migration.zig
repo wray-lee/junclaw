@@ -184,7 +184,7 @@ pub fn migrateOpenclawWithPolicy(
 
 // ── Config migration ─────────────────────────────────────────────
 
-/// Copy OpenClaw config to nullclaw config with camelCase -> snake_case key
+/// Copy OpenClaw config to junclaw config with camelCase -> snake_case key
 /// normalization.
 fn migrateOpenclawConfig(
     allocator: std.mem.Allocator,
@@ -690,7 +690,7 @@ test "migrateOpenclawConfig copies and normalizes config json" {
     defer tmp.cleanup();
 
     try @import("compat").fs.Dir.wrap(tmp.dir).makePath(".openclaw/workspace");
-    try @import("compat").fs.Dir.wrap(tmp.dir).makePath(".nullclaw");
+    try @import("compat").fs.Dir.wrap(tmp.dir).makePath(".junclaw");
 
     const source_cfg_rel = ".openclaw/config.json";
     const source_cfg = try @import("compat").fs.Dir.wrap(tmp.dir).createFile(source_cfg_rel, .{});
@@ -701,7 +701,7 @@ test "migrateOpenclawConfig copies and normalizes config json" {
 
     const workspace_abs = try @import("compat").fs.Dir.wrap(tmp.dir).realpathAlloc(std.testing.allocator, ".openclaw/workspace");
     defer std.testing.allocator.free(workspace_abs);
-    const target_cfg_abs = try @import("compat").fs.Dir.wrap(tmp.dir).realpathAlloc(std.testing.allocator, ".nullclaw");
+    const target_cfg_abs = try @import("compat").fs.Dir.wrap(tmp.dir).realpathAlloc(std.testing.allocator, ".junclaw");
     defer std.testing.allocator.free(target_cfg_abs);
     const target_cfg_path = try std_compat.fs.path.join(std.testing.allocator, &.{ target_cfg_abs, "config.json" });
     defer std.testing.allocator.free(target_cfg_path);

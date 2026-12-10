@@ -2,6 +2,8 @@ const std = @import("std");
 const std_compat = @import("compat");
 const builtin = @import("builtin");
 const util = @import("../util.zig");
+const env_compat = @import("../env_compat.zig");
+const platform = @import("../platform.zig");
 
 const DEFAULT_MAX_API_ERROR_CHARS: usize = 200;
 const MIN_MAX_API_ERROR_CHARS: usize = 200;
@@ -28,7 +30,7 @@ pub fn setApiErrorLimitOverride(limit: ?u32) ApiErrorLimitOverrideError!void {
 }
 
 fn readMaxApiErrorCharsFromEnv() usize {
-    if (std_compat.process.getEnvVarOwned(std.heap.page_allocator, "NULLCLAW_MAX_ERROR_CHARS")) |env_val| {
+    if ((env_compat.getEnvVarOwned(std.heap.page_allocator, "JUNCLAW_MAX_ERROR_CHARS", "NULLCLAW_MAX_ERROR_CHARS") catch null)) |env_val| {
         defer std.heap.page_allocator.free(env_val);
         const val = std.fmt.parseInt(usize, env_val, 10) catch DEFAULT_MAX_API_ERROR_CHARS;
         return if (val < MIN_MAX_API_ERROR_CHARS)
@@ -37,9 +39,8 @@ fn readMaxApiErrorCharsFromEnv() usize {
             MAX_MAX_API_ERROR_CHARS
         else
             val;
-    } else |_| {
-        return DEFAULT_MAX_API_ERROR_CHARS;
     }
+    return DEFAULT_MAX_API_ERROR_CHARS;
 }
 
 fn getMaxApiErrorChars() usize {
@@ -608,4 +609,20 @@ test "compatible api error message drops URL credentials" {
     try std.testing.expect(std.mem.indexOf(u8, line, "HttpError") != null);
     try std.testing.expect(std.mem.indexOf(u8, line, "https://example.internal/v1/chat/completions") != null);
     try std.testing.expect(std.mem.indexOf(u8, line, "upstream said no") != null);
+}
+
+// Regression: JUNCLAW_MAX_ERROR_CHARS must win over legacy NULLCLAW_MAX_ERROR_CHARS.
+test "readMaxApiErrorCharsFromEnv dual-accept JUNCLAW/NULLCLAW_MAX_ERROR_CHARS" {
+    if (comptime builtin.os.tag == .windows or builtin.os.tag == .wasi) return error.SkipZigTest;
+    const allocator = std.testing.allocator;
+    var guard = try platform.TestEnvGuard.capture(allocator, &.{ "JUNCLAW_MAX_ERROR_CHARS", "NULLCLAW_MAX_ERROR_CHARS" });
+    defer guard.deinit();
+    try platform.setProcessEnv(allocator, "JUNCLAW_MAX_ERROR_CHARS", null);
+    try platform.setProcessEnv(allocator, "NULLCLAW_MAX_ERROR_CHARS", "500");
+    try std.testing.expectEqual(@as(usize, 500), readMaxApiErrorCharsFromEnv());
+    try platform.setProcessEnv(allocator, "JUNCLAW_MAX_ERROR_CHARS", "700");
+    try std.testing.expectEqual(@as(usize, 700), readMaxApiErrorCharsFromEnv());
+    try platform.setProcessEnv(allocator, "JUNCLAW_MAX_ERROR_CHARS", null);
+    try platform.setProcessEnv(allocator, "NULLCLAW_MAX_ERROR_CHARS", null);
+    try std.testing.expectEqual(@as(usize, DEFAULT_MAX_API_ERROR_CHARS), readMaxApiErrorCharsFromEnv());
 }

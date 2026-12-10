@@ -1,10 +1,10 @@
 # 安全机制
 
-NullClaw 默认走 secure-by-default：本地绑定、配对鉴权、沙箱隔离、最小权限。
+Junclaw 默认走 secure-by-default：本地绑定、配对鉴权、沙箱隔离、最小权限。
 
 ## 页面导航
 
-- 这页适合谁：要评估默认安全边界、审查风险配置，或准备把 NullClaw 接到长期运行环境的人。
+- 这页适合谁：要评估默认安全边界、审查风险配置，或准备把 Junclaw 接到长期运行环境的人。
 - 看完去哪里：要落到具体字段看 [配置指南](./configuration.md)；要对外提供 webhook 看 [Gateway API](./gateway-api.md)；想理解这些边界在系统中的位置看 [架构总览](./architecture.md)。
 - 如果你是从某页来的：从 [配置指南](./configuration.md) 来，这页补的是风险判断与默认建议；从 [使用与运维](./usage.md) 来，这页可作为上线前安全检查表；从 [Gateway API](./gateway-api.md) 来，这页帮助确认 pairing、public bind 与 token 管理原则。
 
@@ -104,7 +104,7 @@ NullClaw 默认走 secure-by-default：本地绑定、配对鉴权、沙箱隔�
 
 ## 工作区密钥审计 (Workspace Secret Audit)
 
-`nullclaw workspace audit` 用于扫描工作区、已暂存的 Git diff 或某个 Git 修订区间，检测疑似密钥泄漏。检测完全在本机执行，输出 JSON 形式适配 CI 集成。
+`junclaw workspace audit` 用于扫描工作区、已暂存的 Git diff 或某个 Git 修订区间，检测疑似密钥泄漏。检测完全在本机执行，输出 JSON 形式适配 CI 集成。
 
 ### 检测内容
 
@@ -154,7 +154,7 @@ Envelope 模式带版本（`schema_version: "1"`），并附带每条 envelope �
 
 这个配置本身不会启用外部 LLM 调用；操作者仍然必须显式传入 `--llm-triage external`。单次运行可用 `--llm-provider`、`--llm-model`、`--llm-max-calls` 覆盖这些配置。未知 provider 名称会被拒绝，除非它有显式的 `models.providers.<name>.base_url`；因此拼写错误不会静默地把 audit envelope 路由到 fallback provider。
 
-每次 `external` 请求都会追加到 `<config-dir>/audit-log.jsonl`。NullClaw 会在 LLM 调用前先写入包含 envelope 的 `sent` 事件，再在响应后写入按 `envelope_hash` 关联的 `verdict` 事件。日志仅追加，便于事后核对实际发出的元数据。
+每次 `external` 请求都会追加到 `<config-dir>/audit-log.jsonl`。Junclaw 会在 LLM 调用前先写入包含 envelope 的 `sent` 事件，再在响应后写入按 `envelope_hash` 关联的 `verdict` 事件。日志仅追加，便于事后核对实际发出的元数据。
 
 ### 运维注意
 

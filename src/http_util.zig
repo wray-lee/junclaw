@@ -2952,7 +2952,7 @@ test "credentialed curl argv validation rejects token query" {
 test "credentialed curl args route to std http fallback" {
     try std.testing.expect(hasCredentialedCurlArgs("https://example.com/v1", &.{"Authorization: Bearer test-token"}));
     try std.testing.expect(hasCredentialedCurlArgs("https://example.com/v1?access_token=test-token", &.{}));
-    try std.testing.expect(!hasCredentialedCurlArgs("https://example.com/v1", &.{"User-Agent: nullclaw-test"}));
+    try std.testing.expect(!hasCredentialedCurlArgs("https://example.com/v1", &.{"User-Agent: junclaw-test"}));
 }
 
 // Regression: aarch64-linux-android (Termux) — std.http.Client could not
@@ -2961,7 +2961,7 @@ test "credentialed curl args route to std http fallback" {
 // Android, so both credentialed and plain requests must select it.
 test "android routes all curl helpers to std http" {
     const cred_headers = [_][]const u8{"Authorization: Bearer test-token"};
-    const plain_headers = [_][]const u8{"User-Agent: nullclaw-test"};
+    const plain_headers = [_][]const u8{"User-Agent: junclaw-test"};
     try std.testing.expect(stdHttpTransport(.android));
     try std.testing.expect(!usesCurlTransport(.android));
     // Android never diverts to the lossy wrapper: the secure executor keeps
@@ -4087,7 +4087,7 @@ test "prepareCurlHeaderArg rejects newline injection" {
 }
 
 test "credentialed curl argv validation permits non-secret headers" {
-    try validateNoCredentialedCurlArgs("https://example.com/v1", &.{"User-Agent: nullclaw-test"});
+    try validateNoCredentialedCurlArgs("https://example.com/v1", &.{"User-Agent: junclaw-test"});
 }
 
 test "buildSafeResolveEntryForRemoteUrl allows explicit local host without pinning" {

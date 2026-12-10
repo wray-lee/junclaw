@@ -45,6 +45,8 @@ FROM busybox:1.38 AS config
 
 # Keep config.json at the volume root so existing compose volumes remain readable.
 RUN mkdir -p /nullclaw-data/workspace
+# Back-compat alias; runtime stages recreate it after copying /nullclaw-data.
+RUN ln -sf /nullclaw-data /junclaw-data
 
 RUN cat > /nullclaw-data/config.json << 'EOF'
 {
@@ -75,11 +77,12 @@ RUN chown -R 65534:65534 /nullclaw-data
 # ── Stage 3: Runtime Base (shared) ────────────────────────────
 FROM alpine:3.24 AS release-base
 
-LABEL org.opencontainers.image.source=https://github.com/nullclaw/nullclaw
+LABEL org.opencontainers.image.source=https://github.com/wray-lee/junclaw
 
 RUN apk add --no-cache ca-certificates curl git tzdata
 
-COPY --from=builder /app/zig-out/bin/nullclaw /usr/local/bin/nullclaw
+COPY --from=builder /app/zig-out/bin/junclaw /usr/local/bin/junclaw
+RUN ln -sf junclaw /usr/local/bin/nullclaw && ln -sf /nullclaw-data /junclaw-data
 COPY --from=config /nullclaw-data /nullclaw-data
 RUN chown -R 65534:65534 /nullclaw-data
 
@@ -91,11 +94,11 @@ ENV NULLCLAW_GATEWAY_PORT=3000
 
 WORKDIR /nullclaw-data
 EXPOSE 3000
-ENTRYPOINT ["nullclaw"]
+ENTRYPOINT ["junclaw"]
 CMD ["gateway", "--port", "3000", "--host", "::"]
 
 # Optional autonomous mode (explicit opt-in):
-#   make build DOCKER_TARGET=release-root IMAGE=nullclaw:root
+#   make build DOCKER_TARGET=release-root IMAGE=junclaw:root
 FROM release-base AS release-root
 USER 0:0
 
@@ -106,7 +109,7 @@ USER 0:0
 #   docker build --target lightpanda -t junclaw:lightpanda .
 FROM debian:13-slim AS lightpanda
 
-LABEL org.opencontainers.image.source=https://github.com/nullclaw/nullclaw
+LABEL org.opencontainers.image.source=https://github.com/wray-lee/junclaw
 
 ARG TARGETARCH
 ARG LIGHTPANDA_VERSION=1.0.7
@@ -130,7 +133,8 @@ RUN set -eu; \
     chmod +x /usr/local/bin/lightpanda; \
     test "$(LIGHTPANDA_DISABLE_TELEMETRY=true lightpanda version)" = "${LIGHTPANDA_VERSION}"
 
-COPY --from=builder /app/zig-out/bin/nullclaw /usr/local/bin/nullclaw
+COPY --from=builder /app/zig-out/bin/junclaw /usr/local/bin/junclaw
+RUN ln -sf junclaw /usr/local/bin/nullclaw && ln -sf /nullclaw-data /junclaw-data
 COPY --from=config /nullclaw-data /nullclaw-data
 RUN chown -R 65534:65534 /nullclaw-data
 
@@ -147,7 +151,7 @@ ENV LIGHTPANDA_DISABLE_TELEMETRY=true
 
 WORKDIR /nullclaw-data
 EXPOSE 3000
-ENTRYPOINT ["nullclaw"]
+ENTRYPOINT ["junclaw"]
 CMD ["gateway", "--port", "3000", "--host", "::"]
 USER 65534:65534
 
@@ -158,7 +162,7 @@ USER 65534:65534
 #   docker build --target browser -t junclaw:browser .
 FROM debian:13-slim AS browser
 
-LABEL org.opencontainers.image.source=https://github.com/nullclaw/nullclaw
+LABEL org.opencontainers.image.source=https://github.com/wray-lee/junclaw
 
 ARG TARGETARCH
 ARG GECKODRIVER_VERSION=0.37.1
@@ -189,7 +193,8 @@ RUN set -eu; \
 # geckodriver looks up `firefox` on PATH; Debian installs `firefox-esr`.
 RUN ln -s /usr/bin/firefox-esr /usr/local/bin/firefox
 
-COPY --from=builder /app/zig-out/bin/nullclaw /usr/local/bin/nullclaw
+COPY --from=builder /app/zig-out/bin/junclaw /usr/local/bin/junclaw
+RUN ln -sf junclaw /usr/local/bin/nullclaw && ln -sf /nullclaw-data /junclaw-data
 COPY --from=config /nullclaw-data /nullclaw-data
 RUN chown -R 65534:65534 /nullclaw-data
 
@@ -201,7 +206,7 @@ ENV NULLCLAW_GATEWAY_PORT=3000
 
 WORKDIR /nullclaw-data
 EXPOSE 3000
-ENTRYPOINT ["nullclaw"]
+ENTRYPOINT ["junclaw"]
 CMD ["gateway", "--port", "3000", "--host", "::"]
 USER 65534:65534
 
@@ -239,9 +244,10 @@ COPY docker/dsh/package.json docker/dsh/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
 FROM node:26-slim AS full-dsh
-LABEL org.opencontainers.image.source=https://github.com/nullclaw/nullclaw
+LABEL org.opencontainers.image.source=https://github.com/wray-lee/junclaw
 
-COPY --from=full-dsh-builder /app/zig-out/bin/nullclaw /usr/local/bin/nullclaw
+COPY --from=full-dsh-builder /app/zig-out/bin/junclaw /usr/local/bin/junclaw
+RUN ln -sf junclaw /usr/local/bin/nullclaw && ln -sf /nullclaw-data /junclaw-data
 COPY --from=full-dsh-deps /opt/dsh /opt/dsh
 COPY --from=config /nullclaw-data /nullclaw-data
 RUN mkdir -p /nullclaw-data/.dsh && chown -R 65534:65534 /nullclaw-data
@@ -259,7 +265,7 @@ ENV NULLCLAW_GATEWAY_PORT=3000
 WORKDIR /nullclaw-data
 EXPOSE 3000
 USER 65534:65534
-ENTRYPOINT ["nullclaw"]
+ENTRYPOINT ["junclaw"]
 CMD ["gateway", "--port", "3000", "--host", "::"]
 
 # ── Full dsh + Firefox WebDriver image (optional, additive) ──

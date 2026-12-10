@@ -445,7 +445,7 @@ pub const Sidecar = struct {
 
         var argv: std.ArrayListUnmanaged([]const u8) = .empty;
         // The argv must outlive the caller's strings: `ensureBooted` frees its
-        // NULLCLAW_DSH_BIN copy when the spawn block ends, while restart()
+        // JUNCLAW_DSH_BIN/NULLCLAW_DSH_BIN copy when the spawn block ends, while restart()
         // reuses argv. Keep owned copies in the sidecar arena.
         try argv.append(arena, try arena.dupe(u8, self.opts.node_exe));
         try argv.append(arena, try arena.dupe(u8, self.opts.bin_js));
@@ -607,9 +607,9 @@ test "failed boot keeps the restart attempt and reaps the child" {
 
 test "spawn argv owns copies of node_exe and bin_js" {
     // Regression: argv held slices into the caller's strings. `ensureBooted`
-    // frees its NULLCLAW_DSH_BIN copy when the spawn block ends, so restart()
+    // frees its JUNCLAW_DSH_BIN/NULLCLAW_DSH_BIN copy when the spawn block ends, so restart()
     // ran `node` with a dangling module path ("Cannot find module
-    // '/nullclaw-data/workspace/@…'") for every reused argv.
+    // '/junclaw-data/workspace/@…'") for every reused argv.
     const allocator = std.testing.allocator;
     const node_src = try allocator.dupe(u8, "node-test");
     defer allocator.free(node_src);
@@ -714,7 +714,7 @@ test "collectOrphans matches dsh by bin path and DSH_HOME" {
     try writeProcEntry(std_compat.fs.Dir.wrap(tmp.dir), "101", "node\x00/opt/dsh/lib/bin.js\x00", "DSH_HOME=/tmp/other-home\x00");
     try writeProcEntry(std_compat.fs.Dir.wrap(tmp.dir), "102", "node\x00/opt/other/bin.js\x00", "DSH_HOME=/tmp/dsh-home\x00");
     try writeProcEntry(std_compat.fs.Dir.wrap(tmp.dir), "103", "node\x00/opt/dsh/lib/bin.js\x00", "DSH_HOME=/tmp/dsh-home\x00");
-    try writeProcEntry(std_compat.fs.Dir.wrap(tmp.dir), "self", "nullclaw\x00", "DSH_HOME=/tmp/dsh-home\x00");
+    try writeProcEntry(std_compat.fs.Dir.wrap(tmp.dir), "self", "junclaw\x00", "DSH_HOME=/tmp/dsh-home\x00");
 
     const pids = try collectOrphans(allocator, root, "/opt/dsh/lib/bin.js", "/tmp/dsh-home", 103, null);
     defer allocator.free(pids);
@@ -774,7 +774,7 @@ fn writeProcStat(dir: std_compat.fs.Dir, name: []const u8, ppid: i32) !void {
 
 test "empty bin path never matches a gateway-shaped process" {
     // Regression: an empty bin_js matched the trailing NUL of /proc/cmdline,
-    // so the sweep killed the gateway itself (argv "nullclaw", DSH_HOME set).
+    // so the sweep killed the gateway itself (argv "junclaw", DSH_HOME set).
     if (comptime builtin.os.tag == .windows) return error.SkipZigTest;
     const allocator = std.testing.allocator;
     var tmp = std.testing.tmpDir(.{});
@@ -782,7 +782,7 @@ test "empty bin path never matches a gateway-shaped process" {
     const root = try std_compat.fs.Dir.wrap(tmp.dir).realpathAlloc(allocator, ".");
     defer allocator.free(root);
 
-    try writeProcEntry(std_compat.fs.Dir.wrap(tmp.dir), "100", "nullclaw\x00", "DSH_HOME=/tmp/dsh-home\x00");
+    try writeProcEntry(std_compat.fs.Dir.wrap(tmp.dir), "100", "junclaw\x00", "DSH_HOME=/tmp/dsh-home\x00");
     const pids = try collectOrphans(allocator, root, "", "/tmp/dsh-home", null, null);
     defer allocator.free(pids);
     try std.testing.expectEqualSlices(i32, &.{}, pids);

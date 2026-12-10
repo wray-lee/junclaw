@@ -1,4 +1,4 @@
-//! Agent subprocess runner — spawns `nullclaw agent -m "<prompt>"` as a child
+//! Agent subprocess runner — spawns `junclaw agent -m "<prompt>"` as a child
 //! process with timeout, output capture, and platform-specific exec fallbacks.
 //!
 //! Extracted from cron.zig so that any subsystem (cron, heartbeat, etc.) can
@@ -25,7 +25,7 @@ const LINUX_SELF_EXE_PATH = "/proc/self/exe";
 const DELETED_EXE_SUFFIX = " (deleted)";
 
 fn pathAgentExecutableName() []const u8 {
-    return if (comptime builtin.os.tag == .windows) "nullclaw.exe" else "nullclaw";
+    return if (comptime builtin.os.tag == .windows) "junclaw.exe" else "junclaw";
 }
 
 fn hasTimeoutExpired(start_ns: i128, timeout_secs: u64) bool {
@@ -171,7 +171,7 @@ fn buildAgentOutput(
         return allocator.dupe(u8, "agent execution failed");
     }
 
-    // `nullclaw agent -m` writes responses to stdout. Stderr is drained by the
+    // `junclaw agent -m` writes responses to stdout. Stderr is drained by the
     // runner to avoid pipe backpressure, but it only contains logs/diagnostics
     // and must never become user-visible agent output.
     return allocator.dupe(u8, stdout);
@@ -279,7 +279,7 @@ pub fn runWithOptions(
                     }
                 }
 
-                // Cross-platform fallback: try resolving `nullclaw` from PATH.
+                // Cross-platform fallback: try resolving `junclaw` from PATH.
                 // Useful when self-exe path is stale or inaccessible outside Linux.
                 if (!tried_path_exec) {
                     exec_path = pathAgentExecutableName();
@@ -453,17 +453,17 @@ test "isSuccessfulAgentRun rejects timeout exit failure and empty stdout" {
 }
 
 test "preferExecPath keeps regular executable path" {
-    const input = "/home/user/bin/nullclaw";
+    const input = "/home/user/bin/junclaw";
     try std.testing.expectEqualStrings(input, preferExecPath(input));
 }
 
 test "preferExecPath uses proc self exe for deleted linux path" {
     if (comptime builtin.os.tag != .linux) return;
-    try std.testing.expectEqualStrings(LINUX_SELF_EXE_PATH, preferExecPath("/tmp/nullclaw (deleted)"));
+    try std.testing.expectEqualStrings(LINUX_SELF_EXE_PATH, preferExecPath("/tmp/junclaw (deleted)"));
 }
 
 test "pathAgentExecutableName returns platform command name" {
-    const expected = if (comptime builtin.os.tag == .windows) "nullclaw.exe" else "nullclaw";
+    const expected = if (comptime builtin.os.tag == .windows) "junclaw.exe" else "junclaw";
     try std.testing.expectEqualStrings(expected, pathAgentExecutableName());
 }
 
@@ -473,13 +473,13 @@ test "appendAgentArgv includes cron origin attribution" {
     var argv: std.ArrayListUnmanaged([]const u8) = .empty;
     defer argv.deinit(allocator);
 
-    try appendAgentArgv(allocator, &argv, "/usr/bin/nullclaw", "Summarize status", "test-model", .{
+    try appendAgentArgv(allocator, &argv, "/usr/bin/junclaw", "Summarize status", "test-model", .{
         .origin_channel = "telegram",
         .origin_account_id = "main",
     });
 
     const expected = [_][]const u8{
-        "/usr/bin/nullclaw",
+        "/usr/bin/junclaw",
         "agent",
         "--model",
         "test-model",

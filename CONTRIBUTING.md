@@ -1,6 +1,6 @@
-# Contributing to NullClaw
+# Contributing to Junclaw
 
-Thanks for contributing to NullClaw.
+Thanks for contributing to Junclaw.
 
 For detailed contributor workflows, validation expectations, and PR preparation, see [`docs/en/development.md`](docs/en/development.md) ([中文](docs/zh/development.md)).
 
@@ -11,8 +11,8 @@ For detailed contributor workflows, validation expectations, and PR preparation,
 3. Clone, build, test:
 
 ```bash
-git clone https://github.com/nullclaw/nullclaw.git
-cd nullclaw
+git clone https://github.com/wray-lee/junclaw.git
+cd junclaw
 zig build
 zig build test --summary all
 ```

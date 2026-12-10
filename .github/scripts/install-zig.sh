@@ -50,7 +50,7 @@ case "$runner_arch" in
 esac
 
 host_key="${zig_arch}-${zig_os}"
-tool_root="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/nullclaw-zig"
+tool_root="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/junclaw-zig"
 install_dir="${tool_root}/${version}/${host_key}"
 zig_bin="zig"
 if [ "$zig_os" = "windows" ]; then

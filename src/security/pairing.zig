@@ -2,6 +2,8 @@ const std = @import("std");
 const std_compat = @import("compat");
 const crypto = @import("../security/secrets.zig");
 const platform = @import("../platform.zig");
+const env_compat = @import("../env_compat.zig");
+const builtin = @import("builtin");
 const policy = @import("policy.zig");
 
 /// Maximum failed pairing attempts before lockout.
@@ -430,7 +432,7 @@ fn isTruthyFlag(value: []const u8) bool {
 }
 
 pub fn isYoloForceEnabled(allocator: std.mem.Allocator) bool {
-    if (platform.getEnvOrNull(allocator, "NULLCLAW_ALLOW_YOLO")) |v| {
+    if ((env_compat.getEnvVarOwned(allocator, "JUNCLAW_ALLOW_YOLO", "NULLCLAW_ALLOW_YOLO") catch null)) |v| {
         defer allocator.free(v);
         if (isTruthyFlag(v)) return true;
     }
@@ -1046,4 +1048,24 @@ test "isAuthenticated rejects tampered, truncated, and substitute bearer tokens"
 
     // Empty token: boundary case.
     try std.testing.expect(!guard.isAuthenticated(""));
+}
+
+// Regression: NULLCLAW_ALLOW_YOLO deployments must keep working; JUNCLAW_ALLOW_YOLO wins when both set.
+test "isYoloForceEnabled dual-accept JUNCLAW/NULLCLAW_ALLOW_YOLO" {
+    if (comptime builtin.os.tag == .windows or builtin.os.tag == .wasi) return error.SkipZigTest;
+    const allocator = std.testing.allocator;
+    var guard = try platform.TestEnvGuard.capture(allocator, &.{ "JUNCLAW_ALLOW_YOLO", "NULLCLAW_ALLOW_YOLO", "OPENCLAW_ALLOW_YOLO" });
+    defer guard.deinit();
+    try platform.setProcessEnv(allocator, "JUNCLAW_ALLOW_YOLO", null);
+    try platform.setProcessEnv(allocator, "NULLCLAW_ALLOW_YOLO", null);
+    try platform.setProcessEnv(allocator, "OPENCLAW_ALLOW_YOLO", null);
+    try std.testing.expect(!isYoloForceEnabled(allocator));
+    try platform.setProcessEnv(allocator, "NULLCLAW_ALLOW_YOLO", "1");
+    try std.testing.expect(isYoloForceEnabled(allocator));
+    try platform.setProcessEnv(allocator, "JUNCLAW_ALLOW_YOLO", "1");
+    try platform.setProcessEnv(allocator, "NULLCLAW_ALLOW_YOLO", null);
+    try std.testing.expect(isYoloForceEnabled(allocator));
+    try platform.setProcessEnv(allocator, "JUNCLAW_ALLOW_YOLO", "0");
+    try platform.setProcessEnv(allocator, "NULLCLAW_ALLOW_YOLO", "1");
+    try std.testing.expect(!isYoloForceEnabled(allocator));
 }

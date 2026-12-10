@@ -114,7 +114,7 @@ pub fn scout(allocator: std.mem.Allocator, query: []const u8) !std.ArrayList(Ski
         .location = .{ .url = url },
         .method = .GET,
         .extra_headers = &.{
-            .{ .name = "User-Agent", .value = "nullclaw/0.1" },
+            .{ .name = "User-Agent", .value = "junclaw/0.1" },
             .{ .name = "Accept", .value = "application/vnd.github.v3+json" },
         },
         .response_writer = &aw.writer,

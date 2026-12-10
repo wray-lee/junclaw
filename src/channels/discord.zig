@@ -280,11 +280,11 @@ pub const DiscordChannel = struct {
     // ── Pure helper functions ─────────────────────────────────────────────
 
     /// Build IDENTIFY JSON payload (op=2).
-    /// Example: {"op":2,"d":{"token":"Bot TOKEN","intents":37377,"properties":{"os":"linux","browser":"nullclaw","device":"nullclaw"}}}
+    /// Example: {"op":2,"d":{"token":"Bot TOKEN","intents":37377,"properties":{"os":"linux","browser":"junclaw","device":"junclaw"}}}
     pub fn buildIdentifyJson(buf: []u8, token: []const u8, intents: u32) ![]const u8 {
         var w: std.Io.Writer = .fixed(buf);
         try w.print(
-            "{{\"op\":2,\"d\":{{\"token\":\"Bot {s}\",\"intents\":{d},\"properties\":{{\"os\":\"linux\",\"browser\":\"nullclaw\",\"device\":\"nullclaw\"}}}}}}",
+            "{{\"op\":2,\"d\":{{\"token\":\"Bot {s}\",\"intents\":{d},\"properties\":{{\"os\":\"linux\",\"browser\":\"junclaw\",\"device\":\"junclaw\"}}}}}}",
             .{ token, intents },
         );
         return w.buffered();

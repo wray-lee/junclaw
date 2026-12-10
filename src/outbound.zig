@@ -276,7 +276,7 @@ test "attachmentTargetAllowed keeps workspace files and rejects escapes" {
     // Absolute paths outside the workspace, and `..` traversal, are refused.
     try std.testing.expect(!attachmentTargetAllowed(std.testing.allocator, scope, "/etc/passwd"));
     try std.testing.expect(!attachmentTargetAllowed(std.testing.allocator, scope, "../../config.json"));
-    try std.testing.expect(!attachmentTargetAllowed(std.testing.allocator, scope, "/nonexistent-nullclaw-probe.txt"));
+    try std.testing.expect(!attachmentTargetAllowed(std.testing.allocator, scope, "/nonexistent-junclaw-probe.txt"));
     // Remote URLs name no local file.
     try std.testing.expect(attachmentTargetAllowed(std.testing.allocator, scope, "https://example.com/x.png"));
 }

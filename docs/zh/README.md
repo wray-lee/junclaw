@@ -4,8 +4,7 @@
 > [nullclaw/nullclaw#1066](https://github.com/nullclaw/nullclaw/issues/1066)。
 > 仅 fork 的功能（dsh harness、浏览器镜像）留在此仓库；junclaw 的问题请报到
 > [wray-lee/junclaw/issues](https://github.com/wray-lee/junclaw/issues)。
-> 代码为 MIT 许可，保留原始版权；为保持兼容，二进制名、配置目录（`~/.nullclaw`）、
-> `NULLCLAW_*` 环境变量与 Zig 包名均有意保持不变。
+> 代码为 MIT 许可，保留原始版权。junclaw 重命名后，二进制为 `junclaw`，配置目录优先使用 `~/.junclaw`，环境变量优先使用 `JUNCLAW_*`；`NULLCLAW_*` 环境变量和已有 `~/.nullclaw` 仍可回退使用（不会自动迁移或删除 `~/.nullclaw`），Docker 镜像保留 `/usr/local/bin/nullclaw` 软链和 `/nullclaw-data` 路径。
 >
 > 图标为原创同人画作，角色为东方 Project 的纯狐（Junko），(c) Team Shanghai
 > Alice，为本项目绘制；非商业同人作品（不授予图标商用许可）。
@@ -16,11 +15,11 @@
 
 社区： [上游 Discord 社区](https://discord.gg/Bfmdua22Ud)
 
-如果你刚接触 NullClaw，先从这里找对阅读路径，再进入具体章节。
+如果你刚接触 Junclaw，先从这里找对阅读路径，再进入具体章节。
 
 ## junclaw 新增内容
 
-junclaw 在 1.0.0 中于上游 nullclaw 之上加入了代理引擎层，1.1.0 加入了浏览器镜像，二进制名与配置格式保持不变。版本记录见 [CHANGELOG](../../CHANGELOG.md)。
+junclaw 在 1.0.0 中于上游 nullclaw 之上加入了代理引擎层，1.1.0 加入了浏览器镜像。版本记录见 [CHANGELOG](../../CHANGELOG.md)。
 
 ### 代理引擎
 
@@ -46,31 +45,31 @@ junclaw 在 1.0.0 中于上游 nullclaw 之上加入了代理引擎层，1.1.0 �
 
 ## 安装 junclaw
 
-发布二进制：[wray-lee/junclaw Releases](https://github.com/wray-lee/junclaw/releases/latest)（最新 `v1.1.2`，2026-10-28）。安装后的二进制名仍是 `nullclaw`。
+发布二进制：[wray-lee/junclaw Releases](https://github.com/wray-lee/junclaw/releases/latest)（最新 `v1.1.2`，2026-10-28）。安装后的二进制名为 `junclaw`。
 
 | 平台 | 发布资产 |
 |---|---|
 | Linux x86_64 / aarch64 / riscv64 | `junclaw-linux-x86_64.bin`、`junclaw-linux-aarch64.bin`、`junclaw-linux-riscv64.bin` |
 | Linux arm32（glibc / musl） | `junclaw-linux-arm32-gnu.bin`、`junclaw-linux-arm32-musl.bin` |
 | macOS aarch64 / x86_64 | `junclaw-macos-aarch64.bin`、`junclaw-macos-x86_64.bin` |
-| Windows x86_64 / aarch64 | `junclaw-windows-x86_64.zip` / `.exe`、`junclaw-windows-aarch64.zip` / `.exe`（内含 `nullclaw.exe`） |
+| Windows x86_64 / aarch64 | `junclaw-windows-x86_64.zip` / `.exe`、`junclaw-windows-aarch64.zip` / `.exe`（内含 `junclaw.exe`） |
 | Android aarch64 / armv7 / x86_64 | `junclaw-android-aarch64.bin`、`junclaw-android-armv7.bin`、`junclaw-android-x86_64.bin` |
 | 源码 | `junclaw-source-v1.1.2.tar.gz` |
 
 Linux（x86_64）：
 
 ```bash
-curl -fsSL -o /tmp/nullclaw https://github.com/wray-lee/junclaw/releases/latest/download/junclaw-linux-x86_64.bin
-chmod +x /tmp/nullclaw && sudo mv /tmp/nullclaw /usr/local/bin/nullclaw
-nullclaw --version   # 1.1.2
+curl -fsSL -o /tmp/junclaw https://github.com/wray-lee/junclaw/releases/latest/download/junclaw-linux-x86_64.bin
+chmod +x /tmp/junclaw && sudo mv /tmp/junclaw /usr/local/bin/junclaw
+junclaw --version   # 1.1.2
 ```
 
 macOS（Apple Silicon；Intel 用 `junclaw-macos-x86_64.bin`）：
 
 ```bash
-curl -fsSL -o /tmp/nullclaw https://github.com/wray-lee/junclaw/releases/latest/download/junclaw-macos-aarch64.bin
-chmod +x /tmp/nullclaw && sudo mv /tmp/nullclaw /usr/local/bin/nullclaw
-nullclaw --version   # 1.1.2
+curl -fsSL -o /tmp/junclaw https://github.com/wray-lee/junclaw/releases/latest/download/junclaw-macos-aarch64.bin
+chmod +x /tmp/junclaw && sudo mv /tmp/junclaw /usr/local/bin/junclaw
+junclaw --version   # 1.1.2
 ```
 
 Docker 镜像（`ghcr.io/wray-lee/junclaw`，仅 `linux/amd64`）：
@@ -127,7 +126,7 @@ zig build test --summary all
 
 ### 0. 我没有任何技术背景
 
-如果这是你第一次接触 NullClaw、从未配置过 AI 模型、没编辑过 JSON 文件，先从这里开始。
+如果这是你第一次接触 Junclaw、从未配置过 AI 模型、没编辑过 JSON 文件，先从这里开始。
 
 [新手入门指南](./beginners-guide.md)
 
@@ -173,7 +172,7 @@ zig build test --summary all
 
 ## 文档导航
 
-- [新手入门指南](./beginners-guide.md)  ← 第一次接触 NullClaw，从这里开始（该指南来自上游，安装 junclaw 请走[安装指南](./installation.md)）
+- [新手入门指南](./beginners-guide.md)  ← 第一次接触 Junclaw，从这里开始（该指南来自上游，安装 junclaw 请走[安装指南](./installation.md)）
 - [安装指南](./installation.md)
 - [Zig 安装指南](./zig-installation.md)
 - [Termux 指南](./termux.md)
@@ -198,18 +197,18 @@ zig build test --summary all
 
 ## 先看这 3 条
 
-1. NullClaw 当前要求 **Zig 0.16.0**（精确版本）；Debian 安装见 [Zig 安装指南](./zig-installation.md)。
-2. 默认配置文件路径为 `~/.nullclaw/config.json`（由 `nullclaw onboard` 生成）。
+1. Junclaw 当前要求 **Zig 0.16.0**（精确版本）；Debian 安装见 [Zig 安装指南](./zig-installation.md)。
+2. 默认配置文件路径为 `~/.junclaw/config.json`（由 `junclaw onboard` 生成）。
 3. 首次上手建议先跑 `onboard --interactive`，再用 `agent` 和 `gateway` 验证。
 
 ## 最短上手路径（3 分钟）
 
 ```bash
 # Linux x86_64；macOS 用 junclaw-macos-aarch64.bin 或 junclaw-macos-x86_64.bin
-curl -fsSL -o /tmp/nullclaw https://github.com/wray-lee/junclaw/releases/latest/download/junclaw-linux-x86_64.bin
-chmod +x /tmp/nullclaw && sudo mv /tmp/nullclaw /usr/local/bin/nullclaw
-nullclaw onboard --interactive
-nullclaw agent -m "你好，junclaw"
+curl -fsSL -o /tmp/junclaw https://github.com/wray-lee/junclaw/releases/latest/download/junclaw-linux-x86_64.bin
+chmod +x /tmp/junclaw && sudo mv /tmp/junclaw /usr/local/bin/junclaw
+junclaw onboard --interactive
+junclaw agent -m "你好，junclaw"
 ```
 
 Homebrew 的 `nullclaw` formula 安装的是上游 nullclaw，不是 junclaw。其他平台与容器、源码流程见 [安装指南](./installation.md)。

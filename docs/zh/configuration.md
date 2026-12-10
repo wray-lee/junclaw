@@ -1,22 +1,24 @@
 # 配置指南
 
-NullClaw 与 OpenClaw 配置结构兼容，使用 `snake_case` 字段风格。
+Junclaw 与 OpenClaw 配置结构兼容，使用 `snake_case` 字段风格。
 
 ## 页面导航
 
-- 这页适合谁：已经装好 NullClaw，准备生成、修改或审查 `config.json` 的使用者与运维者。
+- 这页适合谁：已经装好 Junclaw，准备生成、修改或审查 `config.json` 的使用者与运维者。
 - 看完去哪里：要把配置真正跑起来看 [使用与运维](./usage.md)；要理解安全边界看 [安全机制](./security.md)；要查看命令入口与覆盖参数看 [命令参考](./commands.md)；要接非 core 渠道看 [外部渠道插件](./external-channels.md)。
 - 如果你是从某页来的：从 [安装指南](./installation.md) 来，下一步通常就是生成初始配置；从 [Gateway API](./gateway-api.md) 来，这页可回查 `gateway` 与 channel 相关字段；从 [安全机制](./security.md) 来，这页提供具体配置落点与示例。
 
 ## 配置文件位置
 
-- macOS/Linux: `~/.nullclaw/config.json`
-- Windows: `%USERPROFILE%\\.nullclaw\\config.json`
+- macOS/Linux: `~/.junclaw/config.json`
+- Windows: `%USERPROFILE%\\.junclaw\\config.json`
+
+向后兼容：`JUNCLAW_*` 环境变量优先于旧的 `NULLCLAW_*` 变量。如果 `~/.junclaw` 尚不存在但已有 `~/.nullclaw` 目录，junclaw 会回退使用 `~/.nullclaw`；不会自动迁移，也不会删除 `~/.nullclaw`。Docker 镜像同时保留 `/usr/local/bin/nullclaw` 软链以保持向后兼容。
 
 建议先执行：
 
 ```bash
-nullclaw onboard --interactive
+junclaw onboard --interactive
 ```
 
 这会自动生成初始配置文件。
@@ -78,7 +80,7 @@ nullclaw onboard --interactive
 - OTEL spans 会在回合完成、agent 结束等自然运行边界触发 flush；更长运行流程仍保留批量 flush 作为兜底。
 - `diagnostics.otel.endpoint` 连接远程 collector 时应优先使用 `https://...`；`http://...` 仅适用于 localhost、私有网络 collector，或 `host.docker.internal`、`host.containers.internal`、`otel` 这类容器本地目标。
 
-日志开关（默认均为 `false`）。这些 `info` 级别日志输出到 stderr —— `nullclaw agent` 或 `nullclaw gateway` 前台运行时直接打到终端；写入文件则由服务包装器或你自己的重定向负责：服务模式写入 `~/.nullclaw/logs/daemon.stderr.log`（launchd 服务配置会提供该文件），而 `gateway` 命令本身不会把这些日志路由到守护进程日志文件：
+日志开关（默认均为 `false`）。这些 `info` 级别日志输出到 stderr —— `junclaw agent` 或 `junclaw gateway` 前台运行时直接打到终端；写入文件则由服务包装器或你自己的重定向负责：服务模式写入 `~/.junclaw/logs/daemon.stderr.log`（launchd 服务配置会提供该文件），而 `gateway` 命令本身不会把这些日志路由到守护进程日志文件：
 
 - `log_tool_calls`：记录每次工具调用的名称、状态和耗时。工具参数只有在 `log_llm_io` 同时开启时才会记录。
 - `log_message_receipts`：记录收到用户消息的事件 —— 仅元数据（渠道、会话哈希、大小），不含内容。
@@ -98,7 +100,7 @@ nullclaw onboard --interactive
     "log_llm_io": false,
     "otel": {
       "endpoint": "https://otel.example.com:4318",
-      "service_name": "nullclaw",
+      "service_name": "junclaw",
       "headers": {
         "Authorization": "Bearer example-token"
       }
@@ -143,7 +145,7 @@ nullclaw onboard --interactive
 
 #### 原生 Anthropic provider
 
-NullClaw 内置了原生的 Anthropic provider，可直接连接 Anthropic API，无需经过 OpenRouter 或代理。
+Junclaw 内置了原生的 Anthropic provider，可直接连接 Anthropic API，无需经过 OpenRouter 或代理。
 
 认证方式：
 
@@ -152,12 +154,12 @@ NullClaw 内置了原生的 Anthropic provider，可直接连接 Anthropic API�
 - **Claude 订阅 setup token**（以 `sk-ant-oat01-` 开头）通过 Bearer 认证发送。
   先运行 `claude setup-token` 生成长期令牌，再将其写入
   `models.providers.anthropic.api_key`，或设置 `ANTHROPIC_OAUTH_TOKEN`。
-  NullClaw 不会读取 Claude Code 的凭据存储，也不会刷新该令牌。请参阅
+  Junclaw 不会读取 Claude Code 的凭据存储，也不会刷新该令牌。请参阅
   [Claude Code 认证指南](https://code.claude.com/docs/en/authentication#generate-a-long-lived-token)。
 
 该 provider 支持文本流式输出、URL 和 base64 图片输入，以及非流式请求中的原生工具调用。
 设置 `reasoning_effort`（或使用 `/think`）可在支持该功能的模型上启用 Anthropic
-扩展思考。NullClaw 对 Claude Opus/Sonnet 4.6 使用自适应思考，对支持该功能的旧模型
+扩展思考。Junclaw 对 Claude Opus/Sonnet 4.6 使用自适应思考，对支持该功能的旧模型
 使用手动预算；Anthropic 针对具体模型的限制仍然适用。
 
 示例（直接使用 Anthropic API Key）：
@@ -182,11 +184,11 @@ NullClaw 内置了原生的 Anthropic provider，可直接连接 Anthropic API�
 - 在 `agents.defaults.model.primary` 中，为 Anthropic 模型 ID 添加
   `anthropic/` provider 前缀，例如 `anthropic/claude-sonnet-4-6`。如果 agent
   条目单独设置了 `"provider": "anthropic"`，则使用不带前缀的模型 ID。
-  可通过 `nullclaw --list-models --provider anthropic` 浏览 NullClaw 收录的
+  可通过 `junclaw --list-models --provider anthropic` 浏览 Junclaw 收录的
   Anthropic 模型 ID；该命令不会检查你的 Anthropic 账户实际启用了哪些模型。
 - `base_url` 字段是可选的，默认值为 `https://api.anthropic.com`。
   对于 Anthropic 兼容的代理或网关，请将其设为 `/v1/messages` 之前的 API root
-  （不要包含末尾的 `/v1`）；NullClaw 会自行追加该路径。远程端点必须使用 HTTPS；
+  （不要包含末尾的 `/v1`）；Junclaw 会自行追加该路径。远程端点必须使用 HTTPS；
   只有本地或私有网络主机才允许使用普通 HTTP。
 
 ### `agents.defaults.model.primary`
@@ -217,14 +219,14 @@ NullClaw 内置了原生的 Anthropic provider，可直接连接 Anthropic API�
 
 - 选择回合引擎，可选值为 `dsh`（默认，进程内）、`native`、`dsh-sidecar`（DeepSeek-Harness sidecar）和 `freehand`（Microsoft FreeHand 极简引擎）。省略该键即保持 `dsh`；`dsh-native` 作为 `dsh` 的别名继续接受，保存配置时统一写为 `dsh`。
 - `/harness [<name>|status]` 在运行期切换整个进程的引擎，无需重启：发起会话先校验并切换自己，其他会话在下一个回合切换，正在运行的回合仍在旧引擎上跑完。`/harness` 会原子写入 `agent.harness`，重启后仍生效；写入失败时回复会说明本次切换只持续到重启。默认构建切到 `dsh-sidecar` 会被直接拒绝；sidecar 启动失败（或 provider 不能被 dsh 路由）时保持原引擎不变。新引擎没有历史时，`native`、`dsh`、`freehand` 会从 session store 重新灌入历史，但工具状态和各引擎特有的对话记录（native 历史、dsh JSONL、FreeHand transcript、sidecar 远端会话）不会跟着迁移，回复中会明确说明。拥有独立 autonomy 的 agent 不能修改全局 harness。
-- `dsh` 是用 Zig 重写、在 nullclaw 进程内运行的实现，不需要构建开关，也不需要 `NULLCLAW_DSH_BIN`，由下面一组 `agent.dsh_*` 键配置。`native` 保留原来的引擎。两者互不改变对方路径。
+- `dsh` 是用 Zig 重写、在 junclaw 进程内运行的实现，不需要构建开关，也不需要 `JUNCLAW_DSH_BIN`，由下面一组 `agent.dsh_*` 键配置。`native` 保留原来的引擎。两者互不改变对方路径。
 - `freehand` 为 opt-in，默认仍为 `dsh`。它使用约 200 词的 [Microsoft FreeHand](https://github.com/microsoft/FreeHand) 极简 prompt，只暴露一个 `bash` 工具。该工具仍受 junclaw 的 `security`/`autonomy` 策略、`allowed_commands` 检查和工作区边界约束，通过 POSIX `sh` 运行，Windows 上不可用。
 - 每个 turn 会追加一行 `[harness]` meter，包含 turn 序号、context 大小（已知时附 context window）、累计输入/输出 token、估算成本（model 没有已知价格时该字段省略）以及耗时。模型可编辑 `<配置目录>/freehand-sessions/<session>/transcript.json`；修改会经过校验、原子写入和磁盘 secret redaction。只要 provider 拒绝一个待接受的编辑，harness 就恢复 `transcript.last_good.json` 并重试一次；rate limit、超时、认证和网络这类瞬时错误会保留编辑，因为这些错误与编辑内容无关。
 - FreeHand 图片必须是 base64 `data:image/png`、`jpeg`、`gif` 或 `webp` content part（`image_url` 或 `input_image`）。整个 transcript 上限 4 MiB，因此更大的 base64 内容会先在这一步被拒绝；单张解码后的图片另有 5 MiB 上限。remote URL 和其他 MIME 类型会被拒绝。vision model 收到图片字节，非 vision model 收到省略提示。
 - 上游 FreeHand 推荐 frontier model。能力较弱的 model 可能更适合 `dsh` 或 `native`；需要更小的 prompt 和由模型管理 context 时再选择 `freehand`。
 - `dsh-sidecar` 通过 Remote API 驱动 DeepSeek-Harness 的 Node sidecar，需要以 `-Dharness_dsh=true` 构建的二进制。默认构建会忽略该值、记录一条警告并继续使用 native 引擎，绝不会启动 dsh sidecar。旧配置里用 `"dsh"` 表示 sidecar 的，必须改为 `"dsh-sidecar"`。
 - 在 `-Dharness_dsh=true` 构建中，整个进程共用一个 dsh sidecar，并在第一个 sidecar 回合惰性启动，启动过程不在会话表锁内。因此会话创建保持很快，所有 `dsh-sidecar` 会话共用同一个 sidecar。
-- `NULLCLAW_DSH_BIN` 必须指向 dsh 的 `lib/bin.js`。未设置或 sidecar 启动失败时，该回合返回错误（呈现给用户），下一个回合会重试启动。sidecar 使用配置的 agent 工作目录，profile 保存在 `<配置目录>/.dsh`，每个会话的 dsh 会话 id 持久化到 `<配置目录>/dsh-sessions/`。
+- `JUNCLAW_DSH_BIN` 必须指向 dsh 的 `lib/bin.js`。未设置或 sidecar 启动失败时，该回合返回错误（呈现给用户），下一个回合会重试启动。sidecar 使用配置的 agent 工作目录，profile 保存在 `<配置目录>/.dsh`，每个会话的 dsh 会话 id 持久化到 `<配置目录>/dsh-sessions/`。
 - P1 的 sidecar 模式覆盖聊天回合、流式回复，以及把宿主侧 `/stop` 和 `/new` 路由到 dsh 会话。它不包含 steer 注入、审批和用户提问；junclaw 仍会为自己的通道历史保留一份对话记录。
 - 推理显示对 `native`、`dsh`（及别名 `dsh-native`）和 `dsh-sidecar` 一样按会话遵循 `agent.reasoning_mode`：`off` 丢弃推理，`on` 在最终回复前加 `Reasoning:` 引用块，`stream` 把推理作为内联 `<think>…</think>` 文本增量转发，由通道的实时草稿按模式过滤。sidecar 只中继它实际收到的 `reasoning-delta` 帧；sidecar 没有上报的推理无法显示。该行为由确定性的 mock sidecar 测试覆盖，不是真实模型验证。
 
@@ -283,7 +285,7 @@ P3 状态：进程内引擎已是默认值。省略 `agent.harness` 即保持 `d
 {
   "agent": {
     "harness": "dsh",
-    "dsh_home": "/var/lib/nullclaw/dsh",
+    "dsh_home": "/var/lib/junclaw/dsh",
     "dsh_approval_policy": "never",
     "dsh_sandbox": "workspace-write",
     "dsh_max_parallel_tools": 10,
@@ -336,7 +338,7 @@ P3 状态：进程内引擎已是默认值。省略 `agent.harness` 即保持 `d
 
 ### `workspace_audit.llm_triage`
 
-- 选择 `nullclaw workspace audit --llm-triage external` 使用的 provider/model。
+- 选择 `junclaw workspace audit --llm-triage external` 使用的 provider/model。
 - 该配置本身不会启用 LLM triage；命令行模式仍然必须显式开启。
 - 省略时回退到 `agents.defaults.model.primary`。
 
@@ -358,7 +360,7 @@ P3 状态：进程内引擎已是默认值。省略 `agent.harness` 即保持 `d
 
 ### `model_routes`
 
-- 顶层可选路由表，用于 `nullclaw agent` 在每一轮对话里自动选择模型。
+- 顶层可选路由表，用于 `junclaw agent` 在每一轮对话里自动选择模型。
 - 每个条目用 `hint` 映射到具体的 `provider` 和 `model`。
 - 当前 daemon 识别的路由提示词包括：`fast`、`balanced`、`deep`、`reasoning`、`vision`。
 - 配置了 `balanced` 时，它会作为常规兜底路线。`fast` 更适合简短的状态/列表/检查类请求，以及提取、计数、分类、只返回结果这类边界清晰的短结构化任务。`deep` 和 `reasoning` 更适合调查、规划、权衡分析和长上下文。`vision` 用于图片输入回合。
@@ -434,8 +436,8 @@ P3 状态：进程内引擎已是默认值。省略 `agent.harness` 即保持 `d
 - 相对路径会相对于 `config.json` 所在目录解析。
 - 绝对路径会原样使用。
 - 配置中可以写 `/` 或 `\`，运行时会按当前操作系统规范化路径分隔符。
-- `workspace_path` 不会禁用 `system_prompt`。如果两者同时设置，nullclaw 仍会应用命名 agent 的 profile prompt，并从该独立工作区加载 bootstrap 上下文。
-- 首次使用时，如果工作区不存在，nullclaw 会自动创建并初始化：
+- `workspace_path` 不会禁用 `system_prompt`。如果两者同时设置，junclaw 仍会应用命名 agent 的 profile prompt，并从该独立工作区加载 bootstrap 上下文。
+- 首次使用时，如果工作区不存在，junclaw 会自动创建并初始化：
   - `AGENTS.md`
   - `SOUL.md`
   - `IDENTITY.md`
@@ -446,7 +448,7 @@ P3 状态：进程内引擎已是默认值。省略 `agent.harness` 即保持 `d
 - 该 agent 的文件操作、markdown memory 文件以及 workspace 相关上下文都会使用这个工作区。
 - 设置 `workspace_path` 后，该 agent 还会获得一个持久 memory namespace，格式为 `agent:<agent-id>`。
 - 这个 namespace 会用于：
-  - `nullclaw agent --agent <id>`
+  - `junclaw agent --agent <id>`
   - `/subagents spawn --agent <id> ...`
   - 通过 `bindings` 路由到该命名 agent 的会话
 
@@ -480,7 +482,7 @@ P3 状态：进程内引擎已是默认值。省略 `agent.harness` 即保持 `d
   - 当该 Telegram 对端当前被路由到拥有独立 autonomy 的 agent 时，`/bind` 会被拒绝。否则 guest 可以用 `/bind clear` 回退到默认路由，或用 `/bind <其他 agent>` 迁移到无限制的 agent，从而逃离受限 agent。（`/bind status` 仍为只读。）
   - 其余 slash 命令要么只影响自身会话（model、think、verbose、reasoning、usage、cost、queue、tts、focus/unfocus/dock/activation/send、session ttl、context、memory、skills、debug、stop、compact、doctor），要么作用于该 agent 自己的 subagent —— 而后者对它不可用，因为 `spawn` 工具已被移除（`/subagents spawn`、`/steer`、`/tell`、`/agents`、`/kill`、`/poll` 都会提示 subagent manager 已禁用）。`/bash`、`/approve`、`/exec`、`/elevated` 仍走该 agent 自己的 shell 工具与策略，因此下面的限制同样适用于它们。
 - 出站附件被限制：一次出站回复只能附带由**绝对路径**命名、且解析后（跟随符号链接）位于该 agent 工作区（及其自身 `allowed_paths`）之内的本地文件。相对路径会被拒绝，因为 channel 上传器（`curl --form file=@<target>`）会按自身进程 cwd 而非工作区解析它，导致上传的文件未必是检查所解析的那个。回复文本中目标落在工作区之外或为相对路径的旧式标记（`[IMAGE:…]`、`[DOCUMENT:…]`、`[FILE:…]`、`[PHOTO:…]`、`[VIDEO:…]`、`[AUDIO:…]`、`[VOICE:…]`）会在发送前被丢弃并记录日志，对所有会上传此类标记的 channel（Telegram、Slack、Max、Signal 等）都生效。远程 `http(s)` URL 不指向本地文件，不受影响。这是一条不经过工具调用的纯文本外泄路径，因此 `read_only` 同样适用。该过滤只对定义了自身 `autonomy` 的命名 agent（`has_own_autonomy`）生效；主 agent 以及没有自身 autonomy 的命名 agent 保持 native 的不做路径过滤行为。
-- shell 工具被限制在该 agent 的工作区内。命令会按 shell 视为 IFS 空白的所有字节（空格、tab、换行、垂直制表符、换页符）做词切分，随后任何命名路径的参数（绝对路径、`..` 回溯、`~`）都会被拒绝；命令中出现任何控制字节都会被直接拒绝，因为 shell 会据此切分出参数检查看不到的参数（`cat x\t/etc/passwd` 会执行 `cat x /etc/passwd`）。`$` 参数展开（`$IFS`、`$HOME`、`$1`、`$@` 等）、单引号之外的反斜杠转义，以及未加引号的 glob/花括号元字符也会被拒绝，因为 shell 会在执行时把它们展开或去转义成参数检查看不到的文本（`cat $IFS/etc/passwd` 和 `cat \/etc/passwd` 都会变成 `cat /etc/passwd`）。会直接拒绝执行来自工作区代码的命令 —— 包管理器及其 run/build 子命令（`npm`、`pnpm`、`yarn`、`npx`、`bun`、`deno`、`cargo`），以及会运行脚本的 git 子命令（`git bisect`、`git submodule`、`git filter-branch`、`git filter-repo`，外加 git `-c` 配置注入与 `!` 别名）—— 因为这类代码以 agent 进程的权限运行并绕过该限制。 此外，受限命令只能包含字母、数字、普通空格、分隔符 `;`、`|`、`&&`、`||` 以及标点 `-_./,:=+@%^`：任何引号、重定向（`<`、`>`）、转义、展开或通配字节都会被拒绝，因此 `cat ''/etc/passwd`、`cat '..'/x`、`cat </etc/passwd` 会被直接拒绝，而不会被 shell 重新解释。`find` 的写入/执行谓词（`-exec`、`-execdir`、`-ok`、`-okdir`、`-delete`、`-fprint*`、`-fls`）同样被拒绝。`nullclaw agent --agent <name>` 也使用同一套按 agent 的 autonomy。
+- shell 工具被限制在该 agent 的工作区内。命令会按 shell 视为 IFS 空白的所有字节（空格、tab、换行、垂直制表符、换页符）做词切分，随后任何命名路径的参数（绝对路径、`..` 回溯、`~`）都会被拒绝；命令中出现任何控制字节都会被直接拒绝，因为 shell 会据此切分出参数检查看不到的参数（`cat x\t/etc/passwd` 会执行 `cat x /etc/passwd`）。`$` 参数展开（`$IFS`、`$HOME`、`$1`、`$@` 等）、单引号之外的反斜杠转义，以及未加引号的 glob/花括号元字符也会被拒绝，因为 shell 会在执行时把它们展开或去转义成参数检查看不到的文本（`cat $IFS/etc/passwd` 和 `cat \/etc/passwd` 都会变成 `cat /etc/passwd`）。会直接拒绝执行来自工作区代码的命令 —— 包管理器及其 run/build 子命令（`npm`、`pnpm`、`yarn`、`npx`、`bun`、`deno`、`cargo`），以及会运行脚本的 git 子命令（`git bisect`、`git submodule`、`git filter-branch`、`git filter-repo`，外加 git `-c` 配置注入与 `!` 别名）—— 因为这类代码以 agent 进程的权限运行并绕过该限制。 此外，受限命令只能包含字母、数字、普通空格、分隔符 `;`、`|`、`&&`、`||` 以及标点 `-_./,:=+@%^`：任何引号、重定向（`<`、`>`）、转义、展开或通配字节都会被拒绝，因此 `cat ''/etc/passwd`、`cat '..'/x`、`cat </etc/passwd` 会被直接拒绝，而不会被 shell 重新解释。`find` 的写入/执行谓词（`-exec`、`-execdir`、`-ok`、`-okdir`、`-delete`、`-fprint*`、`-fls`）同样被拒绝。`junclaw agent --agent <name>` 也使用同一套按 agent 的 autonomy。
 - **该 shell 限制是尽力而为的参数检查，而非文件系统 jail。** 它是在常见的无外部沙箱（bubblewrap/firejail/docker/landlock）场景下的纵深防御；若某命令通过该检查未覆盖的机制访问主机文件，仍可能绕过。对不可信的 guest，优先使用 `"level": "read_only"` —— 它会直接禁用**所有**工具调用，并让进程运行在外部沙箱中。
 - 没有 `autonomy` 块的 agent 仍然共用全局策略。
 
@@ -594,7 +596,7 @@ P3 状态：进程内引擎已是默认值。省略 `agent.harness` 即保持 `d
 - 配置运行定时任务的 cron 调度器。
 - `enabled`：定时任务调度的总开关（默认值：`true`）。
 - `max_tasks`：调度器可跟踪的任务数量上限（默认值：`64`）。
-- `max_concurrent`：会被解析并由 `nullclaw cron status` 展示，但**当前并未生效** —— cron 调度器同一时刻只运行一个任务（见下方说明）。
+- `max_concurrent`：会被解析并由 `junclaw cron status` 展示，但**当前并未生效** —— cron 调度器同一时刻只运行一个任务（见下方说明）。
 - `agent_timeout_secs`：单个 cron **agent** 任务的硬性墙钟时间上限，单位为秒（默认值：`0`，即**不设超时**）。
 
 示例：
@@ -625,7 +627,7 @@ P3 状态：进程内引擎已是默认值。省略 `agent.harness` 即保持 `d
 
 ### `identity`（AIEOS v1.1）
 
-如果你希望运行时身份来自 AIEOS 文档，可以使用这一节。配置后，nullclaw 会把解析后的 AIEOS 内容连同 `AGENTS.md`、`IDENTITY.md` 等工作区身份文件一起注入 system prompt：
+如果你希望运行时身份来自 AIEOS 文档，可以使用这一节。配置后，junclaw 会把解析后的 AIEOS 内容连同 `AGENTS.md`、`IDENTITY.md` 等工作区身份文件一起注入 system prompt：
 
 ```json
 {
@@ -642,7 +644,7 @@ P3 状态：进程内引擎已是默认值。省略 `agent.harness` 即保持 `d
 {
   "identity": {
     "format": "aieos",
-    "aieos_inline": "{\"identity\":{\"names\":{\"first\":\"nullclaw-assistant\"},\"bio\":\"通用自主助手\"},\"linguistics\":{\"style\":\"concise\"},\"motivations\":{\"core_drive\":\"安全地帮助操作者完成任务\"}}"
+    "aieos_inline": "{\"identity\":{\"names\":{\"first\":\"junclaw-assistant\"},\"bio\":\"通用自主助手\"},\"linguistics\":{\"style\":\"concise\"},\"motivations\":{\"core_drive\":\"安全地帮助操作者完成任务\"}}"
   }
 }
 ```
@@ -653,7 +655,7 @@ P3 状态：进程内引擎已是默认值。省略 `agent.harness` 即保持 `d
 {
   "identity": {
     "names": {
-      "first": "nullclaw-assistant"
+      "first": "junclaw-assistant"
     },
     "bio": "通用自主助手"
   },
@@ -678,7 +680,7 @@ P3 状态：进程内引擎已是默认值。省略 `agent.harness` 即保持 `d
 
 - 渠道配置统一在 `channels.<name>` 下。
 - 多账号渠道通常用 `accounts` 包裹。
-- Signal、WhatsApp、Mattermost、Discord 下载的入站附件写入平台临时目录下的 `nullclaw-spool/` 子目录（spool 位置是 `TMPDIR/nullclaw-spool`，没有 `TMPDIR` 时用 `/tmp/nullclaw-spool`；macOS 上是每用户目录）。对应入站消息处理完成后（无论回合成功还是失败）立即删除该文件；超过 24 小时的残留文件在渠道启动时以及渠道现有的轮询/心跳周期中清理（不新开线程）。清理只作用于该子目录。旧的 `/tmp/nullclaw-spool` 残留不再自动清理，可以手动删除。
+- Signal、WhatsApp、Mattermost、Discord 下载的入站附件写入平台临时目录下的 `junclaw-spool/` 子目录（spool 位置是 `TMPDIR/junclaw-spool`，没有 `TMPDIR` 时用 `/tmp/junclaw-spool`；macOS 上是每用户目录）。对应入站消息处理完成后（无论回合成功还是失败）立即删除该文件；超过 24 小时的残留文件在渠道启动时以及渠道现有的轮询/心跳周期中清理（不新开线程）。清理只作用于该子目录。旧的 `/tmp/junclaw-spool` 残留不再自动清理，可以手动删除。
 
 外部渠道插件示例：
 
@@ -690,7 +692,7 @@ P3 状态：进程内引擎已是默认值。省略 `agent.harness` 即保持 `d
         "wa-web": {
           "runtime_name": "whatsapp_web",
           "transport": {
-            "command": "nullclaw-plugin-whatsapp-web",
+            "command": "junclaw-plugin-whatsapp-web",
             "args": ["--stdio"],
             "timeout_ms": 10000,
             "env": {
@@ -713,9 +715,9 @@ P3 状态：进程内引擎已是默认值。省略 `agent.harness` 即保持 `d
 完整的协议、生命周期、metadata 约定和插件作者契约，请继续看
 [外部渠道插件](./external-channels.md)。
 
-- `runtime_name` 是 nullclaw 内部使用的运行时渠道 id，routing、bindings、session key 和出站分发都会使用它。它不能复用内建 channel 名称，也不能和任何其他已配置 channel 已占用的运行时名字冲突。
+- `runtime_name` 是 junclaw 内部使用的运行时渠道 id，routing、bindings、session key 和出站分发都会使用它。它不能复用内建 channel 名称，也不能和任何其他已配置 channel 已占用的运行时名字冲突。
 - `transport.command` 和可选的 `transport.args` 会把插件作为子进程启动，并通过 stdio 上的逐行 JSON-RPC 通信。
-- `transport.timeout_ms` 会限制 host 到插件的 RPC 等待时间；同时 nullclaw 还会在内部对 control-plane 请求做上限裁剪，避免一个坏插件把 supervision 卡住几分钟。
+- `transport.timeout_ms` 会限制 host 到插件的 RPC 等待时间；同时 junclaw 还会在内部对 control-plane 请求做上限裁剪，避免一个坏插件把 supervision 卡住几分钟。
 - `transport.env` 只会传给插件进程本身。
 - `config` 必须是 JSON object；它会原样透传给插件 `start` 请求里的 `params.config`。
 - 插件必须响应 `get_manifest`，处理 `start`、`send`、`stop`；建议实现 `health`，这样 supervision 才能识别“进程活着但 sidecar 已断开”的状态。
@@ -724,18 +726,18 @@ P3 状态：进程内引擎已是默认值。省略 `agent.harness` 即保持 `d
 - `start.params` 现在包含嵌套的 `runtime` 对象，里面有 `name`、`account_id` 和 host 提供的 `state_dir`。
 - `start.result` 必须返回 `started: true`；`start` 应在完成本地初始化后尽快返回，而不是阻塞等待扫码或人工登录。`send`、`send_rich`、`edit_message`、`delete_message` 以及其他 typing/message-action RPC 在真正接受动作时都必须返回 `result.accepted: true`。仅仅没有 JSON-RPC `error` 已经不够了。
 - `send.params` 现在也拆成嵌套的 `runtime` 和 `message` 对象；文本字段统一使用 `message.text`。
-- 如果插件同时声明了 `capabilities.edit=true` 和 `capabilities.delete=true`，那么 `send.result` 还可以返回 `message_id`，或者返回 `message { target?, message_id }`；这样 nullclaw 就能在不支持原生 `.chunk` 流式发送的渠道上维护一条可编辑的草稿消息。
-- 如果 `capabilities.streaming=true`，nullclaw 可能在模型流式输出时发送 `.chunk` 阶段的 `send` 事件；如果缺省或为 `false`，只会发送最终结果。
+- 如果插件同时声明了 `capabilities.edit=true` 和 `capabilities.delete=true`，那么 `send.result` 还可以返回 `message_id`，或者返回 `message { target?, message_id }`；这样 junclaw 就能在不支持原生 `.chunk` 流式发送的渠道上维护一条可编辑的草稿消息。
+- 如果 `capabilities.streaming=true`，junclaw 可能在模型流式输出时发送 `.chunk` 阶段的 `send` 事件；如果缺省或为 `false`，只会发送最终结果。
 - 如果 `capabilities.send_rich=true`，host 还可能调用 `send_rich`，其参数同样包含嵌套的 `runtime` 和 `message { target, text, attachments, choices }`。
 - 如果 `capabilities.typing=true`，host 还可能调用 `start_typing` / `stop_typing`，参数包含嵌套的 `runtime` 和 `recipient`。
 - 如果声明了 `capabilities.edit=true` / `capabilities.delete=true`，host 还可能调用 `edit_message` / `delete_message`。
 - 如果声明了 `capabilities.reactions=true` 或 `capabilities.read_receipts=true`，host 还可能调用 `set_reaction` 和 `mark_read`。
 - `inbound_message.params.message` 必须包含 `sender_id`、`chat_id`、`text`；如果带了 `metadata`，它必须是 JSON object；如果带了 `media`，它必须是由非空字符串组成的数组。
 - 如果希望 unknown channel 也能正确做 routing/bindings，建议在 `metadata` 里带上 `peer_kind` 和 `peer_id`。
-- unknown/external channel 也可以提供 `metadata.is_group`、`metadata.is_dm` 或 `metadata.typing_recipient`，nullclaw 会把这些信息提升到 prompt 的 conversation context 和处理状态路由里。
-- PR #265 的 WhatsApp Web bridge 兼容适配器示例放在 `examples/whatsapp-web/nullclaw-plugin-whatsapp-web`。
+- unknown/external channel 也可以提供 `metadata.is_group`、`metadata.is_dm` 或 `metadata.typing_recipient`，junclaw 会把这些信息提升到 prompt 的 conversation context 和处理状态路由里。
+- PR #265 的 WhatsApp Web bridge 兼容适配器示例放在 `examples/whatsapp-web/junclaw-plugin-whatsapp-web`。
 - 生产级的配套仓库已经移到仓库外：[nullclaw/nullclaw-channel-baileys](https://github.com/nullclaw/nullclaw-channel-baileys) 和 [nullclaw/nullclaw-channel-whatsmeow-bridge](https://github.com/nullclaw/nullclaw-channel-whatsmeow-bridge)。
-- `nullclaw channel start external` 会启动第一个已配置的外部账号；`nullclaw channel start <runtime_name>` 可以直接启动某个具体运行时名字，比如 `whatsapp_web`。
+- `junclaw channel start external` 会启动第一个已配置的外部账号；`junclaw channel start <runtime_name>` 可以直接启动某个具体运行时名字，比如 `whatsapp_web`。
 
 Telegram 示例：
 
@@ -780,7 +782,7 @@ WeChat 示例：
 
 WeChat 说明：
 
-- NullClaw 已经内置 WeChat webhook channel；接收公众号回调时不需要额外的 external plugin。
+- Junclaw 已经内置 WeChat webhook channel；接收公众号回调时不需要额外的 external plugin。
 - Gateway webhook 路径是 `/wechat`。配置多个 WeChat 账号时，可通过 `?account_id=<id>` 选择账号。
 - `callback_token` 是签名校验必填项。
 - `encoding_aes_key` 是可选项；当 WeChat 回调配置为 `encrypt_type=aes` 时必须提供。
@@ -796,7 +798,7 @@ WeChat 说明：
 首先，扫码登录获取 token：
 
 ```bash
-nullclaw auth login weixin
+junclaw auth login weixin
 ```
 
 此命令会在终端渲染二维码。使用微信扫码并在手机上确认授权后，命令会把生成的
@@ -825,7 +827,7 @@ Weixin channel 字段：
 | 字段 | 默认值 | 说明 |
 |------|--------|------|
 | `account_id` | `"default"` | routing 和 session key 使用的内部账号标识 |
-| `token` | `""` | 从 `nullclaw auth login weixin` 获取的 bot token（必填） |
+| `token` | `""` | 从 `junclaw auth login weixin` 获取的 bot token（必填） |
 | `base_url` | `https://ilinkai.weixin.qq.com/` | 不含 query/fragment 的绝对 HTTPS iLink API URL（地区重定向后可能变化） |
 | `proxy` | `null` | 运行时 API 请求使用的可选 `http://`、`https://` 或 `socks5://` 代理 URL |
 | `allow_from` | `[]` | 允许向 bot 发消息的精确微信用户 ID 列表；请显式配置 |
@@ -833,12 +835,12 @@ Weixin channel 字段：
 说明：
 
 - 在 `allow_from` 列出可信用户 ID（或明确使用通配符 `"*"`）之前，不会接受任何入站消息。
-- `nullclaw auth status weixin` 只报告是否配置了非空 token，不会探测远端 iLink session。
-- 使用 `nullclaw auth logout weixin` 删除已配置的 token。
-- 需要代理时，使用 `nullclaw auth login weixin --proxy http://localhost:7890`；
+- `junclaw auth status weixin` 只报告是否配置了非空 token，不会探测远端 iLink session。
+- 使用 `junclaw auth logout weixin` 删除已配置的 token。
+- 需要代理时，使用 `junclaw auth login weixin --proxy http://localhost:7890`；
   该命令会保存代理，供登录流程和运行时 API 请求共同使用。
 - 如果二进制未编译 weixin channel，请使用 `-Dchannels=weixin`（或 `-Dchannels=all`）重新构建。
-- `nullclaw gateway` 会启动并监管已配置的 `weixin` 轮询循环。
+- `junclaw gateway` 会启动并监管已配置的 `weixin` 轮询循环。
 - 当前 adapter 把入站会话视为私聊并发送文本回复；尚未实现群聊 routing 和媒体/文件投递。
 
 规则说明：
@@ -946,9 +948,9 @@ Telegram forum topics：
 操作流程：
 
 - 在目标 forum topic 中发送 `/bind coder`。
-- `nullclaw` 会为该 topic 和 Telegram account 写入一条新的精确 `bindings[]` 条目到 `~/.nullclaw/config.json`。
+- `junclaw` 会为该 topic 和 Telegram account 写入一条新的精确 `bindings[]` 条目到 `~/.junclaw/config.json`。
 - 该 topic 中的下一条消息将使用新路由的 agent 配置。
-- `nullclaw` 必须对 `~/.nullclaw/config.json` 有写权限，`/bind` 才能持久化变更。
+- `junclaw` 必须对 `~/.junclaw/config.json` 有写权限，`/bind` 才能持久化变更。
 
 关于 `draft_previews`：
 
@@ -990,7 +992,7 @@ Telegram forum topics：
 - 在标准 `channels.telegram.accounts` 布局中，对象 key 就是 account id。例如 `accounts.main` 意味着 `account_id = "main"`。
 - `bindings` 中的 `match.account_id` 将 binding 限定到某个特定 Telegram 账号。
 - 如果省略 `match.account_id`，该 binding 可匹配该 channel 下的任意 Telegram 账号。
-- 只有同一个 nullclaw 实例运行多个 Telegram bot 账号/token 时，不同 account id 才有意义。
+- 只有同一个 junclaw 实例运行多个 Telegram bot 账号/token 时，不同 account id 才有意义。
 
 ### Web UI / Browser Relay
 
@@ -1092,7 +1094,7 @@ Max 说明：
 - 多账号 webhook 场景下，每个账号应使用独立的 `webhook_secret` 或在 webhook URL 中使用独立的 `account_id` query，例如 `/max?account_id=main`。
 - `allow_from` 和 `group_allow_from` 接受 Max `user_id` 或用户名。`user_id` 是更稳定的选择。
 - `require_mention = true` 仅影响群聊。私聊和 `bot_started` deep link 不受影响。
-- Max inline button 在 nullclaw 中是一次性的：有效点击后原始键盘会被清除，避免过期按钮。
+- Max inline button 在 junclaw 中是一次性的：有效点击后原始键盘会被清除，避免过期按钮。
 
 ### Slack
 
@@ -1136,13 +1138,13 @@ Slack 示例：
 - `streaming`（默认 `false`）——在回复仍在生成时就展示，见下文
 - `long_reply_file_threshold_chunks`（默认 `9`）——最终回复所需分片超过该值时，只发送可读的首片，并把完整回复作为 `reply.md` 上传到同一线程/DM。`0` 表示禁用上传。见下文
 
-结果不确定的出站 Slack 请求（请求超时、curl 启动后等待子进程失败、网关可能在转发后返回的 502/504、响应中断/不完整，或请求完成后响应无法解析）只算一次尽力投递：nullclaw 不会换一种格式重发、不会让 outbox/dispatch 层重试，也不会在流式降级路径中再发一遍完整回复，因为 Slack 可能已经接受了该请求。确定发生在发送前的失败（DNS、连接、TLS）、普通 4xx 与非网关 5xx 拒绝、以及 API 层明确拒绝仍会降级或重试。
+结果不确定的出站 Slack 请求（请求超时、curl 启动后等待子进程失败、网关可能在转发后返回的 502/504、响应中断/不完整，或请求完成后响应无法解析）只算一次尽力投递：junclaw 不会换一种格式重发、不会让 outbox/dispatch 层重试，也不会在流式降级路径中再发一遍完整回复，因为 Slack 可能已经接受了该请求。确定发生在发送前的失败（DNS、连接、TLS）、普通 4xx 与非网关 5xx 拒绝、以及 API 层明确拒绝仍会降级或重试。
 
 #### Slack 媒体
 
-回复可以用与 Telegram 相同的附件标记：`[IMAGE:/abs/path.png]`、`[FILE:/abs/path.pdf]`（也支持 `DOCUMENT`、`VIDEO`、`AUDIO`、`VOICE`）。nullclaw 依次调用 `files.getUploadURLExternal`、上传文件、`files.completeUploadExternal`，把文件发到同一频道/线程，并从文本中移除标记。仅接受本地路径；单个文件上限 20 MB。与 Telegram 不同，Slack 需要 nullclaw 自己读取文件，因此标记中的 `http(s)` URL 会被拒绝，不会在服务端抓取。需要交付文件、报告或文档时，用 `[FILE:/abs/path]` 发送附件，不要把文件内容粘贴到消息里。
+回复可以用与 Telegram 相同的附件标记：`[IMAGE:/abs/path.png]`、`[FILE:/abs/path.pdf]`（也支持 `DOCUMENT`、`VIDEO`、`AUDIO`、`VOICE`）。junclaw 依次调用 `files.getUploadURLExternal`、上传文件、`files.completeUploadExternal`，把文件发到同一频道/线程，并从文本中移除标记。仅接受本地路径；单个文件上限 20 MB。与 Telegram 不同，Slack 需要 junclaw 自己读取文件，因此标记中的 `http(s)` URL 会被拒绝，不会在服务端抓取。需要交付文件、报告或文档时，用 `[FILE:/abs/path]` 发送附件，不要把文件内容粘贴到消息里。
 
-入站 `file_share` 消息在 Socket Mode 下不再被丢弃（history 轮询回退同样生效）。nullclaw 用 bot token 下载 `url_private`（上限 20 MB）：
+入站 `file_share` 消息在 Socket Mode 下不再被丢弃（history 轮询回退同样生效）。junclaw 用 bot token 下载 `url_private`（上限 20 MB）：
 
 - 图片保存到临时文件，并以 `[IMAGE:/tmp/...]` 交给 vision 通路
 - 音频（包括 Slack 语音剪辑：其 subtype 为 `slack_audio`、MIME 却是 `video/*`）走共享的 `tools.media.audio` 转写管线，以 `[Voice]: <转写文本>` 进入对话；未配置转写 provider 时降级为 `[ATTACHMENT:audio ...]` 标记
@@ -1160,12 +1162,12 @@ webhook 模式（`mode = http`）不处理附件：Slack 要求 3 秒内应答�
 只有应用注册了斜杠命令，Slack 才会投递它，且 Slack 界面每次注册只支持一个命令。设置 `slash_command.enabled = true`，并在 Slack 应用里注册同名命令：
 
 ```json
-"slash_command": { "enabled": true, "name": "nullclaw" }
+"slash_command": { "enabled": true, "name": "junclaw" }
 ```
 
-`name` 是不带前导 `/` 的命令名（默认 `nullclaw`），匹配不区分大小写。Socket Mode 下应用配置里的请求 URL 会被忽略，因为 Slack 通过 WebSocket 投递 payload。
+`name` 是不带前导 `/` 的命令名（默认 `junclaw`），匹配不区分大小写。Socket Mode 下应用配置里的请求 URL 会被忽略，因为 Slack 通过 WebSocket 投递 payload。
 
-输入 `/nullclaw <消息>` 后，命令之后的文本会像用户在该频道里直接输入一样被处理。所有普通命令都可用，包括 `/nullclaw /stop`——它会像手动输入 `/stop` 一样中断该频道（或该用户 DM）正在运行的回合；由于斜杠命令始终是顶层的，它也会中断该频道下某个 thread 里正在运行的回合。斜杠命令是对应用的显式调用，因此被视为一次 mention：`allow_from` 以及 DM/群组 allowlist 检查依然生效，但 `group_policy = mention_only` 不会拦截它。若不希望所有被允许的成员都能在 mention_only 房间里驱动 agent，请收紧 `allow_from`（或群组 allowlist）。空命令会返回一条简短用法提示；未授权发送者会收到一条短暂的 ephemeral 拒绝；与配置的 `name` 不匹配的命令名会被记录日志并以 ephemeral 提示回应，而不是被静默丢弃。
+输入 `/junclaw <消息>` 后，命令之后的文本会像用户在该频道里直接输入一样被处理。所有普通命令都可用，包括 `/junclaw /stop`——它会像手动输入 `/stop` 一样中断该频道（或该用户 DM）正在运行的回合；由于斜杠命令始终是顶层的，它也会中断该频道下某个 thread 里正在运行的回合。斜杠命令是对应用的显式调用，因此被视为一次 mention：`allow_from` 以及 DM/群组 allowlist 检查依然生效，但 `group_policy = mention_only` 不会拦截它。若不希望所有被允许的成员都能在 mention_only 房间里驱动 agent，请收紧 `allow_from`（或群组 allowlist）。空命令会返回一条简短用法提示；未授权发送者会收到一条短暂的 ephemeral 拒绝；与配置的 `name` 不匹配的命令名会被记录日志并以 ephemeral 提示回应，而不是被静默丢弃。
 
 在应用 manifest 的 `features` 下添加（Socket Mode）：
 
@@ -1173,8 +1175,8 @@ webhook 模式（`mode = http`）不处理附件：Slack 要求 3 秒内应答�
 "features": {
   "slash_commands": [
     {
-      "command": "/nullclaw",
-      "description": "Send a message to nullclaw",
+      "command": "/junclaw",
+      "description": "Send a message to junclaw",
       "should_escape": false
     }
   ]
@@ -1185,7 +1187,7 @@ webhook 模式（`mode = http`）不处理附件：Slack 要求 3 秒内应答�
 
 #### Slack 状态 reaction
 
-`status_reactions = true` 时，nullclaw 用 `reactions.add` 在触发消息上加 reaction，随任务推进在 `accepted`、`running`、`done`/`failed` 之间切换，并在该状态的短名为空时用 `reactions.remove` 移除。Slack 的 reaction 是累加而非替换，因此会显式移除上一个状态。
+`status_reactions = true` 时，junclaw 用 `reactions.add` 在触发消息上加 reaction，随任务推进在 `accepted`、`running`、`done`/`failed` 之间切换，并在该状态的短名为空时用 `reactions.remove` 移除。Slack 的 reaction 是累加而非替换，因此会显式移除上一个状态。
 
 插入正在运行轮次的消息也会收到该轮次的终态 reaction，包括轮次被中断或后续轮次失败的情况。即使不同账号或通道共用一个 session，每条插入消息也会通过其原始通道和账号收尾。`done` 或 `failed` 为空时会移除该消息的确认 reaction。
 
@@ -1201,23 +1203,23 @@ webhook 模式（`mode = http`）不处理附件：Slack 要求 3 秒内应答�
 }
 ```
 
-若应用没有 `reactions:write`，Slack 返回 `missing_scope`，nullclaw 只记录一次并停止对该账号尝试。
+若应用没有 `reactions:write`，Slack 返回 `missing_scope`，junclaw 只记录一次并停止对该账号尝试。
 
 #### Slack 流式回复
 
-开启 `streaming = true` 后，nullclaw 会边生成边推送，而不是等完整回复再发送。按回复目标选择两条通路：
+开启 `streaming = true` 后，junclaw 会边生成边推送，而不是等完整回复再发送。按回复目标选择两条通路：
 
-- **原生流式**——目标是 thread 时（`reply_to_mode = all`、入站消息本身是 thread 回复，或 assistant thread），nullclaw 依次调用 `chat.startStream`、限流的 `chat.appendStream`，最后 `chat.stopStream`。Slack 只允许在 thread 内流式输出，因此顶层目标不会走这条通路。
-- **编辑消息**——顶层目标，或 Slack 拒绝原生方法时，nullclaw 用 `chat.postMessage` 发一条消息，再用限流的 `chat.update` 更新它。
+- **原生流式**——目标是 thread 时（`reply_to_mode = all`、入站消息本身是 thread 回复，或 assistant thread），junclaw 依次调用 `chat.startStream`、限流的 `chat.appendStream`，最后 `chat.stopStream`。Slack 只允许在 thread 内流式输出，因此顶层目标不会走这条通路。
+- **编辑消息**——顶层目标，或 Slack 拒绝原生方法时，junclaw 用 `chat.postMessage` 发一条消息，再用限流的 `chat.update` 更新它。
 
-增量会被合并（每轮最多每秒一次 API 调用），以落在 Slack 各方法的速率限制内。工具调用标记在发送前始终会被剥离。如果原生流式调用返回永久性错误（`channel_type_not_supported`、`missing_scope`、`invalid_thread_ts` 等），nullclaw 会对该账号停止尝试原生方法，之后改用编辑消息。若追加调用返回 `msg_too_long`，实时更新会切换到编辑消息并继续推送受限预览。预览按 Slack 转义后的文本长度保留最新内容；最终分片均按转义预算适配 Slack 限制，发送首条消息与最多八条后续消息（超出上限部分会被记录告警并在最后一个分片标注截断提示）。
-当最终回复超过 `long_reply_file_threshold_chunks`（默认 9）片时，nullclaw 只发送可读的首片，并把完整 Markdown 回复作为 `reply.md` 上传到同一线程/DM，不再发送后续消息。上传失败则回退为上述分片投递。上传沿用现有的 `files:write` 权限，无需新增 scope。
+增量会被合并（每轮最多每秒一次 API 调用），以落在 Slack 各方法的速率限制内。工具调用标记在发送前始终会被剥离。如果原生流式调用返回永久性错误（`channel_type_not_supported`、`missing_scope`、`invalid_thread_ts` 等），junclaw 会对该账号停止尝试原生方法，之后改用编辑消息。若追加调用返回 `msg_too_long`，实时更新会切换到编辑消息并继续推送受限预览。预览按 Slack 转义后的文本长度保留最新内容；最终分片均按转义预算适配 Slack 限制，发送首条消息与最多八条后续消息（超出上限部分会被记录告警并在最后一个分片标注截断提示）。
+当最终回复超过 `long_reply_file_threshold_chunks`（默认 9）片时，junclaw 只发送可读的首片，并把完整 Markdown 回复作为 `reply.md` 上传到同一线程/DM，不再发送后续消息。上传失败则回退为上述分片投递。上传沿用现有的 `files:write` 权限，无需新增 scope。
 
-关于 Slack 的 `tool_progress`：默认开启。当一轮对话运行时，nullclaw 会把 assistant 状态设为 `is working…`，并通过 `loading_messages` 传入最新的工具操作（例如 `🔧 web_fetch example.com`），让长时间、多次工具调用的回合能看到 agent 正在做什么。状态每约 6 秒刷新一次，以免被 Slack 的两分钟状态超时清除；更新会合并，每个 thread 每秒最多一次 API 调用。提示是保守的：文件路径只保留文件名，URL 只保留主机名，搜索查询会截断，shell/未知工具只显示工具名——原始参数永远不会被渲染。状态与 typing 指示器使用同一个目标：thread 回复使用该 thread，顶层消息或 DM 使用消息自身的 thread 根，因此这些会话也能看到操作行。该状态会显示在 Slack 的 Assistant/Agent View 体验中，在其他客户端为尽力而为。`assistant.threads.setStatus` 目前接受 `assistant:write` 或 `chat:write`（Slack 计划之后仅要求 `chat:write`）；nullclaw 沿用现有的 `chat:write` 权限，无需新增 OAuth scope，并且在 `streaming` 关闭时也能工作。状态 reaction（默认沙漏）仍用于标记每条消息的进度，nullclaw 不会额外发送进度消息。将 `tool_progress` 设为 `false` 可只保留简单的 `is typing...` 状态。
+关于 Slack 的 `tool_progress`：默认开启。当一轮对话运行时，junclaw 会把 assistant 状态设为 `is working…`，并通过 `loading_messages` 传入最新的工具操作（例如 `🔧 web_fetch example.com`），让长时间、多次工具调用的回合能看到 agent 正在做什么。状态每约 6 秒刷新一次，以免被 Slack 的两分钟状态超时清除；更新会合并，每个 thread 每秒最多一次 API 调用。提示是保守的：文件路径只保留文件名，URL 只保留主机名，搜索查询会截断，shell/未知工具只显示工具名——原始参数永远不会被渲染。状态与 typing 指示器使用同一个目标：thread 回复使用该 thread，顶层消息或 DM 使用消息自身的 thread 根，因此这些会话也能看到操作行。该状态会显示在 Slack 的 Assistant/Agent View 体验中，在其他客户端为尽力而为。`assistant.threads.setStatus` 目前接受 `assistant:write` 或 `chat:write`（Slack 计划之后仅要求 `chat:write`）；junclaw 沿用现有的 `chat:write` 权限，无需新增 OAuth scope，并且在 `streaming` 关闭时也能工作。状态 reaction（默认沙漏）仍用于标记每条消息的进度，junclaw 不会额外发送进度消息。将 `tool_progress` 设为 `false` 可只保留简单的 `is typing...` 状态。
 
-关于 `session_status`（Slack 智能助手会话状态）：默认关闭（`session_status = false`）。开启后，nullclaw 通过 `agents.sessions.setStatus` 驱动 Slack 的 Agents 会话状态（Turn 执行期间为 `processing`，完成或失败后置为 `active`；`suspended` 保留给未来的人工审批挂起机制）。与 `tool_progress` 一致，状态跟随该轮的线程目标：顶层消息或 DM 使用消息自身的 ts 作为 thread 根（即 typing 指示器使用的同一个 `channel:message_ts` 目标），因此这些会话同样会获得会话状态，而不是被跳过。
+关于 `session_status`（Slack 智能助手会话状态）：默认关闭（`session_status = false`）。开启后，junclaw 通过 `agents.sessions.setStatus` 驱动 Slack 的 Agents 会话状态（Turn 执行期间为 `processing`，完成或失败后置为 `active`；`suspended` 保留给未来的人工审批挂起机制）。与 `tool_progress` 一致，状态跟随该轮的线程目标：顶层消息或 DM 使用消息自身的 ts 作为 thread 根（即 typing 指示器使用的同一个 `channel:message_ts` 目标），因此这些会话同样会获得会话状态，而不是被跳过。
 
-原生 **Stop**（停止）按钮支持：当 `session_status = true` 且 Slack 应用订阅了 `agent_session_stopped` 事件时，用户点击 Slack 界面原生 Stop 按钮会通过 Socket Mode 触发该事件，nullclaw 会立即以高优先级中断当前 turn。原生 Stop 是对 bot 的显式调用，因此与 Block Kit 按钮、斜杠命令一样无需正文 mention：`group_policy = mention_only` 不会拦截它，但 `allow_from`、DM 策略与拉黑检查依然生效（且仅接受非 bot 发送者）。未授权或异常事件直接丢弃。残留状态的兜底恢复是尽力而为：它被投递到 inbound worker 队列执行，Socket Mode reader 线程绝不发送状态 POST，队列满时直接丢弃。
+原生 **Stop**（停止）按钮支持：当 `session_status = true` 且 Slack 应用订阅了 `agent_session_stopped` 事件时，用户点击 Slack 界面原生 Stop 按钮会通过 Socket Mode 触发该事件，junclaw 会立即以高优先级中断当前 turn。原生 Stop 是对 bot 的显式调用，因此与 Block Kit 按钮、斜杠命令一样无需正文 mention：`group_policy = mention_only` 不会拦截它，但 `allow_from`、DM 策略与拉黑检查依然生效（且仅接受非 bot 发送者）。未授权或异常事件直接丢弃。残留状态的兜底恢复是尽力而为：它被投递到 inbound worker 队列执行，Socket Mode reader 线程绝不发送状态 POST，队列满时直接丢弃。
 
 权限与 Manifest 变更说明：
 - 沿用现有的 `chat:write` bot scope，无需申请任何新的 OAuth scope。
@@ -1262,18 +1264,18 @@ Slack 应用侧必需配置：
 1. 在应用设置的 *Features* 中启用 **Agents & AI Apps**（界面可能只显示 **Agents**）。这是 `chat.startStream` 的功能开关，且需要付费 Slack 套餐。
 2. Bot token scopes：`chat:write`（所有出站回复必需），以及 `assistant:write`（把应用声明为 agent 时会自动添加）。如果依赖 history 轮询，再加 `im:history` 与 `channels:history`；媒体收发需要 `files:read` 与 `files:write`。
 3. Events：`app_mention`、`message.im`、`message.channels`（assistant thread 另需 `assistant_thread_started` / `assistant_thread_context_changed`）。
-4. 修改 scope 后需重新安装应用，然后重启 nullclaw。
+4. 修改 scope 后需重新安装应用，然后重启 junclaw。
 
 即使没有该功能或 scope，`streaming = true` 也不会造成故障：第一次 `chat.startStream` 会被拒绝，回复自动回退到编辑消息通路，且每个账号只记录一次警告。
 
 验证：
 
 ```bash
-nullclaw channel start slack
-nullclaw channel status
+junclaw channel start slack
+junclaw channel status
 ```
 
-`nullclaw channel start slack` 只启动第一个配置的 Slack 账号。多账号验证请运行 `nullclaw gateway`，并给每个 bot 各发一条测试消息。
+`junclaw channel start slack` 只启动第一个配置的 Slack 账号。多账号验证请运行 `junclaw gateway`，并给每个 bot 各发一条测试消息。
 
 常见问题：
 
@@ -1464,15 +1466,15 @@ nullclaw channel status
 每次改完配置建议执行：
 
 ```bash
-nullclaw doctor
-nullclaw status
-nullclaw channel status
+junclaw doctor
+junclaw status
+junclaw channel status
 ```
 
 如果你修改了 gateway 或 channel，额外执行：
 
 ```bash
-nullclaw gateway
+junclaw gateway
 ```
 
 确认服务能正常启动且日志无错误。

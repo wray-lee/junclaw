@@ -116,7 +116,7 @@ test "canResolveExecutable rejects directory on PATH" {
     defer tmp.cleanup();
 
     try std_compat.fs.Dir.wrap(tmp.dir).makeDir("bin");
-    try std_compat.fs.Dir.wrap(tmp.dir).makeDir("bin/nullclaw_probe_dir");
+    try std_compat.fs.Dir.wrap(tmp.dir).makeDir("bin/junclaw_probe_dir");
     const bin_abs = try std_compat.fs.Dir.wrap(tmp.dir).realpathAlloc(std.testing.allocator, "bin");
     defer std.testing.allocator.free(bin_abs);
 
@@ -157,12 +157,12 @@ test "canResolveExecutable rejects directory on PATH" {
     try std.testing.expectEqual(@as(c_int, 0), set_rc);
 
     // Regression: executable resolution must reject directories with execute access.
-    try std.testing.expect(!canResolveExecutable("nullclaw_probe_dir"));
+    try std.testing.expect(!canResolveExecutable("junclaw_probe_dir"));
 }
 
 test "canResolveExecutable rejects empty and nonexistent" {
     try std.testing.expect(!canResolveExecutable(""));
-    try std.testing.expect(!canResolveExecutable("__nonexistent_binary_nullclaw_test__"));
+    try std.testing.expect(!canResolveExecutable("__nonexistent_binary_junclaw_test__"));
 }
 
 test "runQuietCommand times out stalled child" {

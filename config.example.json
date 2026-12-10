@@ -65,7 +65,7 @@
         "wa-web": {
           "runtime_name": "whatsapp_web",
           "transport": {
-            "command": "nullclaw-plugin-whatsapp-web",
+            "command": "junclaw-plugin-whatsapp-web",
             "args": ["--stdio"],
             "timeout_ms": 10000,
             "env": {
@@ -115,7 +115,7 @@
         "sidecar_path": "",
         "qdrant_url": "",
         "qdrant_api_key": "",
-        "qdrant_collection": "nullclaw_memories",
+        "qdrant_collection": "junclaw_memories",
         "pgvector_table": "memory_embeddings"
       },
       "chunking": {
@@ -200,7 +200,7 @@
     },
 
     "postgres": {
-      "url": "postgresql://user:pass@localhost:5432/nullclaw",
+      "url": "postgresql://user:pass@localhost:5432/junclaw",
       "schema": "public",
       "table": "memories",
       "connect_timeout_secs": 30
@@ -211,7 +211,7 @@
       "port": 6379,
       "password": "",
       "db_index": 0,
-      "key_prefix": "nullclaw",
+      "key_prefix": "junclaw",
       "ttl_seconds": 0
     },
 
@@ -280,7 +280,7 @@
 
   "a2a": {
     "enabled": false,
-    "name": "NullClaw",
+    "name": "junclaw",
     "description": "AI assistant",
     "url": "https://agent.example.com",
     "version": "1.0.0"

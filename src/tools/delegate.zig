@@ -145,7 +145,7 @@ pub const DelegateTool = struct {
 
         // Fallback: no agent config found — load global config
         var cfg = Config.load(allocator) catch {
-            return ToolResult.fail("Failed to load config — run `nullclaw onboard` first");
+            return ToolResult.fail("Failed to load config — run `junclaw onboard` first");
         };
         defer cfg.deinit();
 
@@ -633,7 +633,7 @@ test "delegate uses configured provider entry for key and base_url" {
     test_expected_api_key = "ollama-key";
     test_expected_base_url = "http://192.168.1.12:11434";
     test_expected_native_tools = false;
-    test_expected_user_agent = "nullclaw-test";
+    test_expected_user_agent = "junclaw-test";
     test_expected_api_mode = .responses;
     test_expected_chat_template_enable_thinking_param = true;
     test_expected_max_streaming_prompt_bytes = 4096;
@@ -670,7 +670,7 @@ test "delegate uses configured provider entry for key and base_url" {
             .api_key = "ollama-key",
             .base_url = "http://192.168.1.12:11434",
             .native_tools = false,
-            .user_agent = "nullclaw-test",
+            .user_agent = "junclaw-test",
             .api_mode = .responses,
             .chat_template_enable_thinking_param = true,
             .max_streaming_prompt_bytes = 4096,
@@ -708,7 +708,7 @@ test "delegate fallback uses configured default provider through vtable path" {
     test_expected_api_key = "ollama-key";
     test_expected_base_url = "http://127.0.0.1:11434";
     test_expected_native_tools = false;
-    test_expected_user_agent = "nullclaw-test";
+    test_expected_user_agent = "junclaw-test";
     test_expected_api_mode = .responses;
     test_expected_chat_template_enable_thinking_param = true;
     test_expected_max_streaming_prompt_bytes = 4096;
@@ -731,9 +731,9 @@ test "delegate fallback uses configured default provider through vtable path" {
         test_expected_prompt = null;
     }
 
-    const env_name = try allocator.dupeZ(u8, "NULLCLAW_HOME");
+    const env_name = try allocator.dupeZ(u8, "JUNCLAW_HOME");
     defer allocator.free(env_name);
-    const previous_home = std_compat.process.getEnvVarOwned(allocator, "NULLCLAW_HOME") catch |err| switch (err) {
+    const previous_home = std_compat.process.getEnvVarOwned(allocator, "JUNCLAW_HOME") catch |err| switch (err) {
         error.EnvironmentVariableNotFound => null,
         else => return err,
     };
@@ -752,15 +752,15 @@ test "delegate fallback uses configured default provider through vtable path" {
     defer tmp.cleanup();
     const base = try std_compat.fs.Dir.wrap(tmp.dir).realpathAlloc(allocator, ".");
     defer allocator.free(base);
-    const nullclaw_home = try std_compat.fs.path.join(allocator, &.{ base, "nullclaw-home" });
-    defer allocator.free(nullclaw_home);
-    try std_compat.fs.makeDirAbsolute(nullclaw_home);
+    const junclaw_home = try std_compat.fs.path.join(allocator, &.{ base, "junclaw-home" });
+    defer allocator.free(junclaw_home);
+    try std_compat.fs.makeDirAbsolute(junclaw_home);
 
-    const home_z = try allocator.dupeZ(u8, nullclaw_home);
+    const home_z = try allocator.dupeZ(u8, junclaw_home);
     defer allocator.free(home_z);
     try std.testing.expectEqual(@as(c_int, 0), c.setenv(env_name.ptr, home_z.ptr, 1));
 
-    const config_path = try std_compat.fs.path.join(allocator, &.{ nullclaw_home, "config.json" });
+    const config_path = try std_compat.fs.path.join(allocator, &.{ junclaw_home, "config.json" });
     defer allocator.free(config_path);
     const config_json =
         \\{
@@ -770,7 +770,7 @@ test "delegate fallback uses configured default provider through vtable path" {
         \\        "api_key": "ollama-key",
         \\        "base_url": "http://127.0.0.1:11434",
         \\        "native_tools": false,
-        \\        "user_agent": "nullclaw-test",
+        \\        "user_agent": "junclaw-test",
         \\        "api_mode": "responses",
         \\        "chat_template_enable_thinking_param": true,
         \\        "max_streaming_prompt_bytes": 4096,

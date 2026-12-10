@@ -1238,7 +1238,7 @@ test "mattermost chatmode oncall requires mention in non-direct chats" {
     });
     ch.setBus(&eb);
 
-    ch.bot_username = try alloc.dupe(u8, "nullclaw");
+    ch.bot_username = try alloc.dupe(u8, "junclaw");
     defer {
         if (ch.bot_username) |u| alloc.free(u);
         ch.bot_username = null;
@@ -1380,7 +1380,7 @@ test "mattermost inbound spool attachment is deleted after message deinit" {
 pub fn writeSpoolFile(allocator: std.mem.Allocator, tmp_dir: []const u8, counter: u64, data: []const u8) ?[]u8 {
     const path = std.fmt.allocPrint(
         allocator,
-        "{s}/nullclaw_mattermost_{d}_{d}.bin",
+        "{s}/junclaw_mattermost_{d}_{d}.bin",
         .{ tmp_dir, std_compat.time.timestamp(), counter },
     ) catch return null;
 
@@ -1400,7 +1400,7 @@ pub fn writeSpoolFile(allocator: std.mem.Allocator, tmp_dir: []const u8, counter
 test "mattermost writeSpoolFile frees path on create failure" {
     // Regression: errdefer self.allocator.free(path) was never executed because function returned ?[]u8
     const allocator = std.testing.allocator;
-    const non_existent_dir = "/non_existent_directory_for_test/nullclaw-spool";
+    const non_existent_dir = "/non_existent_directory_for_test/junclaw-spool";
     const res = writeSpoolFile(allocator, non_existent_dir, 1, "test-data");
     try std.testing.expect(res == null);
 }

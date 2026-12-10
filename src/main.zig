@@ -2,7 +2,7 @@ const std = @import("std");
 const std_compat = @import("compat");
 const builtin = @import("builtin");
 const build_options = @import("build_options");
-const yc = @import("nullclaw");
+const yc = @import("junclaw");
 const control_plane = yc.control_plane;
 const util = yc.util;
 
@@ -64,10 +64,10 @@ const MCP_SUBCOMMANDS = "list|info";
 const AUTH_SUBCOMMANDS = "login|status|logout";
 
 const TOP_LEVEL_USAGE = std.fmt.comptimePrint(
-    \\nullclaw -- The smallest AI assistant. Zig-powered.
+    \\junclaw -- The smallest AI assistant. Zig-powered.
     \\
     \\USAGE:
-    \\  nullclaw <command> [options]
+    \\  junclaw <command> [options]
     \\
     \\COMMANDS:
     \\  onboard      Initialize workspace and configuration
@@ -265,7 +265,7 @@ pub fn main(init: std.process.Init) !void {
 fn printVersion() void {
     var buf: [256]u8 = undefined;
     var bw = std_compat.fs.File.stdout().writerStreaming(&buf);
-    bw.interface.print("nullclaw {s}\n", .{yc.version.string}) catch return;
+    bw.interface.print("junclaw {s}\n", .{yc.version.string}) catch return;
     bw.interface.flush() catch return;
 }
 
@@ -364,7 +364,7 @@ fn applyGatewayDaemonOverrides(cfg: *yc.config.Config, sub_args: []const []const
 
 fn printGatewayUsage() void {
     std.debug.print(
-        \\Usage: nullclaw gateway [options]
+        \\Usage: junclaw gateway [options]
         \\
         \\Start the gateway server (HTTP/WebSocket).
         \\
@@ -380,7 +380,7 @@ fn printGatewayUsage() void {
 
 fn printAgentUsage() void {
     std.debug.print(
-        \\Usage: nullclaw agent [options]
+        \\Usage: junclaw agent [options]
         \\
         \\Start the AI agent loop.
         \\
@@ -455,7 +455,7 @@ fn runDoctorCommand(allocator: std.mem.Allocator, sub_args: []const []const u8) 
         return;
     }
 
-    std.debug.print("Usage: nullclaw doctor [--json]\n", .{});
+    std.debug.print("Usage: junclaw doctor [--json]\n", .{});
     std_compat.process.exit(1);
 }
 
@@ -707,7 +707,7 @@ fn runAgentInvokeJson(allocator: std.mem.Allocator, sub_args: []const []const u8
     }) {
         var ctx = HistoryStoreContext.init(allocator, workspace) catch |err| switch (err) {
             error.ConfigNotFound => {
-                writeJsonError("config_not_found", "No config found -- run `nullclaw onboard` first", null);
+                writeJsonError("config_not_found", "No config found -- run `junclaw onboard` first", null);
                 std_compat.process.exit(1);
             },
             error.MemoryRuntimeUnavailable => {
@@ -740,7 +740,7 @@ fn runAgentInvokeJson(allocator: std.mem.Allocator, sub_args: []const []const u8
 
 fn runAgentSessionsAdmin(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
     if (sub_args.len == 0) {
-        writeJsonError("bad_request", "Usage: nullclaw agent sessions <list|get|terminate> ...", null);
+        writeJsonError("bad_request", "Usage: junclaw agent sessions <list|get|terminate> ...", null);
         std_compat.process.exit(1);
     }
 
@@ -749,8 +749,8 @@ fn runAgentSessionsAdmin(allocator: std.mem.Allocator, sub_args: []const []const
 
     var ctx = HistoryStoreContext.init(allocator, null) catch |err| switch (err) {
         error.ConfigNotFound => {
-            if (json_mode) writeJsonError("config_not_found", "No config found -- run `nullclaw onboard` first", null);
-            std.debug.print("No config found -- run `nullclaw onboard` first\n", .{});
+            if (json_mode) writeJsonError("config_not_found", "No config found -- run `junclaw onboard` first", null);
+            std.debug.print("No config found -- run `junclaw onboard` first\n", .{});
             std_compat.process.exit(1);
         },
         error.MemoryRuntimeUnavailable, error.SessionStoreUnavailable => {
@@ -763,7 +763,7 @@ fn runAgentSessionsAdmin(allocator: std.mem.Allocator, sub_args: []const []const
 
     if (std.mem.eql(u8, subcmd, "list")) {
         if (sub_args.len > 2 or !json_mode) {
-            writeJsonError("bad_request", "Usage: nullclaw agent sessions list --json", null);
+            writeJsonError("bad_request", "Usage: junclaw agent sessions list --json", null);
             std_compat.process.exit(1);
         }
         const total = ctx.session_store.countSessions() catch |err| {
@@ -780,7 +780,7 @@ fn runAgentSessionsAdmin(allocator: std.mem.Allocator, sub_args: []const []const
     }
 
     if (sub_args.len < 2 or !json_mode) {
-        writeJsonError("bad_request", "Usage: nullclaw agent sessions <get|terminate> <session> --json", null);
+        writeJsonError("bad_request", "Usage: junclaw agent sessions <get|terminate> <session> --json", null);
         std_compat.process.exit(1);
     }
     const session_key = sub_args[1];
@@ -846,7 +846,7 @@ fn runGateway(allocator: std.mem.Allocator, sub_args: []const []const u8) !void 
     }
 
     var cfg = yc.config.Config.load(allocator) catch {
-        std.debug.print("No config found -- run `nullclaw onboard` first\n", .{});
+        std.debug.print("No config found -- run `junclaw onboard` first\n", .{});
         std_compat.process.exit(1);
     };
     defer cfg.deinit();
@@ -858,7 +858,7 @@ fn runGateway(allocator: std.mem.Allocator, sub_args: []const []const u8) !void 
 
     if (!yc.security.isYoloGatewayAllowed(cfg.autonomy.level, cfg.gateway.host, yc.security.isYoloForceEnabled(allocator))) {
         std.debug.print(
-            "Refusing to start gateway with autonomy.level=yolo on non-local host '{s}'. Use localhost or set NULLCLAW_ALLOW_YOLO=1 to force this insecure mode.\n",
+            "Refusing to start gateway with autonomy.level=yolo on non-local host '{s}'. Use localhost or set JUNCLAW_ALLOW_YOLO=1 (legacy: NULLCLAW_ALLOW_YOLO=1) to force this insecure mode.\n",
             .{cfg.gateway.host},
         );
         std_compat.process.exit(1);
@@ -894,7 +894,7 @@ fn runGateway(allocator: std.mem.Allocator, sub_args: []const []const u8) !void 
 
 fn runService(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
     if (sub_args.len < 1) {
-        std.debug.print(std.fmt.comptimePrint("Usage: nullclaw service <{s}>\n", .{SERVICE_SUBCOMMANDS}), .{});
+        std.debug.print(std.fmt.comptimePrint("Usage: junclaw service <{s}>\n", .{SERVICE_SUBCOMMANDS}), .{});
         std_compat.process.exit(1);
     }
 
@@ -912,7 +912,7 @@ fn runService(allocator: std.mem.Allocator, sub_args: []const []const u8) !void 
             if (std.mem.eql(u8, subcmd, entry[0])) break :blk entry[1];
         }
         std.debug.print("Unknown service command: {s}\n", .{subcmd});
-        std.debug.print(std.fmt.comptimePrint("Usage: nullclaw service <{s}>\n", .{SERVICE_SUBCOMMANDS}), .{});
+        std.debug.print(std.fmt.comptimePrint("Usage: junclaw service <{s}>\n", .{SERVICE_SUBCOMMANDS}), .{});
         std_compat.process.exit(1);
     };
 
@@ -931,11 +931,11 @@ fn runService(allocator: std.mem.Allocator, sub_args: []const []const u8) !void 
             },
             error.SystemctlUnavailable => {
                 std.debug.print("`systemctl` is not available and no supported Linux fallback service manager was detected.\n", .{});
-                std.debug.print("Install OpenRC or SysVinit support, or run `nullclaw gateway` in the foreground.\n", .{});
+                std.debug.print("Install OpenRC or SysVinit support, or run `junclaw gateway` in the foreground.\n", .{});
             },
             error.SystemdUserUnavailable => {
                 std.debug.print("systemd user services are unavailable (`systemctl --user`).\n", .{});
-                std.debug.print("Verify with `systemctl --user status` or run `nullclaw gateway` in the foreground.\n", .{});
+                std.debug.print("Verify with `systemctl --user status` or run `junclaw gateway` in the foreground.\n", .{});
             },
             error.CommandFailed => {
                 std.debug.print("Service command failed: {s}\n", .{subcmd});
@@ -1000,7 +1000,7 @@ fn parseCronAddAgentOptions(sub_args: []const []const u8) !CronAddAgentOptions {
 fn runCron(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
     if (sub_args.len < 1) {
         std.debug.print(std.fmt.comptimePrint(
-            \\Usage: nullclaw cron <{s}> [args]
+            \\Usage: junclaw cron <{s}> [args]
             \\
             \\Commands:
             \\  list [--json]                 List all scheduled tasks
@@ -1028,13 +1028,13 @@ fn runCron(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
 
     if (std.mem.eql(u8, subcmd, "list")) {
         if (sub_args.len > 2 or (sub_args.len == 2 and !std.mem.eql(u8, sub_args[1], "--json"))) {
-            std.debug.print("Usage: nullclaw cron list [--json]\n", .{});
+            std.debug.print("Usage: junclaw cron list [--json]\n", .{});
             std_compat.process.exit(1);
         }
         try yc.cron.cliListJobs(allocator, hasJsonFlag(sub_args[1..]));
     } else if (std.mem.eql(u8, subcmd, "get")) {
         if (sub_args.len < 2 or sub_args.len > 3 or (sub_args.len == 3 and !std.mem.eql(u8, sub_args[2], "--json"))) {
-            std.debug.print("Usage: nullclaw cron get <id> [--json]\n", .{});
+            std.debug.print("Usage: junclaw cron get <id> [--json]\n", .{});
             std_compat.process.exit(1);
         }
 
@@ -1063,19 +1063,19 @@ fn runCron(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         }
     } else if (std.mem.eql(u8, subcmd, "status")) {
         if (sub_args.len > 2 or (sub_args.len == 2 and !std.mem.eql(u8, sub_args[1], "--json"))) {
-            std.debug.print("Usage: nullclaw cron status [--json]\n", .{});
+            std.debug.print("Usage: junclaw cron status [--json]\n", .{});
             std_compat.process.exit(1);
         }
         try yc.cron.cliStatus(allocator, hasJsonFlag(sub_args[1..]));
     } else if (std.mem.eql(u8, subcmd, "add")) {
         if (sub_args.len < 3) {
-            std.debug.print("Usage: nullclaw cron add <expression> <command>\n", .{});
+            std.debug.print("Usage: junclaw cron add <expression> <command>\n", .{});
             std_compat.process.exit(1);
         }
         try yc.cron.cliAddJob(allocator, sub_args[1], sub_args[2]);
     } else if (std.mem.eql(u8, subcmd, "add-agent")) {
         if (sub_args.len < 3) {
-            std.debug.print("Usage: nullclaw cron add-agent <expression> <prompt> [--model <model>] [--session-target <isolated|main>] [--announce] [--channel <name>] [--account <id>] [--to <id>]\n", .{});
+            std.debug.print("Usage: junclaw cron add-agent <expression> <prompt> [--model <model>] [--session-target <isolated|main>] [--announce] [--channel <name>] [--account <id>] [--to <id>]\n", .{});
             std_compat.process.exit(1);
         }
         const options = parseCronAddAgentOptions(sub_args) catch |err| switch (err) {
@@ -1095,13 +1095,13 @@ fn runCron(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         try yc.cron.cliAddAgentJob(allocator, sub_args[1], sub_args[2], options.model, options.session_target, options.delivery);
     } else if (std.mem.eql(u8, subcmd, "once")) {
         if (sub_args.len < 3) {
-            std.debug.print("Usage: nullclaw cron once <delay> <command>\n", .{});
+            std.debug.print("Usage: junclaw cron once <delay> <command>\n", .{});
             std_compat.process.exit(1);
         }
         try yc.cron.cliAddOnce(allocator, sub_args[1], sub_args[2]);
     } else if (std.mem.eql(u8, subcmd, "once-agent")) {
         if (sub_args.len < 3) {
-            std.debug.print("Usage: nullclaw cron once-agent <delay> <prompt> [--model <model>] [--session-target <isolated|main>] [--announce] [--channel <name>] [--account <id>] [--to <id>]\n", .{});
+            std.debug.print("Usage: junclaw cron once-agent <delay> <prompt> [--model <model>] [--session-target <isolated|main>] [--announce] [--channel <name>] [--account <id>] [--to <id>]\n", .{});
             std_compat.process.exit(1);
         }
         const options = parseCronAgentOptions(sub_args, 3) catch |err| switch (err) {
@@ -1121,31 +1121,31 @@ fn runCron(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         try yc.cron.cliAddAgentOnce(allocator, sub_args[1], sub_args[2], options.model, options.session_target, options.delivery);
     } else if (std.mem.eql(u8, subcmd, "remove")) {
         if (sub_args.len < 2) {
-            std.debug.print("Usage: nullclaw cron remove <id>\n", .{});
+            std.debug.print("Usage: junclaw cron remove <id>\n", .{});
             std_compat.process.exit(1);
         }
         try yc.cron.cliRemoveJob(allocator, sub_args[1]);
     } else if (std.mem.eql(u8, subcmd, "pause")) {
         if (sub_args.len < 2) {
-            std.debug.print("Usage: nullclaw cron pause <id>\n", .{});
+            std.debug.print("Usage: junclaw cron pause <id>\n", .{});
             std_compat.process.exit(1);
         }
         try yc.cron.cliPauseJob(allocator, sub_args[1]);
     } else if (std.mem.eql(u8, subcmd, "resume")) {
         if (sub_args.len < 2) {
-            std.debug.print("Usage: nullclaw cron resume <id>\n", .{});
+            std.debug.print("Usage: junclaw cron resume <id>\n", .{});
             std_compat.process.exit(1);
         }
         try yc.cron.cliResumeJob(allocator, sub_args[1]);
     } else if (std.mem.eql(u8, subcmd, "run")) {
         if (sub_args.len < 2) {
-            std.debug.print("Usage: nullclaw cron run <id>\n", .{});
+            std.debug.print("Usage: junclaw cron run <id>\n", .{});
             std_compat.process.exit(1);
         }
         try yc.cron.cliRunJob(allocator, sub_args[1]);
     } else if (std.mem.eql(u8, subcmd, "update")) {
         if (sub_args.len < 2) {
-            std.debug.print("Usage: nullclaw cron update <id> [--expression <expr>] [--command <cmd>] [--prompt <prompt>] [--model <model>] [--session-target <isolated|main>] [--enable] [--disable]\n", .{});
+            std.debug.print("Usage: junclaw cron update <id> [--expression <expr>] [--command <cmd>] [--prompt <prompt>] [--model <model>] [--session-target <isolated|main>] [--enable] [--disable]\n", .{});
             std_compat.process.exit(1);
         }
         const id = sub_args[1];
@@ -1192,7 +1192,7 @@ fn runCron(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         };
     } else if (std.mem.eql(u8, subcmd, "runs")) {
         if (sub_args.len < 2) {
-            std.debug.print("Usage: nullclaw cron runs <id> [--limit N] [--json]\n", .{});
+            std.debug.print("Usage: junclaw cron runs <id> [--limit N] [--json]\n", .{});
             std_compat.process.exit(1);
         }
         var limit: usize = 10;
@@ -1201,7 +1201,7 @@ fn runCron(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         while (i < sub_args.len) : (i += 1) {
             if (std.mem.eql(u8, sub_args[i], "--limit")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw cron runs <id> [--limit N] [--json]\n", .{});
+                    std.debug.print("Usage: junclaw cron runs <id> [--limit N] [--json]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
@@ -1251,7 +1251,7 @@ fn runCron(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
 fn runChannel(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
     if (sub_args.len < 1) {
         std.debug.print(std.fmt.comptimePrint(
-            \\Usage: nullclaw channel <{s}> [args]
+            \\Usage: junclaw channel <{s}> [args]
             \\
             \\Commands:
             \\  list [--json]                 List configured channels
@@ -1269,8 +1269,8 @@ fn runChannel(allocator: std.mem.Allocator, sub_args: []const []const u8) !void 
     const wants_json = hasJsonFlag(sub_args[1..]);
 
     var cfg = yc.config.Config.load(allocator) catch {
-        if (wants_json) writeJsonError("config_not_found", "No config found -- run `nullclaw onboard` first", null);
-        std.debug.print("No config found -- run `nullclaw onboard` first\n", .{});
+        if (wants_json) writeJsonError("config_not_found", "No config found -- run `junclaw onboard` first", null);
+        std.debug.print("No config found -- run `junclaw onboard` first\n", .{});
         std_compat.process.exit(1);
     };
     defer cfg.deinit();
@@ -1321,7 +1321,7 @@ fn runChannel(allocator: std.mem.Allocator, sub_args: []const []const u8) !void 
         }
     } else if (std.mem.eql(u8, subcmd, "info")) {
         if (sub_args.len < 2) {
-            std.debug.print("Usage: nullclaw channel info <type> [--json]\n", .{});
+            std.debug.print("Usage: junclaw channel info <type> [--json]\n", .{});
             std_compat.process.exit(1);
         }
 
@@ -1388,7 +1388,7 @@ fn runChannel(allocator: std.mem.Allocator, sub_args: []const []const u8) !void 
         }
     } else if (std.mem.eql(u8, subcmd, "add")) {
         if (sub_args.len < 2) {
-            std.debug.print("Usage: nullclaw channel add <type>\n", .{});
+            std.debug.print("Usage: junclaw channel add <type>\n", .{});
             std.debug.print("Types:", .{});
             for (yc.channel_catalog.known_channels) |meta| {
                 if (meta.id == .cli) continue;
@@ -1401,7 +1401,7 @@ fn runChannel(allocator: std.mem.Allocator, sub_args: []const []const u8) !void 
         std.debug.print("Add a \"{s}\" object under \"channels\" with the required fields.\n", .{sub_args[1]});
     } else if (std.mem.eql(u8, subcmd, "remove")) {
         if (sub_args.len < 2) {
-            std.debug.print("Usage: nullclaw channel remove <name>\n", .{});
+            std.debug.print("Usage: junclaw channel remove <name>\n", .{});
             std_compat.process.exit(1);
         }
         std.debug.print("To remove the '{s}' channel, edit your config file:\n  {s}\n", .{ sub_args[1], cfg.config_path });
@@ -1430,7 +1430,7 @@ fn tryReadGatewayRuntimeStatusJson(allocator: std.mem.Allocator) ?[]const u8 {
 fn runSkills(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
     if (sub_args.len < 1) {
         std.debug.print(std.fmt.comptimePrint(
-            \\Usage: nullclaw skills <{s}> [args]
+            \\Usage: junclaw skills <{s}> [args]
             \\
             \\Commands:
             \\  list [--json]                 List installed skills
@@ -1444,7 +1444,7 @@ fn runSkills(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
     }
 
     var cfg = yc.config.Config.load(allocator) catch {
-        std.debug.print("No config found -- run `nullclaw onboard` first\n", .{});
+        std.debug.print("No config found -- run `junclaw onboard` first\n", .{});
         std_compat.process.exit(1);
     };
     defer cfg.deinit();
@@ -1484,7 +1484,7 @@ fn runSkills(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         }
     } else if (std.mem.eql(u8, subcmd, "install")) {
         if (sub_args.len < 2) {
-            std.debug.print("Usage: nullclaw skills install <source> | --name <query>\n", .{});
+            std.debug.print("Usage: junclaw skills install <source> | --name <query>\n", .{});
             std_compat.process.exit(1);
         }
         var install_name: ?[]const u8 = null;
@@ -1494,7 +1494,7 @@ fn runSkills(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
             const arg = sub_args[i];
             if (std.mem.eql(u8, arg, "--name")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw skills install --name <query>\n", .{});
+                    std.debug.print("Usage: junclaw skills install --name <query>\n", .{});
                     std_compat.process.exit(1);
                 }
                 if (install_name != null or direct_source != null) {
@@ -1516,7 +1516,7 @@ fn runSkills(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
             direct_source = arg;
         }
         if (install_name == null and direct_source == null) {
-            std.debug.print("Usage: nullclaw skills install <source> | --name <query>\n", .{});
+            std.debug.print("Usage: junclaw skills install <source> | --name <query>\n", .{});
             std_compat.process.exit(1);
         }
         var install_error_detail: ?[]u8 = null;
@@ -1542,7 +1542,7 @@ fn runSkills(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         std.debug.print("Skill installed from: {s}\n", .{direct_source.?});
     } else if (std.mem.eql(u8, subcmd, "remove")) {
         if (sub_args.len < 2) {
-            std.debug.print("Usage: nullclaw skills remove <name>\n", .{});
+            std.debug.print("Usage: junclaw skills remove <name>\n", .{});
             std_compat.process.exit(1);
         }
         yc.skills.removeSkill(allocator, sub_args[1], cfg.workspace_dir) catch |err| {
@@ -1552,7 +1552,7 @@ fn runSkills(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         std.debug.print("Removed skill: {s}\n", .{sub_args[1]});
     } else if (std.mem.eql(u8, subcmd, "info")) {
         if (sub_args.len < 2) {
-            std.debug.print("Usage: nullclaw skills info <name> [--json]\n", .{});
+            std.debug.print("Usage: junclaw skills info <name> [--json]\n", .{});
             std_compat.process.exit(1);
         }
         const json_mode = hasJsonFlag(sub_args[2..]);
@@ -1605,7 +1605,7 @@ fn runSkills(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
 fn runHardware(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
     if (sub_args.len < 1) {
         std.debug.print(std.fmt.comptimePrint(
-            \\Usage: nullclaw hardware <{s}> [args]
+            \\Usage: junclaw hardware <{s}> [args]
             \\
             \\Commands:
             \\  scan                          Scan for connected hardware
@@ -1645,12 +1645,12 @@ fn runHardware(allocator: std.mem.Allocator, sub_args: []const []const u8) !void
         }
     } else if (std.mem.eql(u8, subcmd, "flash")) {
         if (sub_args.len < 2) {
-            std.debug.print("Usage: nullclaw hardware flash <firmware_file> [--target <board>]\n", .{});
+            std.debug.print("Usage: junclaw hardware flash <firmware_file> [--target <board>]\n", .{});
             std_compat.process.exit(1);
         }
         std.debug.print("Flash not yet implemented. Firmware file: {s}\n", .{sub_args[1]});
     } else if (std.mem.eql(u8, subcmd, "monitor")) {
-        std.debug.print("Monitor not yet implemented. Use `nullclaw hardware scan` to discover devices first.\n", .{});
+        std.debug.print("Monitor not yet implemented. Use `junclaw hardware scan` to discover devices first.\n", .{});
     } else {
         std.debug.print("Unknown hardware command: {s}\n", .{subcmd});
         std_compat.process.exit(1);
@@ -1662,7 +1662,7 @@ fn runHardware(allocator: std.mem.Allocator, sub_args: []const []const u8) !void
 fn runMigrate(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
     if (sub_args.len < 1) {
         std.debug.print(
-            \\Usage: nullclaw migrate <source> [options]
+            \\Usage: junclaw migrate <source> [options]
             \\
             \\Sources:
             \\  openclaw                      Import from OpenClaw workspace (+ config migration)
@@ -1690,7 +1690,7 @@ fn runMigrate(allocator: std.mem.Allocator, sub_args: []const []const u8) !void 
         }
 
         var cfg = yc.config.Config.load(allocator) catch {
-            std.debug.print("No config found -- run `nullclaw onboard` first\n", .{});
+            std.debug.print("No config found -- run `junclaw onboard` first\n", .{});
             std_compat.process.exit(1);
         };
         defer cfg.deinit();
@@ -1721,7 +1721,7 @@ fn runMigrate(allocator: std.mem.Allocator, sub_args: []const []const u8) !void 
 
 fn printMemoryUsage() void {
     std.debug.print(std.fmt.comptimePrint(
-        \\Usage: nullclaw memory <{s}> [args]
+        \\Usage: junclaw memory <{s}> [args]
         \\
         \\Commands:
         \\  stats [--json]                Show resolved memory config and key counters
@@ -1751,7 +1751,7 @@ fn printMemoryUsage() void {
 
 fn printWorkspaceUsage() void {
     std.debug.print(std.fmt.comptimePrint(
-        \\Usage: nullclaw workspace <{s}> [args]
+        \\Usage: junclaw workspace <{s}> [args]
         \\
         \\Commands:
         \\  edit <filename>
@@ -2754,7 +2754,7 @@ fn runMemory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
     }
 
     var cfg = yc.config.Config.load(allocator) catch {
-        std.debug.print("No config found -- run `nullclaw onboard` first\n", .{});
+        std.debug.print("No config found -- run `junclaw onboard` first\n", .{});
         std_compat.process.exit(1);
     };
     defer cfg.deinit();
@@ -2846,7 +2846,7 @@ fn runMemory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
 
     if (std.mem.eql(u8, subcmd, "forget") or std.mem.eql(u8, subcmd, "delete")) {
         if (sub_args.len < 2) {
-            std.debug.print("Usage: nullclaw memory delete <key> [--session ID] [--json]\n", .{});
+            std.debug.print("Usage: junclaw memory delete <key> [--session ID] [--json]\n", .{});
             std_compat.process.exit(1);
         }
         const key = sub_args[1];
@@ -2857,7 +2857,7 @@ fn runMemory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         while (i < sub_args.len) : (i += 1) {
             if (std.mem.eql(u8, sub_args[i], "--session")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw memory delete <key> [--session ID] [--json]\n", .{});
+                    std.debug.print("Usage: junclaw memory delete <key> [--session ID] [--json]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
@@ -2931,7 +2931,7 @@ fn runMemory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
 
     if (std.mem.eql(u8, subcmd, "get")) {
         if (sub_args.len < 2) {
-            std.debug.print("Usage: nullclaw memory get <key> [--session ID] [--json]\n", .{});
+            std.debug.print("Usage: junclaw memory get <key> [--session ID] [--json]\n", .{});
             std_compat.process.exit(1);
         }
         const key = sub_args[1];
@@ -2941,7 +2941,7 @@ fn runMemory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         while (i < sub_args.len) : (i += 1) {
             if (std.mem.eql(u8, sub_args[i], "--session")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw memory get <key> [--session ID] [--json]\n", .{});
+                    std.debug.print("Usage: junclaw memory get <key> [--session ID] [--json]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
@@ -2992,7 +2992,7 @@ fn runMemory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         while (i < sub_args.len) : (i += 1) {
             if (std.mem.eql(u8, sub_args[i], "--limit")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw memory list [--category C] [--limit N] [--offset N] [--session ID] [--include-internal] [--json]\n", .{});
+                    std.debug.print("Usage: junclaw memory list [--category C] [--limit N] [--offset N] [--session ID] [--include-internal] [--json]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
@@ -3002,7 +3002,7 @@ fn runMemory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
                 };
             } else if (std.mem.eql(u8, sub_args[i], "--offset")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw memory list [--category C] [--limit N] [--offset N] [--session ID] [--include-internal] [--json]\n", .{});
+                    std.debug.print("Usage: junclaw memory list [--category C] [--limit N] [--offset N] [--session ID] [--include-internal] [--json]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
@@ -3012,14 +3012,14 @@ fn runMemory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
                 };
             } else if (std.mem.eql(u8, sub_args[i], "--category")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw memory list [--category C] [--limit N] [--offset N] [--session ID] [--include-internal] [--json]\n", .{});
+                    std.debug.print("Usage: junclaw memory list [--category C] [--limit N] [--offset N] [--session ID] [--include-internal] [--json]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
                 category_opt = yc.memory.MemoryCategory.fromString(sub_args[i]);
             } else if (std.mem.eql(u8, sub_args[i], "--session")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw memory list [--category C] [--limit N] [--offset N] [--session ID] [--include-internal] [--json]\n", .{});
+                    std.debug.print("Usage: junclaw memory list [--category C] [--limit N] [--offset N] [--session ID] [--include-internal] [--json]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
@@ -3070,7 +3070,7 @@ fn runMemory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         while (i < sub_args.len) : (i += 1) {
             if (std.mem.eql(u8, sub_args[i], "--limit")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw memory export-jsonl [--category C] [--limit N] [--offset N] [--session ID] [--include-internal] [--include-pii] [--redact-pii]\n", .{});
+                    std.debug.print("Usage: junclaw memory export-jsonl [--category C] [--limit N] [--offset N] [--session ID] [--include-internal] [--include-pii] [--redact-pii]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
@@ -3080,7 +3080,7 @@ fn runMemory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
                 };
             } else if (std.mem.eql(u8, sub_args[i], "--offset")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw memory export-jsonl [--category C] [--limit N] [--offset N] [--session ID] [--include-internal] [--include-pii] [--redact-pii]\n", .{});
+                    std.debug.print("Usage: junclaw memory export-jsonl [--category C] [--limit N] [--offset N] [--session ID] [--include-internal] [--include-pii] [--redact-pii]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
@@ -3090,14 +3090,14 @@ fn runMemory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
                 };
             } else if (std.mem.eql(u8, sub_args[i], "--category")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw memory export-jsonl [--category C] [--limit N] [--offset N] [--session ID] [--include-internal] [--include-pii] [--redact-pii]\n", .{});
+                    std.debug.print("Usage: junclaw memory export-jsonl [--category C] [--limit N] [--offset N] [--session ID] [--include-internal] [--include-pii] [--redact-pii]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
                 options.category = yc.memory.MemoryCategory.fromString(sub_args[i]);
             } else if (std.mem.eql(u8, sub_args[i], "--session")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw memory export-jsonl [--category C] [--limit N] [--offset N] [--session ID] [--include-internal] [--include-pii] [--redact-pii]\n", .{});
+                    std.debug.print("Usage: junclaw memory export-jsonl [--category C] [--limit N] [--offset N] [--session ID] [--include-internal] [--include-pii] [--redact-pii]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
@@ -3129,7 +3129,7 @@ fn runMemory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         while (i < sub_args.len) : (i += 1) {
             if (std.mem.eql(u8, sub_args[i], "--limit")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw memory hygiene-report [--category C] [--limit N] [--session ID] [--include-internal] [--json]\n", .{});
+                    std.debug.print("Usage: junclaw memory hygiene-report [--category C] [--limit N] [--session ID] [--include-internal] [--json]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
@@ -3139,14 +3139,14 @@ fn runMemory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
                 };
             } else if (std.mem.eql(u8, sub_args[i], "--category")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw memory hygiene-report [--category C] [--limit N] [--session ID] [--include-internal] [--json]\n", .{});
+                    std.debug.print("Usage: junclaw memory hygiene-report [--category C] [--limit N] [--session ID] [--include-internal] [--json]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
                 options.category = yc.memory.MemoryCategory.fromString(sub_args[i]);
             } else if (std.mem.eql(u8, sub_args[i], "--session")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw memory hygiene-report [--category C] [--limit N] [--session ID] [--include-internal] [--json]\n", .{});
+                    std.debug.print("Usage: junclaw memory hygiene-report [--category C] [--limit N] [--session ID] [--include-internal] [--json]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
@@ -3181,7 +3181,7 @@ fn runMemory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
 
     if (std.mem.eql(u8, subcmd, "search")) {
         if (sub_args.len < 2) {
-            std.debug.print("Usage: nullclaw memory search <query> [--limit N] [--session ID] [--json]\n", .{});
+            std.debug.print("Usage: junclaw memory search <query> [--limit N] [--session ID] [--json]\n", .{});
             std_compat.process.exit(1);
         }
         const query = sub_args[1];
@@ -3193,7 +3193,7 @@ fn runMemory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         while (i < sub_args.len) : (i += 1) {
             if (std.mem.eql(u8, sub_args[i], "--limit")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw memory search <query> [--limit N] [--session ID] [--json]\n", .{});
+                    std.debug.print("Usage: junclaw memory search <query> [--limit N] [--session ID] [--json]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
@@ -3203,7 +3203,7 @@ fn runMemory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
                 };
             } else if (std.mem.eql(u8, sub_args[i], "--session")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw memory search <query> [--limit N] [--session ID] [--json]\n", .{});
+                    std.debug.print("Usage: junclaw memory search <query> [--limit N] [--session ID] [--json]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
@@ -3238,7 +3238,7 @@ fn runMemory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
 
     if (std.mem.eql(u8, subcmd, "store") or std.mem.eql(u8, subcmd, "update")) {
         if (sub_args.len < 3) {
-            std.debug.print("Usage: nullclaw memory {s} <key> <content> [--category C] [--session ID] [--json]\n", .{subcmd});
+            std.debug.print("Usage: junclaw memory {s} <key> <content> [--category C] [--session ID] [--json]\n", .{subcmd});
             std_compat.process.exit(1);
         }
 
@@ -3252,14 +3252,14 @@ fn runMemory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         while (i < sub_args.len) : (i += 1) {
             if (std.mem.eql(u8, sub_args[i], "--category")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw memory {s} <key> <content> [--category C] [--session ID] [--json]\n", .{subcmd});
+                    std.debug.print("Usage: junclaw memory {s} <key> <content> [--category C] [--session ID] [--json]\n", .{subcmd});
                     std_compat.process.exit(1);
                 }
                 i += 1;
                 category = yc.memory.MemoryCategory.fromString(sub_args[i]);
             } else if (std.mem.eql(u8, sub_args[i], "--session")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw memory {s} <key> <content> [--category C] [--session ID] [--json]\n", .{subcmd});
+                    std.debug.print("Usage: junclaw memory {s} <key> <content> [--category C] [--session ID] [--json]\n", .{subcmd});
                     std_compat.process.exit(1);
                 }
                 i += 1;
@@ -3323,7 +3323,7 @@ fn runMemory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
 fn runHistory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
     if (sub_args.len < 1) {
         std.debug.print(std.fmt.comptimePrint(
-            \\Usage: nullclaw history <{s}> [args]
+            \\Usage: junclaw history <{s}> [args]
             \\
             \\Commands:
             \\  list [--limit N] [--offset N] [--json]
@@ -3339,9 +3339,9 @@ fn runHistory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void 
 
     var cfg = yc.config.Config.load(allocator) catch {
         if (wants_json) {
-            writeJsonError("config_not_found", "No config found -- run `nullclaw onboard` first", null);
+            writeJsonError("config_not_found", "No config found -- run `junclaw onboard` first", null);
         }
-        std.debug.print("No config found -- run `nullclaw onboard` first\n", .{});
+        std.debug.print("No config found -- run `junclaw onboard` first\n", .{});
         std_compat.process.exit(1);
     };
     defer cfg.deinit();
@@ -3379,7 +3379,7 @@ fn runHistory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void 
         while (i < sub_args.len) : (i += 1) {
             if (std.mem.eql(u8, sub_args[i], "--limit")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw history list [--limit N] [--offset N] [--json]\n", .{});
+                    std.debug.print("Usage: junclaw history list [--limit N] [--offset N] [--json]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
@@ -3389,7 +3389,7 @@ fn runHistory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void 
                 };
             } else if (std.mem.eql(u8, sub_args[i], "--offset")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw history list [--limit N] [--offset N] [--json]\n", .{});
+                    std.debug.print("Usage: junclaw history list [--limit N] [--offset N] [--json]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
@@ -3465,7 +3465,7 @@ fn runHistory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void 
 
     if (std.mem.eql(u8, subcmd, "show")) {
         if (sub_args.len < 2) {
-            std.debug.print("Usage: nullclaw history show <session_id> [--limit N] [--offset N] [--json]\n", .{});
+            std.debug.print("Usage: junclaw history show <session_id> [--limit N] [--offset N] [--json]\n", .{});
             std_compat.process.exit(1);
         }
         const session_id = sub_args[1];
@@ -3477,7 +3477,7 @@ fn runHistory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void 
         while (i < sub_args.len) : (i += 1) {
             if (std.mem.eql(u8, sub_args[i], "--limit")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw history show <session_id> [--limit N] [--offset N] [--json]\n", .{});
+                    std.debug.print("Usage: junclaw history show <session_id> [--limit N] [--offset N] [--json]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
@@ -3487,7 +3487,7 @@ fn runHistory(allocator: std.mem.Allocator, sub_args: []const []const u8) !void 
                 };
             } else if (std.mem.eql(u8, sub_args[i], "--offset")) {
                 if (i + 1 >= sub_args.len) {
-                    std.debug.print("Usage: nullclaw history show <session_id> [--limit N] [--offset N] [--json]\n", .{});
+                    std.debug.print("Usage: junclaw history show <session_id> [--limit N] [--offset N] [--json]\n", .{});
                     std_compat.process.exit(1);
                 }
                 i += 1;
@@ -3629,7 +3629,7 @@ fn runWorkspace(allocator: std.mem.Allocator, sub_args: []const []const u8) !voi
     }
 
     var cfg = yc.config.Config.load(allocator) catch {
-        std.debug.print("No config found -- run `nullclaw onboard` first\n", .{});
+        std.debug.print("No config found -- run `junclaw onboard` first\n", .{});
         std_compat.process.exit(1);
     };
     defer cfg.deinit();
@@ -3698,7 +3698,7 @@ fn runWorkspace(allocator: std.mem.Allocator, sub_args: []const []const u8) !voi
 
 fn runWorkspaceEdit(allocator: std.mem.Allocator, args: []const []const u8, cfg: yc.config.Config) void {
     if (args.len < 1) {
-        std.debug.print("Usage: nullclaw workspace edit <filename>\n\n", .{});
+        std.debug.print("Usage: junclaw workspace edit <filename>\n\n", .{});
         std.debug.print("Bootstrap files: SOUL.md, AGENTS.md, TOOLS.md, CONFIG.md, IDENTITY.md, USER.md, HEARTBEAT.md, BOOTSTRAP.md, MEMORY.md\n", .{});
         std_compat.process.exit(1);
     }
@@ -4020,7 +4020,7 @@ fn runCapabilities(allocator: std.mem.Allocator, sub_args: []const []const u8) !
         if (sub_args.len == 1 and (std.mem.eql(u8, sub_args[0], "--json") or std.mem.eql(u8, sub_args[0], "json"))) {
             as_json = true;
         } else {
-            std.debug.print("Usage: nullclaw capabilities [--json]\n", .{});
+            std.debug.print("Usage: junclaw capabilities [--json]\n", .{});
             std_compat.process.exit(1);
         }
     }
@@ -4168,7 +4168,7 @@ fn writeConfigValueResult(path: []const u8, value_json: []const u8) void {
 
 fn printConfigUsage() void {
     std.debug.print(std.fmt.comptimePrint(
-        \\Usage: nullclaw config <{s}> [args]
+        \\Usage: junclaw config <{s}> [args]
         \\
         \\Commands:
         \\  show [--json]                  Print config.json as JSON
@@ -4198,8 +4198,8 @@ fn runConfig(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         const config_json = yc.config_mutator.getCurrentConfigJson(allocator) catch |err| {
             switch (err) {
                 error.FileNotFound => {
-                    if (hasJsonFlag(sub_args[1..])) writeJsonError("config_not_found", "No config found -- run `nullclaw onboard` first", null);
-                    std.debug.print("No config found -- run `nullclaw onboard` first\n", .{});
+                    if (hasJsonFlag(sub_args[1..])) writeJsonError("config_not_found", "No config found -- run `junclaw onboard` first", null);
+                    std.debug.print("No config found -- run `junclaw onboard` first\n", .{});
                 },
                 else => {
                     if (hasJsonFlag(sub_args[1..])) writeJsonError("config_read_failed", "Failed to read config.json", null);
@@ -4227,8 +4227,8 @@ fn runConfig(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         const value_json = yc.config_mutator.findPathValueJson(allocator, path) catch |err| {
             switch (err) {
                 error.FileNotFound => {
-                    if (hasJsonFlag(sub_args[2..])) writeJsonError("config_not_found", "No config found -- run `nullclaw onboard` first", null);
-                    std.debug.print("No config found -- run `nullclaw onboard` first\n", .{});
+                    if (hasJsonFlag(sub_args[2..])) writeJsonError("config_not_found", "No config found -- run `junclaw onboard` first", null);
+                    std.debug.print("No config found -- run `junclaw onboard` first\n", .{});
                 },
                 error.InvalidJson => {
                     if (hasJsonFlag(sub_args[2..])) writeJsonError("config_invalid_json", "config.json is not valid JSON", null);
@@ -4376,7 +4376,7 @@ fn runConfig(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
 fn runModels(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
     if (sub_args.len < 1) {
         std.debug.print(std.fmt.comptimePrint(
-            \\Usage: nullclaw models <{s}> [args]
+            \\Usage: junclaw models <{s}> [args]
             \\
             \\Commands:
             \\  list                          List available models
@@ -4401,23 +4401,23 @@ fn runModels(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
             std.debug.print("  Model:    {s}\n", .{c.default_model orelse "(not set)"});
             std.debug.print("  Temp:     {d:.1}\n\n", .{c.default_temperature});
         } else {
-            std.debug.print("  (no config -- run `nullclaw onboard` first)\n\n", .{});
+            std.debug.print("  (no config -- run `junclaw onboard` first)\n\n", .{});
         }
 
         std.debug.print("Known providers and default models:\n", .{});
         for (yc.onboard.known_providers) |p| {
             std.debug.print("  {s:<12} {s:<36} {s}\n", .{ p.key, p.default_model, p.label });
         }
-        std.debug.print("\nUse `nullclaw models info <model>` for details.\n", .{});
+        std.debug.print("\nUse `junclaw models info <model>` for details.\n", .{});
     } else if (std.mem.eql(u8, subcmd, "summary")) {
         if (sub_args.len > 2 or (sub_args.len == 2 and !std.mem.eql(u8, sub_args[1], "--json"))) {
-            std.debug.print("Usage: nullclaw models summary [--json]\n", .{});
+            std.debug.print("Usage: junclaw models summary [--json]\n", .{});
             std_compat.process.exit(1);
         }
 
         var cfg = yc.config.Config.load(allocator) catch {
-            if (hasJsonFlag(sub_args[1..])) writeJsonError("config_not_found", "No config found -- run `nullclaw onboard` first", null);
-            std.debug.print("No config found -- run `nullclaw onboard` first\n", .{});
+            if (hasJsonFlag(sub_args[1..])) writeJsonError("config_not_found", "No config found -- run `junclaw onboard` first", null);
+            std.debug.print("No config found -- run `junclaw onboard` first\n", .{});
             std_compat.process.exit(1);
         };
         defer cfg.deinit();
@@ -4458,7 +4458,7 @@ fn runModels(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         }
     } else if (std.mem.eql(u8, subcmd, "info")) {
         if (sub_args.len < 2) {
-            std.debug.print("Usage: nullclaw models info <model>\n", .{});
+            std.debug.print("Usage: junclaw models info <model>\n", .{});
             std_compat.process.exit(1);
         }
         if (hasJsonFlag(sub_args[2..])) {
@@ -4475,7 +4475,7 @@ fn runModels(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         }
     } else if (std.mem.eql(u8, subcmd, "benchmark")) {
         std.debug.print("Running model latency benchmark...\n", .{});
-        std.debug.print("Configure a provider first (nullclaw onboard).\n", .{});
+        std.debug.print("Configure a provider first (junclaw onboard).\n", .{});
     } else if (std.mem.eql(u8, subcmd, "refresh")) {
         try yc.onboard.runModelsRefresh(allocator);
     } else {
@@ -4487,7 +4487,7 @@ fn runModels(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
 fn runMcp(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
     if (sub_args.len < 1) {
         std.debug.print(std.fmt.comptimePrint(
-            \\Usage: nullclaw mcp <{s}> [args]
+            \\Usage: junclaw mcp <{s}> [args]
             \\
             \\Commands:
             \\  list [--json]                List configured MCP servers
@@ -4498,8 +4498,8 @@ fn runMcp(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
     }
 
     var cfg = yc.config.Config.load(allocator) catch {
-        if (hasJsonFlag(sub_args[1..])) writeJsonError("config_not_found", "No config found -- run `nullclaw onboard` first", null);
-        std.debug.print("No config found -- run `nullclaw onboard` first\n", .{});
+        if (hasJsonFlag(sub_args[1..])) writeJsonError("config_not_found", "No config found -- run `junclaw onboard` first", null);
+        std.debug.print("No config found -- run `junclaw onboard` first\n", .{});
         std_compat.process.exit(1);
     };
     defer cfg.deinit();
@@ -4507,7 +4507,7 @@ fn runMcp(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
     const subcmd = sub_args[0];
     if (std.mem.eql(u8, subcmd, "list")) {
         if (sub_args.len > 2 or (sub_args.len == 2 and !std.mem.eql(u8, sub_args[1], "--json"))) {
-            std.debug.print("Usage: nullclaw mcp list [--json]\n", .{});
+            std.debug.print("Usage: junclaw mcp list [--json]\n", .{});
             std_compat.process.exit(1);
         }
         if (hasJsonFlag(sub_args[1..])) {
@@ -4535,7 +4535,7 @@ fn runMcp(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
 
     if (std.mem.eql(u8, subcmd, "info")) {
         if (sub_args.len < 2 or sub_args.len > 3 or (sub_args.len == 3 and !std.mem.eql(u8, sub_args[2], "--json"))) {
-            std.debug.print("Usage: nullclaw mcp info <name> [--json]\n", .{});
+            std.debug.print("Usage: junclaw mcp info <name> [--json]\n", .{});
             std_compat.process.exit(1);
         }
 
@@ -4646,7 +4646,7 @@ fn parseOnboardArgs(sub_args: []const []const u8) OnboardArgParseResult {
 
 fn printOnboardUsage() void {
     std.debug.print(
-        \\Usage: nullclaw onboard [--interactive | --channels-only | [--api-key KEY] [--provider PROV] [--model MODEL] [--memory MEM]]
+        \\Usage: junclaw onboard [--interactive | --channels-only | [--api-key KEY] [--provider PROV] [--model MODEL] [--memory MEM]]
         \\
         \\Modes:
         \\  (default)         quick setup
@@ -4660,9 +4660,9 @@ fn printOnboardUsage() void {
         \\  --memory MEM      memory backend key (e.g. markdown, sqlite, kg, memory)
         \\
         \\Examples:
-        \\  nullclaw onboard --api-key sk-... --provider openrouter
-        \\  nullclaw onboard --api-key sk-... --provider custom:https://api.example.com/v1 --model minimaxai/minimax-m2.1
-        \\  nullclaw onboard --interactive
+        \\  junclaw onboard --api-key sk-... --provider openrouter
+        \\  junclaw onboard --api-key sk-... --provider custom:https://api.example.com/v1 --model minimaxai/minimax-m2.1
+        \\  junclaw onboard --interactive
         \\
     , .{});
 }
@@ -4764,10 +4764,10 @@ fn runOnboard(allocator: std.mem.Allocator, sub_args: []const []const u8) !void 
 }
 
 // ── Channel Start ────────────────────────────────────────────────
-// Usage: nullclaw channel start [channel]
+// Usage: junclaw channel start [channel]
 // If a channel name is given, start that specific channel.
 // Otherwise, start the first available (Telegram first, then Signal).
-// To run all configured channels/accounts together, use `nullclaw gateway`.
+// To run all configured channels/accounts together, use `junclaw gateway`.
 
 fn canStartFromChannelCommand(channel_id: yc.channel_catalog.ChannelId) bool {
     if (!yc.channel_catalog.isBuildEnabled(channel_id)) return false;
@@ -4953,13 +4953,13 @@ fn drainChannelStartBus(ctx: *const ChannelStartBusDrainCtx) void {
 
 fn runChannelStart(allocator: std.mem.Allocator, args: []const []const u8) !void {
     if (args.len > 0 and std.mem.eql(u8, args[0], "--all")) {
-        std.debug.print("Use `nullclaw gateway` to start all configured channels/accounts.\n", .{});
+        std.debug.print("Use `junclaw gateway` to start all configured channels/accounts.\n", .{});
         std_compat.process.exit(1);
     }
 
     // Load config
     var config = yc.config.Config.load(allocator) catch {
-        std.debug.print("No config found -- run `nullclaw onboard` first\n", .{});
+        std.debug.print("No config found -- run `junclaw onboard` first\n", .{});
         std_compat.process.exit(1);
     };
     defer config.deinit();
@@ -5114,12 +5114,12 @@ fn ensureChannelStartupCredentials(
 
     if (std.mem.eql(u8, config.default_provider, "openai-codex")) {
         std.debug.print("No OpenAI Codex credentials configured.\n", .{});
-        std.debug.print("  Run `nullclaw auth login openai-codex` or `nullclaw auth login openai-codex --import-codex`.\n", .{});
+        std.debug.print("  Run `junclaw auth login openai-codex` or `junclaw auth login openai-codex --import-codex`.\n", .{});
         std_compat.process.exit(1);
     }
 
     if (yc.provider_probe.providerRequiresApiKey(config.default_provider, config.getProviderBaseUrl(config.default_provider))) {
-        std.debug.print("No usable provider credentials configured for {s}. Set env var or add to ~/.nullclaw/config.json:\n", .{config.default_provider});
+        std.debug.print("No usable provider credentials configured for {s}. Set env var or add to ~/.junclaw/config.json:\n", .{config.default_provider});
         std.debug.print("  \"providers\": {{ \"{s}\": {{ \"api_key\": \"...\" }} }}\n", .{config.default_provider});
         std_compat.process.exit(1);
     }
@@ -5140,7 +5140,7 @@ fn runSignalChannel(allocator: std.mem.Allocator, args: []const []const u8, conf
 
     const temperature = config.default_temperature;
 
-    std.debug.print("nullclaw Signal bot starting...\n", .{});
+    std.debug.print("junclaw Signal bot starting...\n", .{});
     config.printModelConfig();
     std.debug.print("  Temperature: {d:.1}\n", .{temperature});
     std.debug.print("  Signal URL: {s}\n", .{signal_config.http_url});
@@ -5224,7 +5224,7 @@ fn runMatrixChannel(
 
     var mx = yc.channels.matrix.MatrixChannel.initFromConfig(allocator, matrix_config);
 
-    std.debug.print("nullclaw Matrix bot starting...\n", .{});
+    std.debug.print("junclaw Matrix bot starting...\n", .{});
     std.debug.print("  Provider: {s}\n", .{config.default_provider});
     std.debug.print("  Homeserver: {s}\n", .{mx.homeserver});
     std.debug.print("  Account ID: {s}\n", .{mx.account_id});
@@ -5278,11 +5278,11 @@ fn runMaxChannel(
     var mx = yc.channels.max.MaxChannel.initFromConfig(allocator, max_config);
 
     if (mx.mode == .webhook) {
-        std.debug.print("nullclaw Max channel configured for webhook delivery.\n", .{});
+        std.debug.print("junclaw Max channel configured for webhook delivery.\n", .{});
         return runGatewayChannel(allocator, config, "max");
     }
 
-    std.debug.print("nullclaw Max bot starting...\n", .{});
+    std.debug.print("junclaw Max bot starting...\n", .{});
     std.debug.print("  Provider: {s}\n", .{config.default_provider});
     std.debug.print("  Account ID: {s}\n", .{mx.account_id});
     std.debug.print("  Mode: {s}\n", .{@tagName(mx.mode)});
@@ -5342,7 +5342,7 @@ fn runTelegramChannel(allocator: std.mem.Allocator, args: []const []const u8, co
         telegram_config.allow_from;
 
     ensureChannelStartupCredentials(allocator, &config);
-    std.debug.print("nullclaw telegram bot starting...\n", .{});
+    std.debug.print("junclaw telegram bot starting...\n", .{});
     config.printModelConfig();
     std.debug.print("  Temperature: {d:.1}\n", .{config.default_temperature});
     if (allowed.len == 0) {
@@ -5440,10 +5440,10 @@ fn runAuth(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
         } else if (yc.codex_support.hasOpenAiCodexCredential(allocator)) {
             std.debug.print("openai-codex: authenticated via Codex CLI\n", .{});
             std.debug.print("  Tokens found in ~/.codex/auth.json\n", .{});
-            std.debug.print("  Run `nullclaw auth login openai-codex --import-codex` to persist them in auth.json in your nullclaw config directory.\n", .{});
+            std.debug.print("  Run `junclaw auth login openai-codex --import-codex` to persist them in auth.json in your junclaw config directory.\n", .{});
         } else {
             std.debug.print("openai-codex: not authenticated\n", .{});
-            std.debug.print("  Run `nullclaw auth login openai-codex` to authenticate.\n", .{});
+            std.debug.print("  Run `junclaw auth login openai-codex` to authenticate.\n", .{});
         }
     } else if (std.mem.eql(u8, subcmd, "logout")) {
         if (auth_mod.deleteCredential(allocator, codex.CREDENTIAL_KEY) catch false) {
@@ -5471,7 +5471,7 @@ fn runUpdate(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
             opts.yes = true;
         } else {
             std.debug.print("Unknown option: {s}\n", .{sub_args[i]});
-            std.debug.print("Usage: nullclaw update [--check] [--yes]\n", .{});
+            std.debug.print("Usage: junclaw update [--check] [--yes]\n", .{});
             std_compat.process.exit(1);
         }
     }
@@ -5484,7 +5484,7 @@ fn runUpdate(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
 
 fn printAuthUsage() void {
     std.debug.print(std.fmt.comptimePrint(
-        \\Usage: nullclaw auth <{s}> <provider> [options]
+        \\Usage: junclaw auth <{s}> <provider> [options]
         \\
         \\Commands:
         \\  login <provider>                    Authenticate with provider
@@ -5507,14 +5507,14 @@ fn printAuthUsage() void {
         \\  `main`, then the lexicographically first account id.
         \\
         \\Examples:
-        \\  nullclaw auth login openai-codex
-        \\  nullclaw auth login openai-codex --import-codex
-        \\  nullclaw auth login weixin
-        \\  nullclaw auth login weixin --proxy http://localhost:7890
-        \\  nullclaw auth status openai-codex
-        \\  nullclaw auth status weixin
-        \\  nullclaw auth logout openai-codex
-        \\  nullclaw auth logout weixin
+        \\  junclaw auth login openai-codex
+        \\  junclaw auth login openai-codex --import-codex
+        \\  junclaw auth login weixin
+        \\  junclaw auth login weixin --proxy http://localhost:7890
+        \\  junclaw auth status openai-codex
+        \\  junclaw auth status weixin
+        \\  junclaw auth logout openai-codex
+        \\  junclaw auth logout weixin
         \\
     , .{AUTH_SUBCOMMANDS}), .{});
 }
@@ -5806,7 +5806,7 @@ fn runAuthWeixin(allocator: std.mem.Allocator, subcmd: []const u8, args: []const
         };
 
         std.debug.print("\nConfig updated. Start the gateway with:\n", .{});
-        std.debug.print("  nullclaw gateway\n\n", .{});
+        std.debug.print("  junclaw gateway\n\n", .{});
         std.debug.print("No inbound messages are accepted until allow_from on the updated\n", .{});
         std.debug.print("Weixin account lists trusted user IDs (or an intentional \"*\").\n", .{});
     } else if (std.mem.eql(u8, subcmd, "status")) {
@@ -5825,11 +5825,11 @@ fn runAuthWeixin(allocator: std.mem.Allocator, subcmd: []const u8, args: []const
                 std.debug.print("  Base URL: {s}\n", .{weixin_cfg.base_url});
             } else {
                 std.debug.print("weixin: not configured (token empty)\n", .{});
-                std.debug.print("  Run `nullclaw auth login weixin` to authenticate.\n", .{});
+                std.debug.print("  Run `junclaw auth login weixin` to authenticate.\n", .{});
             }
         } else {
             std.debug.print("weixin: not configured\n", .{});
-            std.debug.print("  Run `nullclaw auth login weixin` to authenticate.\n", .{});
+            std.debug.print("  Run `junclaw auth login weixin` to authenticate.\n", .{});
         }
     } else if (std.mem.eql(u8, subcmd, "logout")) {
         const changed = mutateStoredWeixinCredentials(allocator, .logout) catch |err| {
@@ -5863,7 +5863,7 @@ fn runAuthDeviceCodeLogin(
     ) catch {
         std.debug.print("Failed to start device code flow (likely Cloudflare block).\n", .{});
         std.debug.print("Alternative:\n", .{});
-        std.debug.print("  nullclaw auth login openai-codex --import-codex   (import from Codex CLI)\n", .{});
+        std.debug.print("  junclaw auth login openai-codex --import-codex   (import from Codex CLI)\n", .{});
         std_compat.process.exit(1);
     };
     defer dc.deinit(allocator);
@@ -6009,7 +6009,7 @@ fn runAuthImportCodex(
             std.debug.print("  Token: expired (will auto-refresh)\n", .{});
         }
     }
-    std.debug.print("\nTo use: set \"agents.defaults.model.primary\": \"openai-codex/{s}\" in config.json in your nullclaw config directory\n", .{yc.codex_support.DEFAULT_CODEX_MODEL});
+    std.debug.print("\nTo use: set \"agents.defaults.model.primary\": \"openai-codex/{s}\" in config.json in your junclaw config directory\n", .{yc.codex_support.DEFAULT_CODEX_MODEL});
 }
 
 /// Decode the "exp" claim from a JWT, returning the Unix timestamp or 0 if not decodable.
@@ -6063,7 +6063,7 @@ fn saveAndPrintResult(
     } else {
         std.debug.print("Authenticated successfully.\n", .{});
     }
-    std.debug.print("\nTo use: set \"agents.defaults.model.primary\": \"openai-codex/{s}\" in config.json in your nullclaw config directory\n", .{yc.codex_support.DEFAULT_CODEX_MODEL});
+    std.debug.print("\nTo use: set \"agents.defaults.model.primary\": \"openai-codex/{s}\" in config.json in your junclaw config directory\n", .{yc.codex_support.DEFAULT_CODEX_MODEL});
 }
 
 fn printUsage() void {
@@ -6107,8 +6107,8 @@ test "top level usage stays aligned with current subcommand synopses" {
 test "allocDefaultModelRef reconstructs provider-prefixed model ref" {
     const allocator = std.testing.allocator;
     const cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .allocator = allocator,
         .default_provider = "custom:https://gateway.example.com/api",
         .default_model = "qianfan/custom-model",
@@ -6127,8 +6127,8 @@ test "buildModelsSummaryJson emits sorted provider summaries without key content
         .{ .name = "ollama", .api_key = null },
     };
     const cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .allocator = allocator,
         .default_provider = "openrouter",
         .default_model = "anthropic/claude-sonnet-4.6",
@@ -6157,8 +6157,8 @@ test "resolveWorkspaceAuditTriageApiKey uses configured provider key" {
         .{ .name = "openrouter", .api_key = "sk-test" },
     };
     const cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .allocator = allocator,
         .providers = &providers_cfg,
     };
@@ -6171,8 +6171,8 @@ test "resolveWorkspaceAuditTriageApiKey uses configured provider key" {
 test "resolveWorkspaceAuditTriageApiKey allows keyless local provider" {
     const allocator = std.testing.allocator;
     const cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .allocator = allocator,
     };
 
@@ -6186,15 +6186,15 @@ test "workspace audit triage provider holder uses full provider config" {
         .name = "custom-local",
         .base_url = "http://localhost:4321/v1",
         .native_tools = false,
-        .user_agent = "nullclaw-test",
+        .user_agent = "junclaw-test",
         .api_mode = .responses,
         .chat_template_enable_thinking_param = true,
         .max_streaming_prompt_bytes = 123,
         .extra_body_params = "{\"seed\":1}",
     }};
     const cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .allocator = allocator,
         .providers = &providers_cfg,
     };
@@ -6206,7 +6206,7 @@ test "workspace audit triage provider holder uses full provider config" {
         .compatible => |*provider| {
             try std.testing.expectEqualStrings("http://localhost:4321/v1", provider.base_url);
             try std.testing.expect(!provider.native_tools);
-            try std.testing.expectEqualStrings("nullclaw-test", provider.user_agent.?);
+            try std.testing.expectEqualStrings("junclaw-test", provider.user_agent.?);
             try std.testing.expectEqual(yc.providers.compatible.CompatibleApiMode.responses, provider.api_mode);
             try std.testing.expect(provider.chat_template_enable_thinking_param);
             try std.testing.expectEqual(@as(?usize, 123), provider.max_streaming_prompt_bytes);
@@ -6218,8 +6218,8 @@ test "workspace audit triage provider holder uses full provider config" {
 
 test "workspace audit triage config selects provider model and budget before defaults" {
     const cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .allocator = std.testing.allocator,
         .default_provider = "openrouter",
         .default_model = "anthropic/claude-sonnet-4.6",
@@ -6251,8 +6251,8 @@ test "workspace audit triage rejects unknown provider without explicit base url"
         },
     };
     const cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .allocator = std.testing.allocator,
         .providers = &providers_cfg,
     };
@@ -6266,14 +6266,14 @@ test "workspace audit triage rejects unknown provider without explicit base url"
 test "workspace audit log path follows config directory" {
     const allocator = std.testing.allocator;
     const cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-home/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-home/config.json",
         .allocator = allocator,
     };
 
     const path = try defaultWorkspaceAuditLogPath(allocator, &cfg);
     defer allocator.free(path);
-    const expected = try std_compat.fs.path.join(allocator, &.{ "/tmp/nullclaw-home", "audit-log.jsonl" });
+    const expected = try std_compat.fs.path.join(allocator, &.{ "/tmp/junclaw-home", "audit-log.jsonl" });
     defer allocator.free(expected);
 
     try std.testing.expectEqualStrings(expected, path);
@@ -6388,13 +6388,13 @@ test "appendAgentInvokeForwardArgs forwards workspace option" {
 
 test "applyHistoryWorkspaceOverride uses ACP workspace for history reads" {
     var cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-default",
-        .config_path = "/tmp/nullclaw-default/config.json",
+        .workspace_dir = "/tmp/junclaw-default",
+        .config_path = "/tmp/junclaw-default/config.json",
         .allocator = std.testing.allocator,
     };
 
-    applyHistoryWorkspaceOverride(&cfg, "/tmp/nullclaw-acp");
-    try std.testing.expectEqualStrings("/tmp/nullclaw-acp", cfg.workspace_dir);
+    applyHistoryWorkspaceOverride(&cfg, "/tmp/junclaw-acp");
+    try std.testing.expectEqualStrings("/tmp/junclaw-acp", cfg.workspace_dir);
 }
 
 test "gatewayHelpRequested detects standalone help flag" {
@@ -6439,8 +6439,8 @@ test "weixin credential update round trips escaped credentials" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     var cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .allocator = arena.allocator(),
     };
     try cfg.parseJson(rendered);
@@ -6493,8 +6493,8 @@ test "weixin credential update preserves primary account settings" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     var cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .allocator = arena.allocator(),
     };
     try cfg.parseJson(rendered);
@@ -6574,8 +6574,8 @@ test "weixin login preserves inline settings beside empty accounts" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     var cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .allocator = arena.allocator(),
     };
     try cfg.parseJson(rendered);
@@ -6625,8 +6625,8 @@ test "weixin logout does not create a missing account" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     var cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .allocator = arena.allocator(),
     };
     try cfg.parseJson(rendered);
@@ -6678,7 +6678,7 @@ test "weixin login ignores malformed account entries like config parsing" {
 
 test "skillSource distinguishes workspace and community skills" {
     const workspace_dir = "/tmp/ws";
-    const community_base = "/tmp/home/.nullclaw/skills";
+    const community_base = "/tmp/home/.junclaw/skills";
 
     const workspace_skill = yc.skills.Skill{
         .name = "local",
@@ -6691,7 +6691,7 @@ test "skillSource distinguishes workspace and community skills" {
     const community_skill = yc.skills.Skill{
         .name = "shared",
         .version = "1.0.0",
-        .path = "/tmp/home/.nullclaw/skills/shared",
+        .path = "/tmp/home/.junclaw/skills/shared",
         .instructions = "",
     };
     try std.testing.expectEqualStrings("community", skillSource(workspace_dir, community_base, community_skill));
@@ -6757,8 +6757,8 @@ test "parseOnboardArgs rejects positional arguments" {
 
 test "applyGatewayDaemonOverrides applies CLI port before validation" {
     var cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .default_model = "openrouter/auto",
         .allocator = std.testing.allocator,
     };
@@ -6773,8 +6773,8 @@ test "applyGatewayDaemonOverrides applies CLI port before validation" {
 
 test "applyGatewayDaemonOverrides applies host override" {
     var cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .default_model = "openrouter/auto",
         .allocator = std.testing.allocator,
     };
@@ -6785,8 +6785,8 @@ test "applyGatewayDaemonOverrides applies host override" {
 
 test "applyGatewayDaemonOverrides rejects invalid port" {
     var cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .default_model = "openrouter/auto",
         .allocator = std.testing.allocator,
     };
@@ -6796,8 +6796,8 @@ test "applyGatewayDaemonOverrides rejects invalid port" {
 
 test "applyGatewayDaemonOverrides applies workspace override" {
     var cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .default_model = "openrouter/auto",
         .allocator = std.testing.allocator,
     };
@@ -6814,8 +6814,8 @@ test "gatewayHelpRequested skips workspace value" {
 
 test "hasConfiguredStartableChannels ignores cli and webhook-only defaults" {
     const cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .default_model = "openrouter/auto",
         .allocator = std.testing.allocator,
         .channels = .{
@@ -6829,8 +6829,8 @@ test "hasConfiguredStartableChannels ignores cli and webhook-only defaults" {
 
 test "hasConfiguredStartableChannels returns true when telegram configured" {
     const cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .default_model = "openrouter/auto",
         .allocator = std.testing.allocator,
         .channels = .{
@@ -6846,8 +6846,8 @@ test "hasConfiguredStartableChannels returns true when telegram configured" {
 
 test "resolveConfiguredRuntimeChannel matches external plugin name" {
     const cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .default_model = "openrouter/auto",
         .allocator = std.testing.allocator,
         .channels = .{
@@ -6856,7 +6856,7 @@ test "resolveConfiguredRuntimeChannel matches external plugin name" {
                     .account_id = "main",
                     .runtime_name = "whatsapp_web",
                     .transport = .{
-                        .command = "nullclaw-plugin-whatsapp-web",
+                        .command = "junclaw-plugin-whatsapp-web",
                     },
                 },
             },
@@ -6871,8 +6871,8 @@ test "resolveConfiguredRuntimeChannel matches external plugin name" {
 
 test "resolveConfiguredRuntimeChannel matches custom maixcam name" {
     const cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .default_model = "openrouter/auto",
         .allocator = std.testing.allocator,
         .channels = .{
@@ -6893,8 +6893,8 @@ test "resolveConfiguredRuntimeChannel matches custom maixcam name" {
 
 test "hasConfiguredButBuildDisabledStartableChannels detects configured disabled channel" {
     const cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .default_model = "openrouter/auto",
         .allocator = std.testing.allocator,
         .channels = .{
@@ -6912,8 +6912,8 @@ test "hasStartupProviderCredentials accepts configured primary key" {
         .{ .name = "anthropic", .api_key = "sk-test" },
     };
     const cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .default_provider = "anthropic",
         .default_model = "anthropic/claude-3-7-sonnet",
         .allocator = std.testing.allocator,
@@ -6925,8 +6925,8 @@ test "hasStartupProviderCredentials accepts configured primary key" {
 
 test "hasStartupProviderCredentials accepts local compatible provider without api key" {
     const cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .default_provider = "custom:http://127.0.0.1:8080/v1",
         .default_model = "custom/local-model",
         .allocator = std.testing.allocator,
@@ -6941,8 +6941,8 @@ test "hasStartupProviderCredentials accepts gemini oauth env token" {
     try yc.platform.setProcessEnv(std.testing.allocator, "GEMINI_OAUTH_TOKEN", "ya29.test-oauth-token");
 
     const cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .default_provider = "gemini",
         .default_model = "gemini/gemini-2.5-pro",
         .allocator = std.testing.allocator,
@@ -6953,8 +6953,8 @@ test "hasStartupProviderCredentials accepts gemini oauth env token" {
 
 test "hasStartupProviderCredentials accepts reliability fallback credentials" {
     var cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .default_provider = "anthropic",
         .default_model = "anthropic/claude-3-7-sonnet",
         .allocator = std.testing.allocator,
@@ -6970,8 +6970,8 @@ test "hasStartupProviderCredentials rejects blank configured key" {
         .{ .name = "anthropic", .api_key = "   " },
     };
     const cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .default_provider = "anthropic",
         .default_model = "anthropic/claude-3-7-sonnet",
         .allocator = std.testing.allocator,
@@ -6990,6 +6990,7 @@ test "hasStartupProviderCredentials rejects missing provider and fallback creden
     const env_vars = [_][]const u8{
         "ANTHROPIC_OAUTH_TOKEN",
         "ANTHROPIC_API_KEY",
+        "JUNCLAW_API_KEY",
         "NULLCLAW_API_KEY",
         "API_KEY",
     };
@@ -6997,8 +6998,8 @@ test "hasStartupProviderCredentials rejects missing provider and fallback creden
     defer env_guard.deinit();
 
     const cfg = yc.config.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .default_provider = "anthropic",
         .default_model = "anthropic/claude-3-7-sonnet",
         .allocator = std.testing.allocator,
@@ -7296,7 +7297,7 @@ test "writeSkillJson renders public skill detail without leaking extra fields" {
         .name = "checks",
         .version = "1.0.0",
         .description = "Checks",
-        .author = "nullclaw",
+        .author = "junclaw",
         .instructions = "Use checks",
         .always = true,
         .available = true,

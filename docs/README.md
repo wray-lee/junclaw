@@ -1,6 +1,6 @@
-# nullclaw Documentation
+# junclaw Documentation
 
-This directory is the documentation index for nullclaw.
+This directory is the documentation index for junclaw.
 
 ## Start Here
 
@@ -9,7 +9,7 @@ This directory is the documentation index for nullclaw.
 
 ## Core User Docs
 
-- **Beginner's Guide:** New to NullClaw? Start here. Plain language, no jargon. | [English](./en/beginners-guide.md) / [中文](./zh/beginners-guide.md)
+- **Beginner's Guide:** New to Junclaw? Start here. Plain language, no jargon. | [English](./en/beginners-guide.md) / [中文](./zh/beginners-guide.md)
 - Install: [`en/installation.md`](./en/installation.md) / [`zh/installation.md`](./zh/installation.md)
 - Install Zig: [`en/zig-installation.md`](./en/zig-installation.md) / [`zh/zig-installation.md`](./zh/zig-installation.md)
 - Configure: [`en/configuration.md`](./en/configuration.md) / [`zh/configuration.md`](./zh/configuration.md)

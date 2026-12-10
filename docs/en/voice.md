@@ -1,6 +1,6 @@
 # Voice
 
-NullClaw supports audio transcription via OpenAI-compatible Whisper endpoints, enabling voice input from messaging channels.
+Junclaw supports audio transcription via OpenAI-compatible Whisper endpoints, enabling voice input from messaging channels.
 
 ## Configuration
 

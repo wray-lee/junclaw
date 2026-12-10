@@ -1,6 +1,6 @@
 # MCP (Model Context Protocol)
 
-NullClaw supports the [Model Context Protocol](https://modelcontextprotocol.io/) to extend agent capabilities with external tools and services.
+Junclaw supports the [Model Context Protocol](https://modelcontextprotocol.io/) to extend agent capabilities with external tools and services.
 
 ## Transports
 
@@ -9,7 +9,7 @@ NullClaw supports the [Model Context Protocol](https://modelcontextprotocol.io/)
 
 ## Configuration
 
-Add MCP servers to `~/.nullclaw/config.json` under `mcp_servers`:
+Add MCP servers to `~/.junclaw/config.json` under `mcp_servers`:
 
 ```json
 {
@@ -68,7 +68,7 @@ setup.
 
 ## How It Works
 
-On startup, nullclaw:
+On startup, junclaw:
 
 1. Connects to each configured MCP server (stdio: spawns process; http: connects to endpoint)
 2. Performs the MCP `initialize` handshake
@@ -76,7 +76,7 @@ On startup, nullclaw:
 4. Wraps each tool with prefix `mcp_<server>_<tool>` (e.g., `mcp_filesystem_read_file`)
 5. Exposes them to the agent alongside built-in tools
 
-Tool discovery happens once at startup — there is no hot-reload. Restart nullclaw to pick up new MCP tools.
+Tool discovery happens once at startup — there is no hot-reload. Restart junclaw to pick up new MCP tools.
 
 ## Security
 

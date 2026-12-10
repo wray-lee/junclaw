@@ -17,7 +17,7 @@
 #   - the config sets no agent.harness, so the default engine is under test.
 #
 # Usage:
-#   JUNCLAW_BIN=/path/to/nullclaw scripts/dsh-native-smoke-scripted.sh
+#   JUNCLAW_BIN=/path/to/junclaw scripts/dsh-native-smoke-scripted.sh
 #
 # JUNCLAW_BIN must be a static Linux x86_64 build of this tree, e.g.
 #   zig build -Dtarget=x86_64-linux-musl -Doptimize=ReleaseSmall
@@ -38,7 +38,7 @@ source "$SCRIPT_DIR/dsh-native-smoke-lib.sh"
 if [ -z "${JUNCLAW_BIN:-}" ]; then
   cat >&2 <<'USAGE'
 SMOKE_FAIL: JUNCLAW_BIN is required.
-  JUNCLAW_BIN=/path/to/nullclaw scripts/dsh-native-smoke-scripted.sh
+  JUNCLAW_BIN=/path/to/junclaw scripts/dsh-native-smoke-scripted.sh
 Build it with:
   zig build -Dtarget=x86_64-linux-musl -Doptimize=ReleaseSmall
 USAGE

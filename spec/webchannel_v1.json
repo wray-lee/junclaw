@@ -125,7 +125,7 @@
   },
   "relay_security": {
     "pairing_code": {
-      "description": "One-time code printed by nullclaw relay connection",
+      "description": "One-time code printed by junclaw relay connection",
       "ttl_seconds": "configurable via relay_pairing_code_ttl_secs (60..300)"
     },
     "ui_access_token": {
@@ -133,13 +133,13 @@
       "ttl_seconds": "configurable via relay_ui_token_ttl_secs (300..2592000)"
     },
     "relay_agent_token": {
-      "description": "Dedicated relay credential for nullclaw <-> relay transport auth",
-      "lifecycle": "config relay_token -> env NULLCLAW_RELAY_TOKEN -> persisted auth credential -> generated token",
+      "description": "Dedicated relay credential for junclaw <-> relay transport auth",
+      "lifecycle": "config relay_token -> env JUNCLAW_RELAY_TOKEN (fallback NULLCLAW_RELAY_TOKEN) -> persisted auth credential -> generated token",
       "ttl_seconds": "configurable via relay_token_ttl_secs (3600..31536000)"
     },
     "local_message_token": {
       "description": "Local user_message token auth for orchestration mode",
-      "config": "channels.web.accounts.<id>.message_auth_mode=token + channels.web.accounts.<id>.auth_token (or NULLCLAW_WEB_TOKEN / NULLCLAW_GATEWAY_TOKEN / OPENCLAW_GATEWAY_TOKEN)"
+      "config": "channels.web.accounts.<id>.message_auth_mode=token + channels.web.accounts.<id>.auth_token (or JUNCLAW_WEB_TOKEN / JUNCLAW_GATEWAY_TOKEN / NULLCLAW_WEB_TOKEN / NULLCLAW_GATEWAY_TOKEN / OPENCLAW_GATEWAY_TOKEN)"
     }
   }
 }

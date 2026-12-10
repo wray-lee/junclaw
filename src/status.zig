@@ -9,7 +9,7 @@ const json_util = @import("json_util.zig");
 const admin_output = @import("admin_output.zig");
 
 fn printUsage() void {
-    std.debug.print("Usage: nullclaw status [--json]\n", .{});
+    std.debug.print("Usage: junclaw status [--json]\n", .{});
 }
 
 fn printStdoutBytes(text: []const u8) void {
@@ -199,14 +199,14 @@ pub fn run(allocator: std.mem.Allocator, sub_args: []const []const u8) !void {
     const w = &bw.interface;
 
     var cfg = Config.load(allocator) catch {
-        try w.print("nullclaw Status (no config found -- run `nullclaw onboard` first)\n", .{});
+        try w.print("junclaw Status (no config found -- run `junclaw onboard` first)\n", .{});
         try w.print("\nVersion: {s}\n", .{version.string});
         try w.flush();
         return;
     };
     defer cfg.deinit();
 
-    try w.print("nullclaw Status\n\n", .{});
+    try w.print("junclaw Status\n\n", .{});
     try w.print("Version:     {s}\n", .{version.string});
     try w.print("Workspace:   {s}\n", .{cfg.workspace_dir});
     try w.print("Config:      {s}\n", .{cfg.config_path});

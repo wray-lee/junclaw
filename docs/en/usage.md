@@ -2,11 +2,13 @@
 
 This page focuses on day-to-day commands, service mode, and troubleshooting.
 
+Backward compatibility: `JUNCLAW_*` environment variables take precedence over the legacy `NULLCLAW_*` variables. If `~/.junclaw` does not exist yet, an existing `~/.nullclaw` directory is used as fallback; it is not auto-migrated or deleted. Docker images keep the `/usr/local/bin/nullclaw` symlink.
+
 ## Page Guide
 
 **Who this page is for**
 
-- Users running NullClaw day to day from the CLI or service mode
+- Users running Junclaw day to day from the CLI or service mode
 - Operators checking health, restarts, and post-change validation steps
 - Troubleshooters narrowing down common startup, model, channel, or gateway issues
 
@@ -27,44 +29,44 @@ This page focuses on day-to-day commands, service mode, and troubleshooting.
 1. Initialize:
 
 ```bash
-nullclaw onboard --interactive
+junclaw onboard --interactive
 ```
 
 2. Send a test message:
 
 ```bash
-nullclaw agent -m "hello nullclaw"
+junclaw agent -m "hello junclaw"
 ```
 
 3. Start long-running gateway:
 
 ```bash
-nullclaw gateway
+junclaw gateway
 ```
 
 ## Command Quick Reference
 
 | Command | Purpose |
 |---|---|
-| `nullclaw onboard --api-key sk-... --provider openrouter` | Quick setup for provider and API key |
-| `nullclaw onboard --interactive` | Full interactive setup |
-| `nullclaw onboard --channels-only` | Reconfigure channels and allowlists only |
-| `nullclaw agent -m "..."` | Single-message mode |
-| `nullclaw agent` | Interactive mode |
-| `nullclaw gateway` | Start long-running runtime (default `127.0.0.1:3000`) |
-| `nullclaw service install` | Install background service |
-| `nullclaw service start` | Start background service |
-| `nullclaw service status` | Check service status |
-| `nullclaw service stop` | Stop background service |
-| `nullclaw service uninstall` | Uninstall background service |
-| `nullclaw doctor` | Run diagnostics |
-| `nullclaw status` | Show global status |
-| `nullclaw channel status` | Show channel health |
-| `nullclaw channel start telegram` | Start a specific channel |
-| `nullclaw migrate openclaw --dry-run` | Dry-run OpenClaw migration |
-| `nullclaw migrate openclaw` | Execute OpenClaw migration |
-| `nullclaw history list [--limit N] [--offset N] [--json]` | List conversation sessions |
-| `nullclaw history show <session_id> [--limit N] [--offset N] [--json]` | Show messages for a session |
+| `junclaw onboard --api-key sk-... --provider openrouter` | Quick setup for provider and API key |
+| `junclaw onboard --interactive` | Full interactive setup |
+| `junclaw onboard --channels-only` | Reconfigure channels and allowlists only |
+| `junclaw agent -m "..."` | Single-message mode |
+| `junclaw agent` | Interactive mode |
+| `junclaw gateway` | Start long-running runtime (default `127.0.0.1:3000`) |
+| `junclaw service install` | Install background service |
+| `junclaw service start` | Start background service |
+| `junclaw service status` | Check service status |
+| `junclaw service stop` | Stop background service |
+| `junclaw service uninstall` | Uninstall background service |
+| `junclaw doctor` | Run diagnostics |
+| `junclaw status` | Show global status |
+| `junclaw channel status` | Show channel health |
+| `junclaw channel start telegram` | Start a specific channel |
+| `junclaw migrate openclaw --dry-run` | Dry-run OpenClaw migration |
+| `junclaw migrate openclaw` | Execute OpenClaw migration |
+| `junclaw history list [--limit N] [--offset N] [--json]` | List conversation sessions |
+| `junclaw history show <session_id> [--limit N] [--offset N] [--json]` | Show messages for a session |
 
 ## Service Mode Recommendations
 
@@ -73,24 +75,24 @@ For long-running deployments:
 - macOS uses `launchctl`.
 - Linux uses `systemd --user` when available and falls back to OpenRC or SysVinit when the required runtime is present.
 - Windows uses the Service Control Manager.
-- If Linux has neither working `systemd --user` nor the required OpenRC/SysVinit support, service subcommands fail; use foreground `nullclaw gateway` or another supervisor instead.
+- If Linux has neither working `systemd --user` nor the required OpenRC/SysVinit support, service subcommands fail; use foreground `junclaw gateway` or another supervisor instead.
 
 ```bash
-nullclaw service install
-nullclaw service start
-nullclaw service status
+junclaw service install
+junclaw service start
+junclaw service status
 ```
 
 Advanced secret delivery:
 
-- The generated service launcher also checks for an executable `~/.nullclaw/service-env` helper before starting `nullclaw gateway`.
+- The generated service launcher also checks for an executable `~/.junclaw/service-env` helper before starting `junclaw gateway`.
 - Use that helper to inject secrets from `dotenvx`, `sops`, or another local secret loader without editing the installed service unit/script.
 
 After significant config changes, restart service:
 
 ```bash
-nullclaw service stop
-nullclaw service start
+junclaw service stop
+junclaw service start
 ```
 
 ## Gateway and Pairing
@@ -112,7 +114,7 @@ curl http://127.0.0.1:3000/health
 
 Steps:
 
-1. Run `nullclaw doctor` for exact error details.
+1. Run `junclaw doctor` for exact error details.
 2. Compare with `config.example.json` for key names and nesting.
 3. Validate JSON syntax (commas, quotes, braces).
 
@@ -127,13 +129,13 @@ Common causes:
 Checks:
 
 ```bash
-nullclaw status
+junclaw status
 ```
 
 Then re-run onboarding:
 
 ```bash
-nullclaw onboard --interactive
+junclaw onboard --interactive
 ```
 
 ### 3) Channel receives no messages
@@ -142,7 +144,7 @@ Check:
 
 - `channels.<name>.accounts.*` token/webhook/account settings.
 - Channel-specific allowlist or gating mismatch (`allow_from`, `group_allow_from`, `require_mention`, and similar settings). Empty `allow_from` is not a universal deny switch.
-- `nullclaw channel status` health output.
+- `junclaw channel status` health output.
 - For DingTalk-specific stream and reply-target checks, open
   [DingTalk Ops Readiness](./ops/dingtalk-ops-readiness.md).
 
@@ -164,9 +166,9 @@ Common causes:
 
 Checks:
 
-- For foreground runs, start with `nullclaw agent --verbose`.
-- For service mode, inspect `~/.nullclaw/logs/daemon.stdout.log` and `~/.nullclaw/logs/daemon.stderr.log`.
-- Run `nullclaw status` to confirm the current provider/model pair.
+- For foreground runs, start with `junclaw agent --verbose`.
+- For service mode, inspect `~/.junclaw/logs/daemon.stdout.log` and `~/.junclaw/logs/daemon.stderr.log`.
+- Run `junclaw status` to confirm the current provider/model pair.
 
 When a provider call still fails, the reply names the failure class instead of
 showing a generic error: rate limit (including how many retries were used),
@@ -186,20 +188,20 @@ If the plan is valid but fragile, tune reliability conservatively:
 }
 ```
 
-If you have multiple keys for the same provider, add `reliability.api_keys` so NullClaw can rotate them.
+If you have multiple keys for the same provider, add `reliability.api_keys` so Junclaw can rotate them.
 
 ### 6) Local Ollama model says it has no access to `scheduler_tool`
 
 What this usually means:
 
-- The canonical NullClaw tool name is `schedule`.
+- The canonical Junclaw tool name is `schedule`.
 - Some local Ollama-served models emit `scheduler_tool` or `schedule_tool` instead.
-- Current NullClaw builds normalize those Ollama aliases back to `schedule` before dispatch.
+- Current Junclaw builds normalize those Ollama aliases back to `schedule` before dispatch.
 
 Checks:
 
 - Confirm you are running a build that includes the Ollama tool-alias normalization fix.
-- Re-run with `nullclaw agent --verbose` if you still see `Unknown tool` for a scheduler-related name.
+- Re-run with `junclaw agent --verbose` if you still see `Unknown tool` for a scheduler-related name.
 - If you are pinned to an older binary, upgrade before changing your scheduler config. The problem is usually tool-name drift, not a disabled scheduler.
 
 ## Post-Change Checklist
@@ -207,16 +209,16 @@ Checks:
 After config edits:
 
 ```bash
-nullclaw doctor
-nullclaw status
-nullclaw channel status
-nullclaw agent -m "self-check"
+junclaw doctor
+junclaw status
+junclaw channel status
+junclaw agent -m "self-check"
 ```
 
 For gateway scenarios:
 
 ```bash
-nullclaw gateway
+junclaw gateway
 curl http://127.0.0.1:3000/health
 ```
 

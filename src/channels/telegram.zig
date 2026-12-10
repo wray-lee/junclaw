@@ -376,7 +376,9 @@ pub fn sweepTempMediaFilesInDir(dir_path: []const u8, now_secs: i64, ttl_secs: i
     var iter = dir.iterate();
     while (iter.next() catch null) |entry| {
         if (entry.kind != .file) continue;
-        if (!std.mem.startsWith(u8, entry.name, "nullclaw_doc_") and
+        if (!std.mem.startsWith(u8, entry.name, "junclaw_doc_") and
+            !std.mem.startsWith(u8, entry.name, "junclaw_photo_") and
+            !std.mem.startsWith(u8, entry.name, "nullclaw_doc_") and
             !std.mem.startsWith(u8, entry.name, "nullclaw_photo_"))
             continue;
 
@@ -4559,7 +4561,7 @@ fn downloadTelegramPhoto(allocator: std.mem.Allocator, bot_token: []const u8, fi
     var name_buf: [256]u8 = undefined;
     const safe_name = sanitizeFilenameComponent(&name_buf, file_id, 200);
     const tmp_base = trimTrailingPathSeparators(tmp_dir);
-    path_writer.print("{s}{s}nullclaw_photo_{s}{s}", .{ tmp_base, pathSeparator(tmp_base), safe_name, ext }) catch return null;
+    path_writer.print("{s}{s}junclaw_photo_{s}{s}", .{ tmp_base, pathSeparator(tmp_base), safe_name, ext }) catch return null;
     const local_path = path_writer.buffered();
 
     // Write file
@@ -4606,7 +4608,7 @@ fn downloadTelegramFile(allocator: std.mem.Allocator, bot_token: []const u8, fil
         var safe_id: [12]u8 = undefined;
         const safe_id_part = sanitizeFilenameComponent(&safe_id, file_id, 12);
         const tmp_base = trimTrailingPathSeparators(tmp_dir);
-        path_writer.print("{s}{s}nullclaw_doc_{s}_{s}", .{ tmp_base, pathSeparator(tmp_base), safe_id_part, safe_name }) catch return null;
+        path_writer.print("{s}{s}junclaw_doc_{s}_{s}", .{ tmp_base, pathSeparator(tmp_base), safe_id_part, safe_name }) catch return null;
     } else {
         // Fall back to file_id with extension from tg_file_path
         const ext = if (std.mem.lastIndexOfScalar(u8, tg_file_path, '.')) |dot|
@@ -4616,7 +4618,7 @@ fn downloadTelegramFile(allocator: std.mem.Allocator, bot_token: []const u8, fil
         var name_buf: [256]u8 = undefined;
         const safe_name = sanitizeFilenameComponent(&name_buf, file_id, 200);
         const tmp_base = trimTrailingPathSeparators(tmp_dir);
-        path_writer.print("{s}{s}nullclaw_doc_{s}{s}", .{ tmp_base, pathSeparator(tmp_base), safe_name, ext }) catch return null;
+        path_writer.print("{s}{s}junclaw_doc_{s}{s}", .{ tmp_base, pathSeparator(tmp_base), safe_name, ext }) catch return null;
     }
     const local_path = path_writer.buffered();
 
@@ -5381,13 +5383,13 @@ test "telegram pathSeparator avoids duplicate slash" {
 test "telegram parseAttachmentMarkers FILE with caption" {
     const parsed = try parseAttachmentMarkers(
         std.testing.allocator,
-        "[FILE:/tmp/nullclaw_doc_report.docx] Вот документ",
+        "[FILE:/tmp/junclaw_doc_report.docx] Вот документ",
     );
     defer parsed.deinit(std.testing.allocator);
 
     try std.testing.expectEqual(@as(usize, 1), parsed.attachments.len);
     try std.testing.expectEqual(AttachmentKind.document, parsed.attachments[0].kind);
-    try std.testing.expectEqualStrings("/tmp/nullclaw_doc_report.docx", parsed.attachments[0].target);
+    try std.testing.expectEqualStrings("/tmp/junclaw_doc_report.docx", parsed.attachments[0].target);
 }
 
 test "telegram parseAttachmentMarkers multiple FILE markers" {
@@ -5471,12 +5473,12 @@ test "telegram media group content merging preserves caption" {
 test "telegram parseAttachmentMarkers FILE with cyrillic filename" {
     const parsed = try parseAttachmentMarkers(
         std.testing.allocator,
-        "[FILE:/tmp/nullclaw_doc_Справка_в_школы.docx]",
+        "[FILE:/tmp/junclaw_doc_Справка_в_школы.docx]",
     );
     defer parsed.deinit(std.testing.allocator);
 
     try std.testing.expectEqual(@as(usize, 1), parsed.attachments.len);
-    try std.testing.expectEqualStrings("/tmp/nullclaw_doc_Справка_в_школы.docx", parsed.attachments[0].target);
+    try std.testing.expectEqualStrings("/tmp/junclaw_doc_Справка_в_школы.docx", parsed.attachments[0].target);
 }
 
 test "telegram buildAttachmentMetadataFallbackContent includes available metadata" {
@@ -5973,7 +5975,7 @@ test "telegram nextPendingMediaDeadline returns earliest group deadline" {
     try std.testing.expectEqual(@as(u64, 10), deadline.?); // group-b latest=7 => 7+3
 }
 
-test "telegram sweepTempMediaFilesInDir removes only stale nullclaw temp media files" {
+test "telegram sweepTempMediaFilesInDir removes only stale junclaw temp media files" {
     var tmp_dir = std.testing.tmpDir(.{});
     defer tmp_dir.cleanup();
 
@@ -7203,8 +7205,8 @@ test "telegram rich markdown preserves ordinary line breaks" {
     // Regression: rich Markdown treated /status's single newlines as GFM soft
     // breaks, and Telegram clients rendered every status field on one line.
     try expectRichEscaped(
-        "🌊 NullClaw 0.6.0  \n🧠 Model: test-model  \n📚 Context: 100/1000 (10%)  \n🧹 Compactions: 2",
-        "🌊 NullClaw 0.6.0\n🧠 Model: test-model\n📚 Context: 100/1000 (10%)\n🧹 Compactions: 2",
+        "🌊 Junclaw 0.6.0  \n🧠 Model: test-model  \n📚 Context: 100/1000 (10%)  \n🧹 Compactions: 2",
+        "🌊 Junclaw 0.6.0\n🧠 Model: test-model\n📚 Context: 100/1000 (10%)\n🧹 Compactions: 2",
     );
 }
 
@@ -7895,4 +7897,25 @@ test "partially sent reply is not returned for an upper-layer resend" {
     try result;
     try std.testing.expectEqual(@as(usize, 3), telegram_api.test_post_calls);
     try std.testing.expectEqual(@as(usize, 3), ctx.requests);
+}
+
+// Regression: legacy nullclaw_doc_/nullclaw_photo_ files must still be swept after rename.
+test "telegram sweepTempMediaFilesInDir removes legacy nullclaw prefixes too" {
+    const allocator = std.testing.allocator;
+    var tmp_dir = std.testing.tmpDir(.{});
+    defer tmp_dir.cleanup();
+    try @import("compat").fs.Dir.wrap(tmp_dir.dir).writeFile(.{ .sub_path = "junclaw_doc_new.txt", .data = "doc" });
+    try @import("compat").fs.Dir.wrap(tmp_dir.dir).writeFile(.{ .sub_path = "junclaw_photo_new.jpg", .data = "photo" });
+    try @import("compat").fs.Dir.wrap(tmp_dir.dir).writeFile(.{ .sub_path = "nullclaw_doc_old.txt", .data = "doc" });
+    try @import("compat").fs.Dir.wrap(tmp_dir.dir).writeFile(.{ .sub_path = "nullclaw_photo_old.jpg", .data = "photo" });
+    try @import("compat").fs.Dir.wrap(tmp_dir.dir).writeFile(.{ .sub_path = "keep.txt", .data = "keep" });
+    const abs_tmp = try @import("compat").fs.Dir.wrap(tmp_dir.dir).realpathAlloc(allocator, ".");
+    defer allocator.free(abs_tmp);
+    sweepTempMediaFilesInDir(abs_tmp, std_compat.time.timestamp(), -1);
+    try std.testing.expectError(error.FileNotFound, @import("compat").fs.Dir.wrap(tmp_dir.dir).statFile("junclaw_doc_new.txt"));
+    try std.testing.expectError(error.FileNotFound, @import("compat").fs.Dir.wrap(tmp_dir.dir).statFile("junclaw_photo_new.jpg"));
+    try std.testing.expectError(error.FileNotFound, @import("compat").fs.Dir.wrap(tmp_dir.dir).statFile("nullclaw_doc_old.txt"));
+    try std.testing.expectError(error.FileNotFound, @import("compat").fs.Dir.wrap(tmp_dir.dir).statFile("nullclaw_photo_old.jpg"));
+    const kept = try @import("compat").fs.Dir.wrap(tmp_dir.dir).statFile("keep.txt");
+    try std.testing.expect(kept.size > 0);
 }

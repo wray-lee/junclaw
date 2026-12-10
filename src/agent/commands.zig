@@ -1020,7 +1020,7 @@ test "configPrimaryModelForSelection keeps configured versionless custom url nam
 
 test "planTurnInput keeps bare /new and /reset local-only" {
     // Regression: bare /new and /reset ran a full LLM turn instead of a local ack.
-    for ([_][]const u8{ "/new", "/reset", "/reset@nullclaw_bot:", "/reset gpt-4o-mini" }) |message| {
+    for ([_][]const u8{ "/new", "/reset", "/reset@junclaw_bot:", "/reset gpt-4o-mini" }) |message| {
         const plan = planTurnInput(message);
         try std.testing.expect(plan.clear_session);
         try std.testing.expect(plan.invoke_local_handler);
@@ -1031,7 +1031,7 @@ test "planTurnInput keeps bare /new and /reset local-only" {
 test "planTurnInput treats /clear as a session reset" {
     // Regression: /new, /reset and /clear kept heavy context residue, and
     // OpenClaw's /clear resets the same session in place.
-    for ([_][]const u8{ "/clear", "/clear@nullclaw_bot:", "/CLEAR" }) |message| {
+    for ([_][]const u8{ "/clear", "/clear@junclaw_bot:", "/CLEAR" }) |message| {
         const plan = planTurnInput(message);
         try std.testing.expect(plan.clear_session);
         try std.testing.expect(plan.invoke_local_handler);
@@ -1065,7 +1065,7 @@ test "isKnownSlashCommand distinguishes commands from slash-prefixed paths" {
     // "/tmp/report.csv please read" was withheld from the model and waited on
     // the running turn's lock instead of being steered as user text.
     try std.testing.expect(isKnownSlashCommand("/help"));
-    try std.testing.expect(isKnownSlashCommand("/model@nullclaw_bot gpt-5.2"));
+    try std.testing.expect(isKnownSlashCommand("/model@junclaw_bot gpt-5.2"));
     try std.testing.expect(!isKnownSlashCommand("/tmp/report.csv please read"));
     try std.testing.expect(!isKnownSlashCommand("/etc/hosts"));
     try std.testing.expect(!isKnownSlashCommand("plain text"));
@@ -1133,8 +1133,8 @@ test "hotApplyConfigChange handles split custom provider reload payload" {
     defer if (dummy.default_provider_owned) allocator.free(dummy.default_provider);
 
     const cfg = config_module.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .default_provider = "custom:https://example.com/api",
         .default_model = "meta-llama/Llama-4-70B-Instruct",
         .allocator = allocator,
@@ -1482,8 +1482,8 @@ test "applyHotReloadConfig restores resolved defaults and invalidates prompt cac
     defer if (dummy.system_prompt_model_name) |model_name| allocator.free(model_name);
 
     var cfg = config_module.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .default_provider = "openrouter",
         .default_model = "gpt-4o",
         .allocator = allocator,
@@ -1621,8 +1621,8 @@ test "applyHotReloadConfig updates active profile overrides when runtime provide
         },
     };
     const cfg = config_module.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .default_provider = "openrouter",
         .default_model = "gpt-4o",
         .default_temperature = 0.7,
@@ -1691,8 +1691,8 @@ test "applyHotReloadConfig clears removed profile overrides and skips provider r
         },
     };
     const cfg = config_module.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .default_provider = "openrouter",
         .default_model = "gpt-4o",
         .default_temperature = 0.7,
@@ -2021,7 +2021,7 @@ fn appendSkillLaunchContextBody(
     interactive: bool,
     launch_mode: SkillLaunchMode,
 ) !void {
-    try writer.writeAll("- Launcher: nullclaw\n");
+    try writer.writeAll("- Launcher: junclaw\n");
     try writer.print("- Launch mode: {s}\n", .{switch (launch_mode) {
         .one_shot => "one-off request",
         .session_active => "session-bound",
@@ -2051,7 +2051,7 @@ fn appendSkillLaunchContextBody(
     }
 
     try writer.writeAll("\nOperational rules:\n");
-    try writer.writeAll("- This skill is running inside the current nullclaw agent session, not as a standalone CLI process.\n");
+    try writer.writeAll("- This skill is running inside the current junclaw agent session, not as a standalone CLI process.\n");
     if (interactive) {
         try writer.writeAll("- Interactive mode is ON. On Telegram and other supported channels, prefer `<nc_choices>...</nc_choices>` instead of `AskUserQuestion` or `mcp_question`.\n");
     } else {
@@ -3570,7 +3570,7 @@ fn formatStatus(self: anytype) ![]const u8 {
     const tasks_label = if (show_emojis) "🧵 Tasks" else "Tasks";
     const skill_label = if (show_emojis) "🪄 Skill" else "Skill";
 
-    try w.print("{s}NullClaw {s}\n", .{ title_prefix, version.string });
+    try w.print("{s}Junclaw {s}\n", .{ title_prefix, version.string });
     if (@hasField(@TypeOf(self.*), "profile_name")) {
         try w.print("Agent profile: {s}\n", .{self.profile_name orelse "default"});
     }

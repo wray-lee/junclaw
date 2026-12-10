@@ -1,6 +1,6 @@
 # 子 Agent（Subagents）
 
-NullClaw 可以派生隔离的后台 agent 来并发处理任务。
+Junclaw 可以派生隔离的后台 agent 来并发处理任务。
 
 ## 概述
 

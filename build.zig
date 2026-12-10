@@ -363,7 +363,7 @@ fn ensureAndroidBuildEnvironment(b: *std.Build) void {
         std.log.err("Install the Android NDK, generate a libc/sysroot file for the target, and pass it with --libc.", .{});
     }
     std.log.err("For native builds, run the build inside Termux without -Dtarget.", .{});
-    std.log.err("If you are seeing a build.zig.zon parse error mentioning '.nullclaw', your Zig version is not 0.16.0.", .{});
+    std.log.err("If you are seeing a build.zig.zon parse error mentioning '.junclaw', your Zig version is not 0.16.0.", .{});
     std.process.exit(1);
 }
 
@@ -405,7 +405,7 @@ pub fn build(b: *std.Build) void {
     const is_wasi = target.result.os.tag == .wasi;
     const is_android = target.result.abi == .android;
     const is_static = b.option(bool, "static", "Static build") orelse false;
-    const enable_embedded_wasm3 = b.option(bool, "embedded_wasm3", "Embed wasm3 runtime into nullclaw binary (default: true; use -Dembedded_wasm3=false to disable)") orelse true;
+    const enable_embedded_wasm3 = b.option(bool, "embedded_wasm3", "Embed wasm3 runtime into junclaw binary (default: true; use -Dembedded_wasm3=false to disable)") orelse true;
     const harness_dsh = b.option(bool, "harness_dsh", "Build dsh sidecar harness (default false)") orelse false;
     const app_version = b.option([]const u8, "version", "Version string embedded in the binary") orelse "dev";
     const channels_raw = b.option(
@@ -543,7 +543,7 @@ pub fn build(b: *std.Build) void {
 
     // ---------- library module (importable by consumers) ----------
     const lib_mod: ?*std.Build.Module = if (is_wasi) null else blk: {
-        const module = b.addModule("nullclaw", .{
+        const module = b.addModule("junclaw", .{
             .root_source_file = b.path("src/root.zig"),
             .target = target,
             .optimize = optimize,
@@ -584,7 +584,7 @@ pub fn build(b: *std.Build) void {
         &.{.{ .name = "compat", .module = compat_module }}
     else
         &.{
-            .{ .name = "nullclaw", .module = lib_mod.? },
+            .{ .name = "junclaw", .module = lib_mod.? },
             .{ .name = "compat", .module = compat_module },
         };
 
@@ -596,7 +596,7 @@ pub fn build(b: *std.Build) void {
     });
     const exe = if (is_static)
         b.addExecutable(.{
-            .name = "nullclaw",
+            .name = "junclaw",
             .root_module = exe_root_module,
             .linkage = .static,
         })
@@ -604,13 +604,13 @@ pub fn build(b: *std.Build) void {
         // Zig defaults Android API >= 29 executables to static linking; the
         // NDK only ships bionic as shared libraries, so request dynamic PIE.
         b.addExecutable(.{
-            .name = "nullclaw",
+            .name = "junclaw",
             .root_module = exe_root_module,
             .linkage = .dynamic,
         })
     else
         b.addExecutable(.{
-            .name = "nullclaw",
+            .name = "junclaw",
             .root_module = exe_root_module,
         });
     exe.root_module.addImport("build_options", build_options_module);
@@ -646,7 +646,7 @@ pub fn build(b: *std.Build) void {
             .target = target,
             .optimize = optimize,
             .imports = &.{
-                .{ .name = "nullclaw", .module = lib_mod.? },
+                .{ .name = "junclaw", .module = lib_mod.? },
                 .{ .name = "compat", .module = compat_module },
             },
         });
@@ -677,7 +677,7 @@ pub fn build(b: *std.Build) void {
     }
 
     // ---------- run step ----------
-    const run_step = b.step("run", "Run nullclaw");
+    const run_step = b.step("run", "Run junclaw");
     const run_cmd = b.addRunArtifact(exe);
     run_step.dependOn(&run_cmd.step);
     run_cmd.step.dependOn(b.getInstallStep());
@@ -690,7 +690,7 @@ pub fn build(b: *std.Build) void {
     if (!is_wasi) {
         const compat_tests = b.addTest(.{ .root_module = compat_module });
         compat_tests.root_module.link_libc = true;
-        addTestRun(b, test_step, compat_tests, is_android, "nullclaw-compat-tests-android");
+        addTestRun(b, test_step, compat_tests, is_android, "junclaw-compat-tests-android");
 
         const lib_tests = b.addTest(.{ .root_module = lib_mod.? });
         if (sqlite3) |lib| {
@@ -699,7 +699,7 @@ pub fn build(b: *std.Build) void {
         if (enable_postgres) {
             lib_tests.root_module.linkSystemLibrary("pq", .{});
         }
-        addTestRun(b, test_step, lib_tests, is_android, "nullclaw-lib-tests-android");
+        addTestRun(b, test_step, lib_tests, is_android, "junclaw-lib-tests-android");
 
         // Android CA tests get their own artifact so the gate does not depend
         // on transitive test collection from other modules.
@@ -709,10 +709,10 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
         }) });
         if (is_android) ca_tests.root_module.link_libc = true;
-        addTestRun(b, test_step, ca_tests, is_android, "nullclaw-ca-tests-android");
+        addTestRun(b, test_step, ca_tests, is_android, "junclaw-ca-tests-android");
 
         const exe_tests = b.addTest(.{ .root_module = exe.root_module });
-        addTestRun(b, test_step, exe_tests, is_android, "nullclaw-exe-tests-android");
+        addTestRun(b, test_step, exe_tests, is_android, "junclaw-exe-tests-android");
     }
 }
 

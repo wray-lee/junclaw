@@ -1,13 +1,13 @@
 # Hardware & Peripherals
 
-NullClaw can discover and interact with microcontroller boards over USB. Only
+Junclaw can discover and interact with microcontroller boards over USB. Only
 discovery is implemented in the CLI today — see [Not yet
 implemented](#not-yet-implemented) below.
 
 ## CLI Commands
 
 ```bash
-nullclaw hardware scan             # Discover connected boards
+junclaw hardware scan             # Discover connected boards
 ```
 
 ### Not yet implemented
@@ -17,8 +17,8 @@ not perform the action:
 
 | Command | Current behavior | Source |
 |---------|------------------|--------|
-| `nullclaw hardware flash <path>` | Prints the firmware path, then `Flash not yet implemented.` | `src/main.zig` `runHardware` |
-| `nullclaw hardware monitor` | Prints `Monitor not yet implemented.` and exits. Does **not** invoke `udevadm` and does not watch for hotplug events. | `src/main.zig` `runHardware` |
+| `junclaw hardware flash <path>` | Prints the firmware path, then `Flash not yet implemented.` | `src/main.zig` `runHardware` |
+| `junclaw hardware monitor` | Prints `Monitor not yet implemented.` and exits. Does **not** invoke `udevadm` and does not watch for hotplug events. | `src/main.zig` `runHardware` |
 
 Do not script against either command; neither performs I/O. Use `arduino-cli` or
 `probe-rs` directly for flashing (see [Peripheral Drivers](#peripheral-drivers)).
@@ -116,7 +116,7 @@ Serial port access is restricted to known device paths:
 
 ## Hotplug Monitoring (Linux)
 
-Not implemented. `nullclaw hardware monitor` is a placeholder that prints a
+Not implemented. `junclaw hardware monitor` is a placeholder that prints a
 message and exits — it does not invoke `udevadm`, subscribe to netlink events,
 or emit device add/remove/change notifications. Watch USB hotplug externally
 (e.g. a `udev` rule or `udevadm monitor`) if you need that.

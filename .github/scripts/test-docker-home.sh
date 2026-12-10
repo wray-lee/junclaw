@@ -17,7 +17,7 @@ trap 'exit 1' HUP INT TERM
 check_home() {
     docker run --rm "$@" --entrypoint sh "$image" -ec '
         test "$(id -u)" = 65534
-        test "$HOME" = "$NULLCLAW_HOME"
+        test "$HOME" = "${JUNCLAW_HOME:-$NULLCLAW_HOME}"
         test -r "$HOME/config.json"
         test -d "$HOME/workspace"
         mkdir "$HOME/.home-permissions-test"
