@@ -8,7 +8,7 @@
 # SMOKE_REPLY_OK, which is what the assertions look for.
 #
 # Usage:
-#   JUNCLAW_BIN=/path/to/nullclaw \
+#   JUNCLAW_BIN=/path/to/junclaw \
 #   SMOKE_BASE_URL=https://llm.example.com/v1 \
 #   SMOKE_API_KEY=test-key \
 #   SMOKE_MODEL=smoke-model \
@@ -36,7 +36,7 @@ if [ -z "${JUNCLAW_BIN:-}" ] || [ -z "${SMOKE_BASE_URL:-}" ] || [ -z "${SMOKE_AP
   cat >&2 <<'USAGE'
 SMOKE_FAIL: JUNCLAW_BIN, SMOKE_BASE_URL and SMOKE_API_KEY are required.
 No endpoint is contacted without them. Example:
-  JUNCLAW_BIN=/path/to/nullclaw \
+  JUNCLAW_BIN=/path/to/junclaw \
   SMOKE_BASE_URL=https://llm.example.com/v1 \
   SMOKE_API_KEY=test-key \
   SMOKE_MODEL=smoke-model \

@@ -36,7 +36,7 @@ pub const LandlockSandbox = struct {
     }
 
     fn isAvailable(_: *anyopaque) bool {
-        // Nullclaw does not yet install Landlock rulesets or call
+        // Junclaw does not yet install Landlock rulesets or call
         // landlock_restrict_self(), so advertising availability would be a
         // false security signal.
         return false;

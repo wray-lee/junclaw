@@ -538,7 +538,7 @@ var dsh_test_boot_url: ?[]const u8 = null;
 fn harnessSwitchErrorText(err: anyerror) []const u8 {
     return switch (err) {
         error.DshFrontendNotBuilt => "this build has no dsh-sidecar adapter (rebuild with -Dharness_dsh=true)",
-        error.DshBinNotConfigured => "no sidecar binary configured (set NULLCLAW_DSH_BIN)",
+        error.DshBinNotConfigured => "no sidecar binary configured (set JUNCLAW_DSH_BIN or NULLCLAW_DSH_BIN)",
         error.SidecarBootFailed, error.SidecarNotStarted, error.WsHandshakeFailed => "sidecar failed to boot or connect",
         error.DshProviderUnsupported => "the configured provider is not supported by dsh",
         error.DshProviderUrlInvalid => "the configured provider URL is invalid for dsh routing",
@@ -2641,7 +2641,7 @@ pub const SessionManager = struct {
 
             var opts = dsh_harness_mod.DshEngine.Options{
                 .sidecar = .{
-                    // Empty: resolved from NULLCLAW_DSH_BIN at boot.
+                    // Empty: resolved from JUNCLAW_DSH_BIN/NULLCLAW_DSH_BIN at boot.
                     .bin_js = "",
                     .workspace = self.config.workspace_dir,
                     .dsh_home = dsh_home,
@@ -3709,9 +3709,9 @@ pub const SessionManager = struct {
 
     fn persistHarnessToConfig(self: *SessionManager, kind: config_types.HarnessKind) HarnessPersistResult {
         // Always write the config this manager was loaded from; only fall
-        // back to the default NULLCLAW_HOME/~/.nullclaw resolution when no
+        // back to the default JUNCLAW_HOME/NULLCLAW_HOME/~/.junclaw resolution when no
         // path is set. (Under test this is the temp-dir config.json, so a
-        // real ~/.nullclaw is never touched.)
+        // real ~/.junclaw is never touched.)
         const explicit_path: ?[]const u8 = if (self.config.config_path.len > 0) self.config.config_path else null;
         var result = config_mutator.mutateDefaultConfig(
             self.allocator,
@@ -4741,7 +4741,10 @@ pub const SessionManager = struct {
         // turn, and the file is deleted when the InboundMessage is destroyed.
         // Injecting one into a running turn would outlive the file, so run it
         // as a normal follow-up after the active turn instead.
-        if (std.mem.indexOf(u8, content, platform.spool_dir_name) != null) return .process;
+        // Dual-accept: platform.spool_dir_name is junclaw-spool after the rename,
+        // but in-flight messages may still reference nullclaw-spool paths.
+        if (std.mem.indexOf(u8, content, platform.spool_dir_name) != null or
+            std.mem.indexOf(u8, content, "nullclaw-spool") != null) return .process;
 
         return switch (inbound_router.route(self.routeInput(session_key))) {
             .inject, .replace_injection => blk: {
@@ -6588,7 +6591,7 @@ test "named agent autonomy gets a dedicated stricter runtime policy" {
     }
     try testing.expect(saw_read);
 
-    const parsed = try tools_mod.parseTestArgs("{\"path\": \"/tmp/nullclaw-outside-probe\"}");
+    const parsed = try tools_mod.parseTestArgs("{\"path\": \"/tmp/junclaw-outside-probe\"}");
     defer parsed.deinit();
     for (guest_runtime.tools) |t| {
         if (!std.mem.eql(u8, t.name(), "file_read")) continue;
@@ -11716,7 +11719,7 @@ test "processMessage bare /new is a local ack and clears stored session" {
 }
 
 test "processMessage bare /reset with mention is a local ack and clears stored session" {
-    try expectResetTurnPersistsFreshSession("/reset@nullclaw_bot:");
+    try expectResetTurnPersistsFreshSession("/reset@junclaw_bot:");
 }
 
 test "processMessage slash-prefixed prompt that is not a local command persists across reload" {

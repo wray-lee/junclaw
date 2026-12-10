@@ -195,7 +195,7 @@ pub fn transcribeFile(
 fn tempMultipartPath(allocator: std.mem.Allocator, tmp_dir: []const u8) ![:0]u8 {
     const raw = try std.fmt.allocPrint(
         allocator,
-        "{s}{c}nullclaw_voice_{d}_{x}.bin",
+        "{s}{c}junclaw_voice_{d}_{x}.bin",
         .{ tmp_dir, std.fs.path.sep, getPid(), std_compat.crypto.random.int(u64) },
     );
     defer allocator.free(raw);
@@ -541,7 +541,7 @@ fn downloadTelegramFile(allocator: std.mem.Allocator, bot_token: []const u8, tg_
     const pid = getPid();
     var path_buf: [256]u8 = undefined;
     var path_writer: std.Io.Writer = .fixed(&path_buf);
-    try path_writer.print("{s}/nullclaw_tg_voice_{d}.ogg", .{ tmp_dir, pid });
+    try path_writer.print("{s}/junclaw_tg_voice_{d}.ogg", .{ tmp_dir, pid });
     const local_path = path_writer.buffered();
 
     var z_buf: [256]u8 = undefined;

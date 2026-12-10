@@ -11,8 +11,8 @@ For detailed contributor workflows, validation expectations, and PR preparation,
 3. Clone, build, test:
 
 ```bash
-git clone https://github.com/nullclaw/nullclaw.git
-cd nullclaw
+git clone https://github.com/wray-lee/junclaw.git
+cd junclaw
 zig build
 zig build test --summary all
 ```

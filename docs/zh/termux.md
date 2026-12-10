@@ -51,8 +51,8 @@ Android 构建直接使用 Zig 的 `std.http` 发起 HTTP/HTTPS 请求，模型 
 ```bash
 pkg update
 pkg install git zig
-git clone https://github.com/nullclaw/nullclaw.git
-cd nullclaw
+git clone https://github.com/wray-lee/junclaw.git
+cd junclaw
 zig version
 zig build -Doptimize=ReleaseSmall
 ./zig-out/bin/junclaw --help

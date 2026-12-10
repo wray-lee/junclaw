@@ -35,7 +35,7 @@ pub const HEAVY_RUNTIME_STACK_SIZE: usize = 2 * 1024 * 1024;
 /// The turn path (channel decode -> session -> agent -> provider -> tools) is
 /// the deepest stack in the runtime, and aarch64 frames are larger than x86_64
 /// ones, so 2 MiB overflowed into the guard page and killed the process on
-/// every inbound message there. `nullclaw agent` never hit it because it runs
+/// every inbound message there. `junclaw agent` never hit it because it runs
 /// on the 8 MiB main-thread stack.
 ///
 /// This is address space, not resident memory: Linux commits stack pages on

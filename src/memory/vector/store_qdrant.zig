@@ -486,7 +486,7 @@ test "QdrantVectorStore init without api_key" {
     const q = try QdrantVectorStore.init(std.testing.allocator, .{
         .url = "http://localhost:6333",
         .api_key = null,
-        .collection_name = "nullclaw",
+        .collection_name = "junclaw",
         .dimensions = 1536,
     });
     try std.testing.expectEqual(@as(?[]const u8, null), q.api_key);

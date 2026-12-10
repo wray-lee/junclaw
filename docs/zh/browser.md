@@ -464,8 +464,10 @@ services:
 - `mem_limit: 256m` 依据内存实测：20 次顺序页面抓取的进程 RSS 峰值约
   18.6 MiB，容器 cgroup 峰值约 23.6 MiB。256 MiB 为页缓存和并发工具调用
   留出余量；同时抓多个大页面时可调高。
-- 配置位于 `/nullclaw-data/config.json`；镜像已设置
-  `JUNCLAW_HOME=/nullclaw-data`。
+- 配置位于 `/nullclaw-data/config.json`；镜像内置的是旧名
+  `NULLCLAW_HOME=/nullclaw-data`、`NULLCLAW_WORKSPACE` 与
+  `NULLCLAW_GATEWAY_PORT`，存量部署无需改动。想用新名可自行设置
+  `JUNCLAW_HOME`，`JUNCLAW_*` 优先于 `NULLCLAW_*`。
 - 镜像标签：
   - `main-lightpanda`：`main` 的滚动构建。
   - `main-lightpanda-<sha>`：对应 10 位提交 SHA 的固定构建。

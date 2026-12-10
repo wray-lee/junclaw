@@ -636,7 +636,7 @@ fn appendGeneratedClientId(writer: anytype) !void {
     const random_id = std.mem.readInt(u64, &random_bytes, .big);
 
     var client_id_buf: [48]u8 = undefined;
-    const client_id = try std.fmt.bufPrint(&client_id_buf, "nullclaw-weixin-{x}", .{random_id});
+    const client_id = try std.fmt.bufPrint(&client_id_buf, "junclaw-weixin-{x}", .{random_id});
     try root.appendJsonStringW(writer, client_id);
 }
 

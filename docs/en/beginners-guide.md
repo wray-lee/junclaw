@@ -200,8 +200,8 @@ Download the Windows `.zip` archive from the [NullClaw releases page](https://gi
 **From source (all platforms):**
 
 ```bash
-git clone https://github.com/nullclaw/nullclaw.git
-cd nullclaw
+git clone https://github.com/wray-lee/junclaw.git
+cd junclaw
 zig build -Doptimize=ReleaseSmall
 # binary will be at zig-out/bin/junclaw
 ```

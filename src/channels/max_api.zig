@@ -23,7 +23,7 @@ pub const MAX_MESSAGE_LEN: usize = 4000;
 // Update types requested via long-polling.
 const UPDATE_TYPES = "message_created,message_callback,message_edited,message_removed,bot_added,bot_removed,bot_started,bot_stopped";
 const MAX_UPLOAD_FILE_BYTES: usize = 16 * 1024 * 1024;
-const MAX_UPLOAD_BOUNDARY = "nullclaw-max-upload-boundary";
+const MAX_UPLOAD_BOUNDARY = "junclaw-max-upload-boundary";
 
 // ════════════════════════════════════════════════════════════════════════════
 // Types

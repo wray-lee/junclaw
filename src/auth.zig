@@ -368,7 +368,7 @@ pub fn refreshAccessToken(
         .payload = payload,
         .extra_headers = &.{
             .{ .name = "Content-Type", .value = "application/x-www-form-urlencoded" },
-            .{ .name = "User-Agent", .value = "nullClaw/1.0" },
+            .{ .name = "User-Agent", .value = "junclaw/1.0" },
         },
         .response_writer = &aw.writer,
     });
@@ -494,7 +494,7 @@ pub fn startDeviceCodeFlow(
         .payload = payload,
         .extra_headers = &.{
             .{ .name = "Content-Type", .value = "application/x-www-form-urlencoded" },
-            .{ .name = "User-Agent", .value = "nullClaw/1.0" },
+            .{ .name = "User-Agent", .value = "junclaw/1.0" },
         },
         .response_writer = &aw.writer,
     });
@@ -587,7 +587,7 @@ pub fn pollDeviceCode(
             .payload = payload,
             .extra_headers = &.{
                 .{ .name = "Content-Type", .value = "application/x-www-form-urlencoded" },
-                .{ .name = "User-Agent", .value = "nullClaw/1.0" },
+                .{ .name = "User-Agent", .value = "junclaw/1.0" },
             },
             .response_writer = &aw.writer,
         }) catch continue;
@@ -903,10 +903,10 @@ test "Allocating writer deinit frees full buffer — no invalid free on sub-slic
 }
 
 test "credentialFilePathFromConfigDir appends auth.json" {
-    const path = try credentialFilePathFromConfigDir(std.testing.allocator, "/tmp/nullclaw-home");
+    const path = try credentialFilePathFromConfigDir(std.testing.allocator, "/tmp/junclaw-home");
     defer std.testing.allocator.free(path);
 
-    const expected = try std_compat.fs.path.join(std.testing.allocator, &.{ "/tmp/nullclaw-home", "auth.json" });
+    const expected = try std_compat.fs.path.join(std.testing.allocator, &.{ "/tmp/junclaw-home", "auth.json" });
     defer std.testing.allocator.free(expected);
 
     try std.testing.expectEqualStrings(expected, path);

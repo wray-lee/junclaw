@@ -26,8 +26,8 @@ pub const OpenRouterProvider = struct {
 
     const BASE_URL = "https://openrouter.ai/api/v1/chat/completions";
     const WARMUP_URL = "https://openrouter.ai/api/v1/auth/key";
-    const REFERER = "https://github.com/nullclaw/nullclaw";
-    const TITLE = "nullclaw";
+    const REFERER = "https://github.com/wray-lee/junclaw";
+    const TITLE = "Junclaw";
 
     pub fn init(allocator: std.mem.Allocator, api_key: ?[]const u8, extra_body_params: ?[]const u8) OpenRouterProvider {
         return .{

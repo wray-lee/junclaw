@@ -194,7 +194,7 @@ docker build --target full-dsh -t junclaw:full-dsh .
 }
 ```
 
-`config.json` 里照常配置 `models.providers`；harness 会把 `junclaw` 路由写入 dsh 的 web profile。`HOME`、`JUNCLAW_HOME` 与工作区仍在 `/nullclaw-data` 下（uid 65534）。
+`config.json` 里照常配置 `models.providers`；harness 会把 `junclaw` 路由写入 dsh 的 web profile。`HOME`、`NULLCLAW_HOME`（镜像默认值；设置 `JUNCLAW_HOME` 可改用新名，其优先级更高）与工作区仍在 `/nullclaw-data` 下（uid 65534）。
 
 **行为差异：**
 

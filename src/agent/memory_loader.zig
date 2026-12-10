@@ -722,7 +722,7 @@ test "loadContext prefers scoped facts when archive candidates fill recall windo
     }
 
     // Regression: archive chunks used to be injected after scoped facts and the
-    // model answered the archive instead of the live message (NullClawBot, 2026-09-22).
+    // model answered the archive instead of the live message (JunclawBot, 2026-09-22).
     const context = try loadContext(allocator, mem, "needle", "sess-a", test_recall_params);
     defer allocator.free(context);
 
@@ -788,7 +788,7 @@ test "loadContextWithRuntime prefers scoped facts when engine candidates fill wi
     };
 
     // Regression: engine top_k filled with archive chunks, which were then
-    // prepended to the live user message (NullClawBot, 2026-09-22).
+    // prepended to the live user message (JunclawBot, 2026-09-22).
     const context = try loadContextWithRuntime(allocator, &rt, "needle", "sess-a", test_recall_params);
     defer allocator.free(context);
 

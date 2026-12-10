@@ -2,7 +2,7 @@
 # Lightpanda MCP end-to-end smoke (WSL one-click).
 #
 # Starts a throwaway docker network with a local static-page container and a
-# junclaw container built from the Dockerfile `lightpanda` target (nullclaw and
+# junclaw container built from the Dockerfile `lightpanda` target (junclaw and
 # lightpanda in PATH). A keyless scripted OpenAI-compatible provider, served by
 # the page container, drives real webhook turns through the default agent
 # engine; the agent calls the Lightpanda MCP server's goto and markdown tools.
@@ -21,7 +21,7 @@
 #   scripts/lightpanda-mcp-smoke.sh
 #
 # Env:
-#   SMOKE_LP_IMAGE  image with nullclaw + lightpanda (default
+#   SMOKE_LP_IMAGE  image with junclaw + lightpanda (default
 #                   junclaw:lightpanda-smoke; built from this tree when absent)
 #   SMOKE_PY_IMAGE  page/provider image (default python:3-alpine)
 #   KEEP=1          keep containers, network and work dir for debugging
@@ -168,7 +168,7 @@ PY
 # ── junclaw container-side driver ────────────────────────────────────────────
 cat >"$WORK/inner.sh" <<'SH'
 #!/bin/bash
-# Container-side half of the Lightpanda MCP smoke. Starts the nullclaw gateway
+# Container-side half of the Lightpanda MCP smoke. Starts the junclaw gateway
 # with one config and drives one webhook turn. Not meant to run on a host.
 set -euo pipefail
 
@@ -179,6 +179,7 @@ LOG=$DATA/gateway.log
 
 mkdir -p "$DATA/workspace"
 cp "$CONFIG" "$DATA/config.json"
+export JUNCLAW_HOME="$DATA"
 export NULLCLAW_HOME="$DATA"
 
 fail() {
@@ -188,7 +189,7 @@ fail() {
   exit 1
 }
 
-nullclaw gateway --port 3001 --host 127.0.0.1 >"$LOG" 2>&1 &
+junclaw gateway --port 3001 --host 127.0.0.1 >"$LOG" 2>&1 &
 GW_PID=$!
 trap 'kill "$GW_PID" 2>/dev/null || true' EXIT
 

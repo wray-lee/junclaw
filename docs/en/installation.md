@@ -198,7 +198,7 @@ Plan for at least 512 MB of memory per container; 1 GB is safer.
 }
 ```
 
-Keep your normal `models.providers` configuration in `config.json`; the harness writes a `junclaw` route into dsh's web profile. `HOME`, `JUNCLAW_HOME`, and the workspace stay under `/nullclaw-data` (uid 65534).
+Keep your normal `models.providers` configuration in `config.json`; the harness writes a `junclaw` route into dsh's web profile. `HOME`, `NULLCLAW_HOME` (the image default; set `JUNCLAW_HOME` to use the new name, it takes precedence), and the workspace stay under `/nullclaw-data` (uid 65534).
 
 **Behavior differences:**
 

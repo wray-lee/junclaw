@@ -1806,7 +1806,7 @@ fn readGatewayUrl(allocator: std.mem.Allocator) ?[]const u8 {
 }
 
 /// Read the paired bearer token from paired_token in the config directory (if present).
-/// Resolves the config dir from NULLCLAW_HOME / $HOME/.nullclaw, then delegates to
+/// Resolves the config dir from JUNCLAW_HOME/NULLCLAW_HOME / HOME/.junclaw, then delegates to
 /// readPairedTokenFromDir which transparently decrypts enc2: blobs.
 fn readPairedToken(allocator: std.mem.Allocator) ?[]const u8 {
     const dir = config_paths.defaultConfigDir(allocator) catch return null;
@@ -2099,23 +2099,23 @@ pub fn cliListJobs(allocator: std.mem.Allocator, as_json: bool) !void {
     if (sched_status.config_probe_error) |err_name| {
         log.warn("Cannot inspect scheduler config: {s}", .{err_name});
     } else if (!sched_status.config_exists) {
-        log.warn("Config file not found. Run `nullclaw onboard` first.", .{});
+        log.warn("Config file not found. Run `junclaw onboard` first.", .{});
     } else if (!sched_status.scheduler_enabled) {
         log.warn("Cron scheduler is DISABLED in config. Jobs will not run automatically.", .{});
         log.warn("Enable with: scheduler.enabled = true in config, then restart daemon.", .{});
     } else if (!sched_status.daemon_state_present) {
         log.warn("Daemon state file not found. Cron jobs will not run until the daemon starts.", .{});
-        log.warn("Start with: nullclaw gateway or nullclaw service start", .{});
+        log.warn("Start with: junclaw gateway or junclaw service start", .{});
     }
 
     if (jobs.len == 0) {
         log.info("No scheduled tasks yet.", .{});
         log.info("Usage:", .{});
-        log.info("  nullclaw cron add '*/10 * * * *' 'echo hello'", .{});
-        log.info("  nullclaw cron once 30m 'echo reminder'", .{});
+        log.info("  junclaw cron add '*/10 * * * *' 'echo hello'", .{});
+        log.info("  junclaw cron once 30m 'echo reminder'", .{});
         if (sched_status.config_exists and sched_status.scheduler_enabled and sched_status.daemon_state_present) {
             log.info("Scheduler is configured and has written a state file.", .{});
-            log.info("Run `nullclaw doctor` to verify live daemon health.", .{});
+            log.info("Run `junclaw doctor` to verify live daemon health.", .{});
         }
         return;
     }
@@ -2189,15 +2189,15 @@ pub fn cliStatus(allocator: std.mem.Allocator, as_json: bool) !void {
     log.info("  Daemon state file: {s}", .{if (sched_status.daemon_state_present) "present" else "missing"});
 
     if (!sched_status.config_exists) {
-        log.info("  Status: missing configuration; run `nullclaw onboard` first", .{});
+        log.info("  Status: missing configuration; run `junclaw onboard` first", .{});
     } else if (!sched_status.scheduler_enabled) {
         log.info("  Status: scheduler disabled in config", .{});
         log.info("  Fix: Set scheduler.enabled = true in config, then restart", .{});
     } else if (!sched_status.daemon_state_present) {
         log.info("  Status: no daemon state file found yet", .{});
-        log.info("  Fix: Start daemon with `nullclaw gateway` or `nullclaw service start`", .{});
+        log.info("  Fix: Start daemon with `junclaw gateway` or `junclaw service start`", .{});
     } else {
-        log.info("  Status: configured; run `nullclaw doctor` for live daemon health", .{});
+        log.info("  Status: configured; run `junclaw doctor` for live daemon health", .{});
     }
 
     log.info("  Jobs loaded: {d} total", .{jobs.len});
@@ -3079,7 +3079,7 @@ test "resolveRunnableCwd keeps valid cwd" {
 }
 
 test "resolveRunnableCwd returns null for missing cwd" {
-    const resolved = resolveRunnableCwd("__nullclaw_missing_cwd_for_cron_tests__/subdir");
+    const resolved = resolveRunnableCwd("__junclaw_missing_cwd_for_cron_tests__/subdir");
     try std.testing.expect(resolved == null);
 }
 
@@ -3197,9 +3197,9 @@ test "cliAddAgentOnce persists delivery routing" {
     cron_store_test_mutex.lock();
     defer cron_store_test_mutex.unlock();
 
-    const env_name = try allocator.dupeZ(u8, "NULLCLAW_HOME");
+    const env_name = try allocator.dupeZ(u8, "JUNCLAW_HOME");
     defer allocator.free(env_name);
-    const previous_home = std_compat.process.getEnvVarOwned(allocator, "NULLCLAW_HOME") catch |err| switch (err) {
+    const previous_home = std_compat.process.getEnvVarOwned(allocator, "JUNCLAW_HOME") catch |err| switch (err) {
         error.EnvironmentVariableNotFound => null,
         else => return err,
     };
@@ -3218,7 +3218,7 @@ test "cliAddAgentOnce persists delivery routing" {
     defer tmp.cleanup();
     const base = try @import("compat").fs.Dir.wrap(tmp.dir).realpathAlloc(allocator, ".");
     defer allocator.free(base);
-    const test_home = try std_compat.fs.path.join(allocator, &.{ base, "nullclaw-home" });
+    const test_home = try std_compat.fs.path.join(allocator, &.{ base, "junclaw-home" });
     defer allocator.free(test_home);
     const test_home_z = try allocator.dupeZ(u8, test_home);
     defer allocator.free(test_home_z);

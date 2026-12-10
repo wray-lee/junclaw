@@ -3,6 +3,7 @@ const std_compat = @import("compat");
 const builtin = @import("builtin");
 const agent_routing = @import("agent_routing.zig");
 const config_paths = @import("config_paths.zig");
+const env_compat = @import("env_compat.zig");
 const fs_compat = @import("fs_compat.zig");
 const model_refs = @import("model_refs.zig");
 const provider_names = @import("provider_names.zig");
@@ -951,51 +952,51 @@ pub const Config = struct {
         try w.print("  }},\n", .{});
     }
 
-    /// Apply NULLCLAW_* environment variable overrides.
+    /// Apply JUNCLAW_* environment variable overrides (legacy NULLCLAW_* accepted).
     pub fn applyEnvOverrides(self: *Config) void {
         // Provider
-        if (std_compat.process.getEnvVarOwned(self.allocator, "NULLCLAW_PROVIDER")) |prov| {
+        if ((env_compat.getEnvVarOwned(self.allocator, "JUNCLAW_PROVIDER", "NULLCLAW_PROVIDER") catch null)) |prov| {
             self.default_provider = prov;
-        } else |_| {}
+        }
 
         // Model
-        if (std_compat.process.getEnvVarOwned(self.allocator, "NULLCLAW_MODEL")) |model| {
+        if ((env_compat.getEnvVarOwned(self.allocator, "JUNCLAW_MODEL", "NULLCLAW_MODEL") catch null)) |model| {
             self.default_model = model;
-        } else |_| {}
+        }
 
         // Temperature
-        if (std_compat.process.getEnvVarOwned(self.allocator, "NULLCLAW_TEMPERATURE")) |temp_str| {
+        if ((env_compat.getEnvVarOwned(self.allocator, "JUNCLAW_TEMPERATURE", "NULLCLAW_TEMPERATURE") catch null)) |temp_str| {
             defer self.allocator.free(temp_str);
             if (std.fmt.parseFloat(f64, temp_str)) |temp| {
                 if (temp >= 0.0 and temp <= 2.0) {
                     self.default_temperature = temp;
                 }
             } else |_| {}
-        } else |_| {}
+        }
 
         // Gateway port
-        if (std_compat.process.getEnvVarOwned(self.allocator, "NULLCLAW_GATEWAY_PORT")) |port_str| {
+        if ((env_compat.getEnvVarOwned(self.allocator, "JUNCLAW_GATEWAY_PORT", "NULLCLAW_GATEWAY_PORT") catch null)) |port_str| {
             defer self.allocator.free(port_str);
             if (std.fmt.parseInt(u16, port_str, 10)) |port| {
                 self.gateway.port = port;
             } else |_| {}
-        } else |_| {}
+        }
 
         // Gateway host
-        if (std_compat.process.getEnvVarOwned(self.allocator, "NULLCLAW_GATEWAY_HOST")) |host| {
+        if ((env_compat.getEnvVarOwned(self.allocator, "JUNCLAW_GATEWAY_HOST", "NULLCLAW_GATEWAY_HOST") catch null)) |host| {
             self.gateway.host = host;
-        } else |_| {}
+        }
 
         // Workspace
-        if (std_compat.process.getEnvVarOwned(self.allocator, "NULLCLAW_WORKSPACE")) |ws| {
+        if ((env_compat.getEnvVarOwned(self.allocator, "JUNCLAW_WORKSPACE", "NULLCLAW_WORKSPACE") catch null)) |ws| {
             self.workspace_dir = ws;
-        } else |_| {}
+        }
 
         // Allow public bind
-        if (std_compat.process.getEnvVarOwned(self.allocator, "NULLCLAW_ALLOW_PUBLIC_BIND")) |val| {
+        if ((env_compat.getEnvVarOwned(self.allocator, "JUNCLAW_ALLOW_PUBLIC_BIND", "NULLCLAW_ALLOW_PUBLIC_BIND") catch null)) |val| {
             defer self.allocator.free(val);
             self.gateway.allow_public_bind = std.mem.eql(u8, val, "1") or std.mem.eql(u8, val, "true");
-        } else |_| {}
+        }
     }
 
     /// Save config as JSON to the config_path.
@@ -1883,7 +1884,7 @@ pub const Config = struct {
                 .{},
             ),
             ValidationError.NoDefaultModel => std.debug.print(
-                "No default model configured. Set agents.defaults.model.primary in config.json in your nullclaw config directory or run `nullclaw onboard`.\n",
+                "No default model configured. Set agents.defaults.model.primary in config.json in your junclaw config directory or run `junclaw onboard`.\n",
                 .{},
             ),
             ValidationError.TemperatureOutOfRange => std.debug.print("Config error: temperature must be between 0.0 and 2.0.\n", .{}),
@@ -2418,7 +2419,7 @@ test "save roundtrip preserves external channel config" {
             .account_id = "main",
             .runtime_name = "whatsapp_web",
             .transport = .{
-                .command = "nullclaw-plugin-whatsapp-web",
+                .command = "junclaw-plugin-whatsapp-web",
                 .args = &.{"--stdio"},
                 .env = &external_env,
                 .timeout_ms = 2500,
@@ -2444,7 +2445,7 @@ test "save roundtrip preserves external channel config" {
     try std.testing.expect(std.mem.indexOf(u8, content, "        \"main\": {\n") != null);
     try std.testing.expect(std.mem.indexOf(u8, content, "          \"runtime_name\": \"whatsapp_web\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, content, "          \"transport\": {\n") != null);
-    try std.testing.expect(std.mem.indexOf(u8, content, "            \"command\": \"nullclaw-plugin-whatsapp-web\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, content, "            \"command\": \"junclaw-plugin-whatsapp-web\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, content, "            \"env\": {\n") != null);
     try std.testing.expect(std.mem.indexOf(u8, content, "              \"TOKEN\": \"secret\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, content, "          \"config\": {\n") != null);
@@ -2462,7 +2463,7 @@ test "save roundtrip preserves external channel config" {
     const external_cfg = loaded.channels.external[0];
     try std.testing.expectEqualStrings("main", external_cfg.account_id);
     try std.testing.expectEqualStrings("whatsapp_web", external_cfg.runtime_name);
-    try std.testing.expectEqualStrings("nullclaw-plugin-whatsapp-web", external_cfg.transport.command);
+    try std.testing.expectEqualStrings("junclaw-plugin-whatsapp-web", external_cfg.transport.command);
     try std.testing.expectEqual(@as(u32, 2500), external_cfg.transport.timeout_ms);
     try std.testing.expectEqual(@as(usize, 1), external_cfg.transport.env.len);
     try std.testing.expectEqualStrings("TOKEN", external_cfg.transport.env[0].key);
@@ -2530,7 +2531,7 @@ test "save roundtrip preserves diagnostics otel headers" {
 
     const headers = [_]DiagnosticsConfig.OtelHeaderEntry{
         .{ .key = "Authorization", .value = "Bearer secret-token" },
-        .{ .key = "x-nullwatch-source", .value = "nullclaw" },
+        .{ .key = "x-nullwatch-source", .value = "junclaw" },
     };
 
     var cfg = Config{
@@ -2540,7 +2541,7 @@ test "save roundtrip preserves diagnostics otel headers" {
     };
     cfg.diagnostics.backend = "otel";
     cfg.diagnostics.otel_endpoint = "https://127.0.0.1:7710";
-    cfg.diagnostics.otel_service_name = "nullclaw";
+    cfg.diagnostics.otel_service_name = "junclaw";
     cfg.diagnostics.otel_headers = &headers;
     try cfg.save();
 
@@ -2559,12 +2560,12 @@ test "save roundtrip preserves diagnostics otel headers" {
     try loaded.parseJson(content);
     try std.testing.expectEqualStrings("otel", loaded.diagnostics.backend);
     try std.testing.expectEqualStrings("https://127.0.0.1:7710", loaded.diagnostics.otel_endpoint.?);
-    try std.testing.expectEqualStrings("nullclaw", loaded.diagnostics.otel_service_name.?);
+    try std.testing.expectEqualStrings("junclaw", loaded.diagnostics.otel_service_name.?);
     try std.testing.expectEqual(@as(usize, 2), loaded.diagnostics.otel_headers.len);
     try std.testing.expectEqualStrings("Authorization", loaded.diagnostics.otel_headers[0].key);
     try std.testing.expectEqualStrings("Bearer secret-token", loaded.diagnostics.otel_headers[0].value);
     try std.testing.expectEqualStrings("x-nullwatch-source", loaded.diagnostics.otel_headers[1].key);
-    try std.testing.expectEqualStrings("nullclaw", loaded.diagnostics.otel_headers[1].value);
+    try std.testing.expectEqualStrings("junclaw", loaded.diagnostics.otel_headers[1].value);
 }
 
 test "save roundtrip preserves reliability settings" {
@@ -2659,7 +2660,7 @@ test "json parse memory weights accept integer values" {
 test "json parse memory database path" {
     const allocator = std.testing.allocator;
     const json =
-        \\{"memory":{"database_path":"/var/lib/nullclaw/dialogs.db"}}
+        \\{"memory":{"database_path":"/var/lib/junclaw/dialogs.db"}}
     ;
     var cfg = Config{
         .workspace_dir = "/tmp/yc",
@@ -2668,7 +2669,7 @@ test "json parse memory database path" {
     };
     try cfg.parseJson(json);
     defer allocator.free(cfg.memory.database_path);
-    try std.testing.expectEqualStrings("/var/lib/nullclaw/dialogs.db", cfg.memory.database_path);
+    try std.testing.expectEqualStrings("/var/lib/junclaw/dialogs.db", cfg.memory.database_path);
 }
 
 test "json parse memory sqlite_ann store options" {
@@ -2773,7 +2774,7 @@ test "save roundtrip preserves extended config sections" {
     };
 
     cfg.runtime.kind = "docker";
-    cfg.runtime.docker.image = "example.com/nullclaw/runtime:test";
+    cfg.runtime.docker.image = "example.com/junclaw/runtime:test";
     cfg.runtime.docker.network = "bridge";
     cfg.runtime.docker.memory_limit_mb = 768;
     cfg.runtime.docker.read_only_rootfs = false;
@@ -2933,7 +2934,7 @@ test "save roundtrip preserves extended config sections" {
     try std.testing.expectEqualStrings("OPENROUTER_API_KEY", loaded.mcp_servers[0].env[0].key);
 
     try std.testing.expectEqualStrings("docker", loaded.runtime.kind);
-    try std.testing.expectEqualStrings("example.com/nullclaw/runtime:test", loaded.runtime.docker.image);
+    try std.testing.expectEqualStrings("example.com/junclaw/runtime:test", loaded.runtime.docker.image);
     try std.testing.expectEqual(@as(u32, 32), loaded.scheduler.max_tasks);
     try std.testing.expectEqual(@as(u64, 123), loaded.scheduler.agent_timeout_secs);
     try std.testing.expectEqual(@as(u32, 1500), loaded.messages.inbound.debounce_ms);
@@ -3952,7 +3953,7 @@ test "validation rejects external channel with invalid timeout_ms" {
             .account_id = "main",
             .runtime_name = "whatsapp_web",
             .transport = .{
-                .command = "nullclaw-plugin-whatsapp-web",
+                .command = "junclaw-plugin-whatsapp-web",
                 .timeout_ms = 0,
             },
         },
@@ -4261,7 +4262,7 @@ test "validation rejects relay ttl values outside supported ranges" {
 test "json parse diagnostics section" {
     const allocator = std.testing.allocator;
     const json =
-        \\{"diagnostics": {"backend": "otel", "log_tool_calls": true, "log_message_receipts": true, "log_message_payloads": true, "log_llm_io": true, "token_usage_ledger_enabled": false, "token_usage_ledger_window_hours": 12, "token_usage_ledger_max_bytes": 262144, "token_usage_ledger_max_lines": 4096, "otel": {"endpoint": "https://localhost:4318", "service_name": "yc", "headers": {"Authorization": "Bearer test", "x-nullwatch-source": "nullclaw"}}}}
+        \\{"diagnostics": {"backend": "otel", "log_tool_calls": true, "log_message_receipts": true, "log_message_payloads": true, "log_llm_io": true, "token_usage_ledger_enabled": false, "token_usage_ledger_window_hours": 12, "token_usage_ledger_max_bytes": 262144, "token_usage_ledger_max_lines": 4096, "otel": {"endpoint": "https://localhost:4318", "service_name": "yc", "headers": {"Authorization": "Bearer test", "x-nullwatch-source": "junclaw"}}}}
     ;
     var cfg = Config{ .workspace_dir = "/tmp/yc", .config_path = "/tmp/yc/config.json", .allocator = allocator };
     try cfg.parseJson(json);
@@ -4280,7 +4281,7 @@ test "json parse diagnostics section" {
     try std.testing.expectEqualStrings("Authorization", cfg.diagnostics.otel_headers[0].key);
     try std.testing.expectEqualStrings("Bearer test", cfg.diagnostics.otel_headers[0].value);
     try std.testing.expectEqualStrings("x-nullwatch-source", cfg.diagnostics.otel_headers[1].key);
-    try std.testing.expectEqualStrings("nullclaw", cfg.diagnostics.otel_headers[1].value);
+    try std.testing.expectEqualStrings("junclaw", cfg.diagnostics.otel_headers[1].value);
     allocator.free(cfg.diagnostics.backend);
     allocator.free(cfg.diagnostics.otel_endpoint.?);
     allocator.free(cfg.diagnostics.otel_service_name.?);
@@ -4294,13 +4295,13 @@ test "json parse diagnostics section" {
 test "json parse diagnostics section accepts flat otel fields for compatibility" {
     const allocator = std.testing.allocator;
     const json =
-        \\{"diagnostics": {"backend": "otel", "otel_endpoint": "https://otel.example.com:4318", "otel_service_name": "nullclaw", "otel_headers": {"Authorization": "Bearer test"}}}
+        \\{"diagnostics": {"backend": "otel", "otel_endpoint": "https://otel.example.com:4318", "otel_service_name": "junclaw", "otel_headers": {"Authorization": "Bearer test"}}}
     ;
     var cfg = Config{ .workspace_dir = "/tmp/yc", .config_path = "/tmp/yc/config.json", .allocator = allocator };
     try cfg.parseJson(json);
     try std.testing.expectEqualStrings("otel", cfg.diagnostics.backend);
     try std.testing.expectEqualStrings("https://otel.example.com:4318", cfg.diagnostics.otel_endpoint.?);
-    try std.testing.expectEqualStrings("nullclaw", cfg.diagnostics.otel_service_name.?);
+    try std.testing.expectEqualStrings("junclaw", cfg.diagnostics.otel_service_name.?);
     try std.testing.expectEqual(@as(usize, 1), cfg.diagnostics.otel_headers.len);
     try std.testing.expectEqualStrings("Authorization", cfg.diagnostics.otel_headers[0].key);
     try std.testing.expectEqualStrings("Bearer test", cfg.diagnostics.otel_headers[0].value);
@@ -4781,7 +4782,7 @@ test "load merges relative tool_customizations_file with inline customizations" 
 
     const home = try tmp_dir.realpathAlloc(allocator, "home");
     defer allocator.free(home);
-    const key_z = try allocator.dupeZ(u8, "NULLCLAW_HOME");
+    const key_z = try allocator.dupeZ(u8, "JUNCLAW_HOME");
     defer allocator.free(key_z);
     const home_z = try allocator.dupeZ(u8, home);
     defer allocator.free(home_z);
@@ -5916,12 +5917,54 @@ test "applyEnvOverrides does not crash on default config" {
         .config_path = "/tmp/yc/config.json",
         .allocator = allocator,
     };
-    // Should not crash even when no NULLCLAW_* env vars are set
+    // Should not crash even when no JUNCLAW_*/NULLCLAW_* env vars are set
     cfg.applyEnvOverrides();
     // Default values should remain intact
     try std.testing.expectEqualStrings("openrouter", cfg.default_provider);
     try std.testing.expect(cfg.default_model == null);
     try std.testing.expectEqual(@as(usize, 0), cfg.providers.len);
+}
+// Regression: JUNCLAW_* must win over legacy NULLCLAW_* in applyEnvOverrides; legacy-only must still apply.
+test "applyEnvOverrides dual-accept JUNCLAW/NULLCLAW env" {
+    if (comptime builtin.os.tag == .windows or builtin.os.tag == .wasi) return error.SkipZigTest;
+    const allocator = std.testing.allocator;
+    var guard = try platformTestEnvGuard(allocator);
+    defer guard.deinit();
+    try clearApplyEnvTestVars(allocator);
+    // legacy only
+    try setApplyEnv(allocator, "NULLCLAW_PROVIDER", "legacy-provider");
+    try setApplyEnv(allocator, "NULLCLAW_MODEL", "legacy/model");
+    {
+        var cfg = Config{ .workspace_dir = "/tmp/yc", .config_path = "/tmp/yc/config.json", .allocator = allocator };
+        cfg.applyEnvOverrides();
+        try std.testing.expectEqualStrings("legacy-provider", cfg.default_provider);
+        try std.testing.expectEqualStrings("legacy/model", cfg.default_model.?);
+        allocator.free(cfg.default_provider);
+        allocator.free(cfg.default_model.?);
+    }
+    // new only + both (new wins)
+    try setApplyEnv(allocator, "JUNCLAW_PROVIDER", "junclaw-provider");
+    try setApplyEnv(allocator, "JUNCLAW_MODEL", "junclaw/model");
+    {
+        var cfg = Config{ .workspace_dir = "/tmp/yc", .config_path = "/tmp/yc/config.json", .allocator = allocator };
+        cfg.applyEnvOverrides();
+        try std.testing.expectEqualStrings("junclaw-provider", cfg.default_provider);
+        try std.testing.expectEqualStrings("junclaw/model", cfg.default_model.?);
+        allocator.free(cfg.default_provider);
+        allocator.free(cfg.default_model.?);
+    }
+    try clearApplyEnvTestVars(allocator);
+}
+fn platformTestEnvGuard(allocator: std.mem.Allocator) !@import("platform.zig").TestEnvGuard {
+    return @import("platform.zig").TestEnvGuard.capture(allocator, &.{ "JUNCLAW_PROVIDER", "NULLCLAW_PROVIDER", "JUNCLAW_MODEL", "NULLCLAW_MODEL", "JUNCLAW_TEMPERATURE", "NULLCLAW_TEMPERATURE", "JUNCLAW_GATEWAY_PORT", "NULLCLAW_GATEWAY_PORT", "JUNCLAW_GATEWAY_HOST", "NULLCLAW_GATEWAY_HOST", "JUNCLAW_WORKSPACE", "NULLCLAW_WORKSPACE", "JUNCLAW_ALLOW_PUBLIC_BIND", "NULLCLAW_ALLOW_PUBLIC_BIND" });
+}
+fn clearApplyEnvTestVars(allocator: std.mem.Allocator) !void {
+    for ([_][]const u8{ "JUNCLAW_PROVIDER", "NULLCLAW_PROVIDER", "JUNCLAW_MODEL", "NULLCLAW_MODEL", "JUNCLAW_TEMPERATURE", "NULLCLAW_TEMPERATURE", "JUNCLAW_GATEWAY_PORT", "NULLCLAW_GATEWAY_PORT", "JUNCLAW_GATEWAY_HOST", "NULLCLAW_GATEWAY_HOST", "JUNCLAW_WORKSPACE", "NULLCLAW_WORKSPACE", "JUNCLAW_ALLOW_PUBLIC_BIND", "NULLCLAW_ALLOW_PUBLIC_BIND" }) |name| {
+        try @import("platform.zig").setProcessEnv(allocator, name, null);
+    }
+}
+fn setApplyEnv(allocator: std.mem.Allocator, name: []const u8, value: []const u8) !void {
+    try @import("platform.zig").setProcessEnv(allocator, name, value);
 }
 
 test "json parse mcp_servers" {
@@ -6189,7 +6232,7 @@ test "save writes provider native_tools when false" {
             .name = "groq",
             .api_key = "gsk_test",
             .native_tools = false,
-            .user_agent = "nullclaw-test/1.0",
+            .user_agent = "junclaw-test/1.0",
         },
     };
 
@@ -6201,7 +6244,7 @@ test "save writes provider native_tools when false" {
     defer allocator.free(content);
 
     try std.testing.expect(std.mem.indexOf(u8, content, "\"native_tools\": false") != null);
-    try std.testing.expect(std.mem.indexOf(u8, content, "\"user_agent\": \"nullclaw-test/1.0\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, content, "\"user_agent\": \"junclaw-test/1.0\"") != null);
 }
 
 test "save escapes provider string fields" {
@@ -6225,7 +6268,7 @@ test "save escapes provider string fields" {
             .name = "openai",
             .api_key = "sk-\"quoted\"",
             .base_url = "https://api.example.com/v1/\"quoted\"",
-            .user_agent = "nullclaw \"agent\"",
+            .user_agent = "junclaw \"agent\"",
         },
     };
 
@@ -6245,7 +6288,7 @@ test "save escapes provider string fields" {
 
     try std.testing.expectEqualStrings("sk-\"quoted\"", openai.get("api_key").?.string);
     try std.testing.expectEqualStrings("https://api.example.com/v1/\"quoted\"", openai.get("base_url").?.string);
-    try std.testing.expectEqualStrings("nullclaw \"agent\"", openai.get("user_agent").?.string);
+    try std.testing.expectEqualStrings("junclaw \"agent\"", openai.get("user_agent").?.string);
 }
 
 test "save escapes tools media audio string fields" {
@@ -6749,7 +6792,7 @@ test "provider config lookups match canonical aliases" {
             .api_key = "azure-test",
             .base_url = "https://resource.openai.azure.com/openai/v1",
             .native_tools = false,
-            .user_agent = "nullclaw-test/1.0",
+            .user_agent = "junclaw-test/1.0",
         },
     };
     const cfg = Config{
@@ -6762,7 +6805,7 @@ test "provider config lookups match canonical aliases" {
     try std.testing.expectEqualStrings("azure-test", cfg.getProviderKey("azure-openai").?);
     try std.testing.expectEqualStrings("https://resource.openai.azure.com/openai/v1", cfg.getProviderBaseUrl("azure_openai").?);
     try std.testing.expect(!cfg.getProviderNativeTools("azure-openai"));
-    try std.testing.expectEqualStrings("nullclaw-test/1.0", cfg.getProviderUserAgent("azure_openai").?);
+    try std.testing.expectEqualStrings("junclaw-test/1.0", cfg.getProviderUserAgent("azure_openai").?);
 }
 
 test "provider config parse reads api_mode responses" {
@@ -8087,7 +8130,7 @@ test "parse external channel accounts" {
     const allocator = arena.allocator();
 
     const json =
-        \\{"channels":{"external":{"accounts":{"wa-web":{"runtime_name":"whatsapp_web","transport":{"command":"nullclaw-plugin-whatsapp-web","args":["--stdio"],"env":{"TOKEN":"secret"},"timeout_ms":2500},"config":{"bridge_url":"http://127.0.0.1:3301","allow_from":["*"]}}}}}}
+        \\{"channels":{"external":{"accounts":{"wa-web":{"runtime_name":"whatsapp_web","transport":{"command":"junclaw-plugin-whatsapp-web","args":["--stdio"],"env":{"TOKEN":"secret"},"timeout_ms":2500},"config":{"bridge_url":"http://127.0.0.1:3301","allow_from":["*"]}}}}}}
     ;
     var cfg = Config{ .workspace_dir = "/tmp/yc", .config_path = "/tmp/yc/config.json", .allocator = allocator };
     try cfg.parseJson(json);
@@ -8096,7 +8139,7 @@ test "parse external channel accounts" {
     const external_cfg = cfg.channels.external[0];
     try std.testing.expectEqualStrings("wa-web", external_cfg.account_id);
     try std.testing.expectEqualStrings("whatsapp_web", external_cfg.runtime_name);
-    try std.testing.expectEqualStrings("nullclaw-plugin-whatsapp-web", external_cfg.transport.command);
+    try std.testing.expectEqualStrings("junclaw-plugin-whatsapp-web", external_cfg.transport.command);
     try std.testing.expectEqual(@as(usize, 1), external_cfg.transport.args.len);
     try std.testing.expectEqualStrings("--stdio", external_cfg.transport.args[0]);
     try std.testing.expectEqual(@as(usize, 1), external_cfg.transport.env.len);
@@ -8113,7 +8156,7 @@ test "parse external channel preserves invalid timeout for validation" {
     const allocator = arena.allocator();
 
     const json =
-        \\{"channels":{"external":{"accounts":{"wa-web":{"runtime_name":"whatsapp_web","transport":{"command":"nullclaw-plugin-whatsapp-web","timeout_ms":0}}}}}}
+        \\{"channels":{"external":{"accounts":{"wa-web":{"runtime_name":"whatsapp_web","transport":{"command":"junclaw-plugin-whatsapp-web","timeout_ms":0}}}}}}
     ;
     var cfg = Config{ .workspace_dir = "/tmp/yc", .config_path = "/tmp/yc/config.json", .allocator = allocator };
     try cfg.parseJson(json);
@@ -8130,7 +8173,7 @@ test "parse external channel rejects timeout with wrong type" {
     const allocator = arena.allocator();
 
     const json =
-        \\{"channels":{"external":{"accounts":{"wa-web":{"runtime_name":"whatsapp_web","transport":{"command":"nullclaw-plugin-whatsapp-web","timeout_ms":"slow"}}}}}}
+        \\{"channels":{"external":{"accounts":{"wa-web":{"runtime_name":"whatsapp_web","transport":{"command":"junclaw-plugin-whatsapp-web","timeout_ms":"slow"}}}}}}
     ;
     var cfg = Config{ .workspace_dir = "/tmp/yc", .config_path = "/tmp/yc/config.json", .allocator = allocator };
     try cfg.parseJson(json);
@@ -8147,7 +8190,7 @@ test "parse external channel rejects scalar config at validation time" {
     const allocator = arena.allocator();
 
     const json =
-        \\{"channels":{"external":{"accounts":{"wa-web":{"runtime_name":"whatsapp_web","transport":{"command":"nullclaw-plugin-whatsapp-web"},"config":"oops"}}}}}
+        \\{"channels":{"external":{"accounts":{"wa-web":{"runtime_name":"whatsapp_web","transport":{"command":"junclaw-plugin-whatsapp-web"},"config":"oops"}}}}}
     ;
     var cfg = Config{ .workspace_dir = "/tmp/yc", .config_path = "/tmp/yc/config.json", .allocator = allocator };
     try cfg.parseJson(json);
@@ -8938,7 +8981,7 @@ test "session config: all dm_scope values accepted" {
 test "save includes nostr channel when configured" {
     const allocator = std.testing.allocator;
 
-    const tmp_path = "/tmp/nullclaw_test_nostr_save.json";
+    const tmp_path = "/tmp/junclaw_test_nostr_save.json";
 
     var cfg = Config{
         .workspace_dir = "/tmp",
@@ -8984,7 +9027,7 @@ test "save includes nostr channel when configured" {
 
 test "save includes dm_relays in nostr section" {
     const allocator = std.testing.allocator;
-    const tmp_path = "/tmp/nullclaw_test_dm_relays_save.json";
+    const tmp_path = "/tmp/junclaw_test_dm_relays_save.json";
 
     var cfg = Config{
         .workspace_dir = "/tmp",
@@ -9013,7 +9056,7 @@ test "save includes dm_relays in nostr section" {
 
 test "dm_relays round-trips through save and load" {
     const allocator = std.testing.allocator;
-    const tmp_path = "/tmp/nullclaw_test_dm_relays_roundtrip.json";
+    const tmp_path = "/tmp/junclaw_test_dm_relays_roundtrip.json";
 
     var cfg = Config{
         .workspace_dir = "/tmp",
@@ -9053,7 +9096,7 @@ test "dm_relays round-trips through save and load" {
 
 test "nostr display_name with special chars round-trips correctly" {
     const allocator = std.testing.allocator;
-    const tmp_path = "/tmp/nullclaw_test_nostr_escape.json";
+    const tmp_path = "/tmp/junclaw_test_nostr_escape.json";
 
     var cfg = Config{
         .workspace_dir = "/tmp",
@@ -9063,7 +9106,7 @@ test "nostr display_name with special chars round-trips correctly" {
     var ns_cfg = config_types.NostrConfig{
         .private_key = "enc2:abc",
         .owner_pubkey = "a" ** 64,
-        .display_name = "Bot \"NullClaw\" v1",
+        .display_name = "Bot \"Junclaw\" v1",
         .about = "Line1\nLine2",
     };
     cfg.channels.nostr = &ns_cfg;
@@ -9077,7 +9120,7 @@ test "nostr display_name with special chars round-trips correctly" {
     defer allocator.free(raw);
 
     // Verify the escaping is present in the raw JSON
-    try std.testing.expect(std.mem.indexOf(u8, raw, "\\\"NullClaw\\\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, raw, "\\\"Junclaw\\\"") != null);
     try std.testing.expect(std.mem.indexOf(u8, raw, "\\n") != null);
 
     // Round-trip: parse back and verify the original strings are recovered
@@ -9091,7 +9134,7 @@ test "nostr display_name with special chars round-trips correctly" {
     try loaded.parseJson(raw);
 
     const ns = loaded.channels.nostr.?;
-    try std.testing.expectEqualStrings("Bot \"NullClaw\" v1", ns.display_name);
+    try std.testing.expectEqualStrings("Bot \"Junclaw\" v1", ns.display_name);
     try std.testing.expectEqualStrings("Line1\nLine2", ns.about);
 }
 
@@ -9310,7 +9353,7 @@ test "parse slack slash command config" {
     allocator.free(cfg.channels.slack);
 }
 
-test "slack slash command defaults to disabled with name nullclaw" {
+test "slack slash command defaults to disabled with name junclaw" {
     const allocator = std.testing.allocator;
     const json =
         \\{"channels": {"slack": {"accounts": {"main": {"bot_token": "xoxb-123"}}}}}
@@ -9319,7 +9362,7 @@ test "slack slash command defaults to disabled with name nullclaw" {
     try cfg.parseJson(json);
     try std.testing.expect(cfg.channels.slack.len > 0);
     try std.testing.expect(!cfg.channels.slack[0].slash_command.enabled);
-    try std.testing.expectEqualStrings("nullclaw", cfg.channels.slack[0].slash_command.name);
+    try std.testing.expectEqualStrings("junclaw", cfg.channels.slack[0].slash_command.name);
     allocator.free(cfg.channels.slack[0].account_id);
     allocator.free(cfg.channels.slack[0].bot_token);
     allocator.free(cfg.channels.slack);

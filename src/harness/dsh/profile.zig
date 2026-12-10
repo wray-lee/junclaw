@@ -685,6 +685,6 @@ test "profile write leaves no temp file when the atomic replace fails" {
     defer dir.close();
     var walker = dir.iterate();
     while (try walker.next()) |entry| {
-        try std.testing.expect(std.mem.indexOf(u8, entry.name, ".nullclaw-secure-") == null);
+        try std.testing.expect(std.mem.indexOf(u8, entry.name, ".junclaw-secure-") == null);
     }
 }

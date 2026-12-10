@@ -71,8 +71,8 @@ jobs:
       # Target hosts are x86-64-v2 (no AVX2): refuse binaries that require v3/v4.
       - name: Verify binary
         run: |
-          docker run --rm --entrypoint nullclaw ${{ steps.ver.outputs.image }}:candidate --version
-          cid=$(docker create ${{ steps.ver.outputs.image }}:candidate); docker cp "$cid:/usr/local/bin/nullclaw" ./nc-bin; docker rm "$cid" >/dev/null
+          docker run --rm --entrypoint junclaw ${{ steps.ver.outputs.image }}:candidate --version
+          cid=$(docker create ${{ steps.ver.outputs.image }}:candidate); docker cp "$cid:/usr/local/bin/junclaw" ./nc-bin; docker rm "$cid" >/dev/null
           isa=$(readelf -n ./nc-bin | grep -i 'ISA needed' || true)
           echo "ISA note: ${isa:-none}"
           if echo "$isa" | grep -qE 'x86-64-v[34]'; then echo "binary requires x86-64-v3+"; exit 1; fi
@@ -107,12 +107,12 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ steps.ver.outputs.version }}-lightpanda
 
-      # The image entrypoint is nullclaw (as in release), so select each binary.
+      # The image entrypoint is junclaw (as in release), so select each binary.
       - name: Verify lightpanda binary
         run: docker run --rm --entrypoint lightpanda ${{ steps.ver.outputs.image }}:candidate-lightpanda version
 
-      - name: Verify nullclaw binary
-        run: docker run --rm --entrypoint nullclaw ${{ steps.ver.outputs.image }}:candidate-lightpanda --version
+      - name: Verify junclaw binary
+        run: docker run --rm --entrypoint junclaw ${{ steps.ver.outputs.image }}:candidate-lightpanda --version
 
       - name: Push lightpanda
         run: |
@@ -192,7 +192,7 @@ jobs:
       - name: Verify binaries and runtime user
         run: |
           image="${{ steps.ver.outputs.image }}:candidate-${{ matrix.target }}"
-          docker run --rm --entrypoint nullclaw "$image" --version
+          docker run --rm --entrypoint junclaw "$image" --version
           docker run --rm --entrypoint geckodriver "$image" --version
           docker run --rm --entrypoint firefox-esr "$image" --version
           uid=$(docker run --rm --entrypoint id "$image" -u)

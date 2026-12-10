@@ -7,6 +7,8 @@ const ws_client = @import("../websocket.zig");
 const config_types = @import("../config_types.zig");
 const auth = @import("../auth.zig");
 const pairing_mod = @import("../security/pairing.zig");
+const env_compat = @import("../env_compat.zig");
+const platform = @import("../platform.zig");
 const secret_crypto = @import("../security/secrets.zig");
 const websocket = @import("websocket");
 
@@ -235,21 +237,23 @@ pub const WebChannel = struct {
 
     fn loadLocalTokenFromEnv(self: *WebChannel) !bool {
         return self.loadTokenFromEnvCandidates(&.{
+            "JUNCLAW_WEB_TOKEN",
             "NULLCLAW_WEB_TOKEN",
+            "JUNCLAW_GATEWAY_TOKEN",
             "NULLCLAW_GATEWAY_TOKEN",
             "OPENCLAW_GATEWAY_TOKEN",
         });
     }
 
     fn loadDedicatedRelayTokenFromEnv(self: *WebChannel) !?[]u8 {
-        if (std_compat.process.getEnvVarOwned(self.allocator, "NULLCLAW_RELAY_TOKEN")) |raw| {
+        if ((env_compat.getEnvVarOwned(self.allocator, "JUNCLAW_RELAY_TOKEN", "NULLCLAW_RELAY_TOKEN") catch null)) |raw| {
             if (!config_types.WebConfig.isValidAuthToken(raw)) {
-                log.warn("Ignoring invalid relay token from env NULLCLAW_RELAY_TOKEN", .{});
+                log.warn("Ignoring invalid relay token from env JUNCLAW_RELAY_TOKEN/NULLCLAW_RELAY_TOKEN", .{});
                 self.allocator.free(raw);
                 return null;
             }
             return raw;
-        } else |_| {}
+        }
         return null;
     }
 
@@ -1005,6 +1009,7 @@ pub const WebChannel = struct {
         };
         defer self.allocator.free(access_token);
 
+        // KEEP: the relay HTTP layer turns this value into a single Set-Cookie header; the cookie name is a wire identifier we cannot dual-accept, so it stays nullclaw_ui_token until the relay accepts the new name.
         const cookie = std.fmt.allocPrint(
             self.allocator,
             "nullclaw_ui_token={s}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age={d}",
@@ -1069,7 +1074,7 @@ pub const WebChannel = struct {
 
     fn ensureLocalTokenSourceCompatible(self: *const WebChannel, token_source: LocalTokenSource) !void {
         if (self.message_auth_mode == .token and token_source == .ephemeral) {
-            log.warn("Web channel message_auth_mode=token requires stable auth token from config (channels.web.auth_token) or env (NULLCLAW_WEB_TOKEN/NULLCLAW_GATEWAY_TOKEN/OPENCLAW_GATEWAY_TOKEN)", .{});
+            log.warn("Web channel message_auth_mode=token requires stable auth token from config (channels.web.auth_token) or env (JUNCLAW_WEB_TOKEN/NULLCLAW_WEB_TOKEN/JUNCLAW_GATEWAY_TOKEN/NULLCLAW_GATEWAY_TOKEN/OPENCLAW_GATEWAY_TOKEN)", .{});
             return error.InvalidConfiguration;
         }
     }
@@ -1117,7 +1122,7 @@ pub const WebChannel = struct {
 
         log.info("Web channel ready on ws://{s}:{d}{s}", .{ self.listen_address, self.port, self.ws_path });
         switch (token_source) {
-            .ephemeral => log.warn("Web channel generated an optional upgrade token for this run (hidden in logs); set channels.web.auth_token or NULLCLAW_WEB_TOKEN/NULLCLAW_GATEWAY_TOKEN/OPENCLAW_GATEWAY_TOKEN for stable automation", .{}),
+            .ephemeral => log.warn("Web channel generated an optional upgrade token for this run (hidden in logs); set channels.web.auth_token or JUNCLAW_WEB_TOKEN/NULLCLAW_WEB_TOKEN/JUNCLAW_GATEWAY_TOKEN/NULLCLAW_GATEWAY_TOKEN/OPENCLAW_GATEWAY_TOKEN for stable automation", .{}),
             .config, .env => log.info("Web channel optional upgrade auth token active (hidden in logs)", .{}),
         }
         self.warnIfOriginAllowlistBroad();
@@ -1132,7 +1137,7 @@ pub const WebChannel = struct {
         try self.setActiveToken(resolved.token);
         switch (resolved.source) {
             .config => log.info("Web relay token loaded from channels.web relay_token", .{}),
-            .env => log.info("Web relay token loaded from env NULLCLAW_RELAY_TOKEN and persisted", .{}),
+            .env => log.info("Web relay token loaded from env JUNCLAW_RELAY_TOKEN/NULLCLAW_RELAY_TOKEN and persisted", .{}),
             .stored => log.info("Web relay token loaded from persisted lifecycle store", .{}),
             .generated => log.warn("Web relay generated a new lifecycle token and persisted it", .{}),
         }
@@ -2571,4 +2576,23 @@ test "WebChannel relay stop interrupts transport before any close write" {
     try std.testing.expect(ch.relay_client == null);
     var byte: [1]u8 = undefined;
     try std.testing.expectEqual(@as(usize, 0), try std.posix.read(sockets[1], &byte));
+}
+
+// Regression: web token candidates must prefer JUNCLAW_* over NULLCLAW_*, OPENCLAW last.
+test "web local token env priority JUNCLAW over NULLCLAW over OPENCLAW" {
+    if (comptime builtin.os.tag == .windows or builtin.os.tag == .wasi) return error.SkipZigTest;
+    const allocator = std.testing.allocator;
+    var guard = try platform.TestEnvGuard.capture(allocator, &.{ "JUNCLAW_WEB_TOKEN", "NULLCLAW_WEB_TOKEN", "JUNCLAW_GATEWAY_TOKEN", "NULLCLAW_GATEWAY_TOKEN", "OPENCLAW_GATEWAY_TOKEN" });
+    defer guard.deinit();
+    var ch = WebChannel.initFromConfig(allocator, .{});
+    try platform.setProcessEnv(allocator, "JUNCLAW_WEB_TOKEN", null);
+    try platform.setProcessEnv(allocator, "NULLCLAW_WEB_TOKEN", "legacy-web-token-123");
+    try platform.setProcessEnv(allocator, "JUNCLAW_GATEWAY_TOKEN", null);
+    try platform.setProcessEnv(allocator, "NULLCLAW_GATEWAY_TOKEN", "legacy-gateway-token-123");
+    try platform.setProcessEnv(allocator, "OPENCLAW_GATEWAY_TOKEN", "openclaw-token-123456");
+    try std.testing.expect(try ch.loadLocalTokenFromEnv());
+    try std.testing.expectEqualStrings("legacy-web-token-123", ch.activeToken());
+    try platform.setProcessEnv(allocator, "JUNCLAW_WEB_TOKEN", "junclaw-web-token-123");
+    try std.testing.expect(try ch.loadLocalTokenFromEnv());
+    try std.testing.expectEqualStrings("junclaw-web-token-123", ch.activeToken());
 }

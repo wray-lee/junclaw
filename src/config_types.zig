@@ -141,7 +141,7 @@ pub const DiagnosticsConfig = struct {
     otel_service_name: ?[]const u8 = null,
     otel_headers: []const OtelHeaderEntry = &.{},
     /// Optional max length for user-visible provider/API errors after scrubbing.
-    /// If null, uses env var NULLCLAW_MAX_ERROR_CHARS (or built-in default).
+    /// If null, uses env var JUNCLAW_MAX_ERROR_CHARS (legacy NULLCLAW_MAX_ERROR_CHARS) or built-in default.
     api_error_max_chars: ?u32 = null,
     /// Emit info logs for every executed tool call (name/id/duration/success).
     /// Arguments and tool output are never logged.
@@ -903,7 +903,7 @@ pub const SlackSlashCommandConfig = struct {
     /// Accept the configured slash command. Off by default.
     enabled: bool = false,
     /// Command name without the leading `/`. Compared case-insensitively.
-    name: []const u8 = "nullclaw",
+    name: []const u8 = "junclaw",
 };
 
 pub const SlackConfig = struct {
@@ -1211,7 +1211,7 @@ pub const WebConfig = struct {
     pub const MAX_RELAY_TOKEN_TTL_SECS: u32 = 31_536_000; // 365 days
 
     account_id: []const u8 = "default",
-    /// "local" starts an inbound WS listener in nullclaw.
+    /// "local" starts an inbound WS listener in junclaw.
     /// "relay" keeps a single outbound WS connection to a relay service.
     transport: []const u8 = DEFAULT_TRANSPORT,
     port: u16 = 32123,
@@ -1223,7 +1223,7 @@ pub const WebConfig = struct {
     max_handshake_size: u16 = DEFAULT_MAX_HANDSHAKE_SIZE,
     /// Optional WebSocket-upgrade auth token for browser/extension clients.
     /// Used for WebSocket-upgrade hardening and for `message_auth_mode="token"`.
-    /// If null, WebChannel falls back to env (NULLCLAW_WEB_TOKEN/NULLCLAW_GATEWAY_TOKEN/OPENCLAW_GATEWAY_TOKEN),
+    /// If null, WebChannel falls back to env (JUNCLAW_WEB_TOKEN/NULLCLAW_WEB_TOKEN/JUNCLAW_GATEWAY_TOKEN/NULLCLAW_GATEWAY_TOKEN/OPENCLAW_GATEWAY_TOKEN),
     /// then to an ephemeral runtime token.
     auth_token: ?[]const u8 = null,
     /// Authentication mode for inbound user_message events.
@@ -1238,7 +1238,7 @@ pub const WebConfig = struct {
     /// Stable logical agent identity on relay side.
     relay_agent_id: []const u8 = "default",
     /// Optional dedicated relay auth token.
-    /// If omitted, relay lifecycle resolves token from NULLCLAW_RELAY_TOKEN,
+    /// If omitted, relay lifecycle resolves token from JUNCLAW_RELAY_TOKEN (legacy NULLCLAW_RELAY_TOKEN),
     /// then persisted `web-relay-<account_id>` credential, then generates one.
     relay_token: ?[]const u8 = null,
     /// Expiry for persisted relay token lifecycle (seconds).
@@ -1382,7 +1382,7 @@ pub const NostrConfig = struct {
     /// Owner is always implicitly allowed regardless of this list.
     dm_allowed_pubkeys: []const []const u8 = &.{},
     /// Display name for kind:0 metadata.
-    display_name: []const u8 = "NullClaw",
+    display_name: []const u8 = "Junclaw",
     /// About text for kind:0 metadata.
     about: []const u8 = "AI assistant",
     /// Path to profile picture file. Published in kind:0 metadata as "picture" field.
@@ -1415,7 +1415,7 @@ pub const ExternalChannelConfig = struct {
     };
 
     account_id: []const u8 = "default",
-    /// Runtime channel identifier exposed inside nullclaw routing and bindings.
+    /// Runtime channel identifier exposed inside junclaw routing and bindings.
     /// Example: "whatsapp_web"
     runtime_name: []const u8 = "",
     /// Plugin process transport configuration (JSON-RPC over stdio).
@@ -1908,7 +1908,7 @@ pub const GatewayConfig = struct {
 
 pub const A2aConfig = struct {
     enabled: bool = false,
-    name: []const u8 = "NullClaw",
+    name: []const u8 = "Junclaw",
     description: []const u8 = "AI assistant",
     url: []const u8 = "",
     version: []const u8 = "1.0.0",
@@ -2061,7 +2061,7 @@ pub const HttpRequestConfig = struct {
 // ── Identity config ─────────────────────────────────────────────
 
 pub const IdentityConfig = struct {
-    format: []const u8 = "nullclaw",
+    format: []const u8 = "junclaw",
     aieos_path: ?[]const u8 = null,
     aieos_inline: ?[]const u8 = null,
 };

@@ -1,4 +1,4 @@
-//! Self-update command for nullclaw.
+//! Self-update command for junclaw.
 //!
 //! Checks GitHub releases for updates and provides an automated
 //! update path for binary installations.
@@ -124,7 +124,7 @@ pub fn run(allocator: std.mem.Allocator, opts: Options) !void {
     try downloadAndInstall(allocator, download_url, exe_path, asset_name);
 
     std.debug.print("\nUpdated: {s} → {s}\n", .{ current_version, latest.tag_name });
-    std.debug.print("Restart nullclaw to use the new version.\n", .{});
+    std.debug.print("Restart junclaw to use the new version.\n", .{});
 }
 
 // ── Install Detection ─────────────────────────────────────────────────
@@ -156,7 +156,7 @@ pub fn detectInstallMethod() !InstallMethod {
 
     // Check for docker: the junclaw image installs to /usr/local/bin, so the
     // binary path alone does not identify a container.
-    if (std.mem.eql(u8, exe_path, "/nullclaw")) {
+    if (std.mem.eql(u8, exe_path, "/junclaw") or std.mem.eql(u8, exe_path, "/nullclaw")) {
         return .docker;
     }
     if (std_compat.fs.accessAbsolute("/.dockerenv", .{})) |_| {

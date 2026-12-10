@@ -306,7 +306,7 @@ pub const Client = struct {
 
         var body: std.ArrayListUnmanaged(u8) = .empty;
         defer body.deinit(allocator);
-        const boundary = "nullclaw-telegram-boundary";
+        const boundary = "junclaw-telegram-boundary";
         try appendMultipartField(&body, allocator, boundary, "chat_id", chatid_arg["chat_id=".len..]);
         if (message_thread_id) |thread_id| {
             var thread_buf: [32]u8 = undefined;

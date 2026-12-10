@@ -40,7 +40,7 @@ const QWEN_OAUTH_CLIENT_ID = "f0304373b74a44d2b584a3fb70ca9e56";
 /// 1. Explicitly provided `api_key` parameter (trimmed, filtered if empty)
 /// 2. For `qwen-portal` only: `QWEN_OAUTH_TOKEN`, then `~/.qwen/oauth_creds.json`
 /// 3. Provider-specific environment variable
-/// 4. Generic fallback variables (`NULLCLAW_API_KEY`, `API_KEY`)
+/// 4. Generic fallback variables (`JUNCLAW_API_KEY`, `NULLCLAW_API_KEY`, `API_KEY`)
 pub fn resolveApiKey(
     allocator: std.mem.Allocator,
     provider_name: []const u8,
@@ -76,7 +76,7 @@ pub fn resolveApiKey(
     }
 
     // 4. Generic fallbacks
-    const fallbacks = [_][]const u8{ "NULLCLAW_API_KEY", "API_KEY" };
+    const fallbacks = [_][]const u8{ "JUNCLAW_API_KEY", "NULLCLAW_API_KEY", "API_KEY" };
     for (fallbacks) |env_var| {
         if (try loadNonEmptyEnv(allocator, env_var)) |value| {
             return value;
@@ -357,7 +357,7 @@ fn providerEnvCandidates(name: []const u8) [3][]const u8 {
 /// Resolve API key with config providers as first priority, then env vars:
 ///   1. providers[].api_key from config
 ///   2. Provider-specific env var (GROQ_API_KEY, etc.)
-///   3. Generic fallbacks (NULLCLAW_API_KEY, API_KEY)
+///   3. Generic fallbacks (JUNCLAW_API_KEY, NULLCLAW_API_KEY, API_KEY)
 pub fn resolveApiKeyFromConfig(
     allocator: std.mem.Allocator,
     provider_name: []const u8,
@@ -643,4 +643,22 @@ test "resolveApiKey qwen-portal prefers oauth env over dashscope key" {
     defer if (result) |value| std.testing.allocator.free(value);
     try std.testing.expect(result != null);
     try std.testing.expectEqualStrings("oauth-token", result.?);
+}
+
+// Regression: generic fallback must prefer JUNCLAW_API_KEY, then legacy NULLCLAW_API_KEY, then API_KEY.
+test "resolveApiKey generic fallback prefers JUNCLAW_API_KEY then NULLCLAW_API_KEY" {
+    if (comptime builtin.os.tag == .windows or builtin.os.tag == .wasi) return error.SkipZigTest;
+    const allocator = std.testing.allocator;
+    var guard = try platform.TestEnvGuard.capture(allocator, &.{ "JUNCLAW_API_KEY", "NULLCLAW_API_KEY", "API_KEY" });
+    defer guard.deinit();
+    try platform.setProcessEnv(allocator, "JUNCLAW_API_KEY", null);
+    try platform.setProcessEnv(allocator, "NULLCLAW_API_KEY", "legacy-key");
+    try platform.setProcessEnv(allocator, "API_KEY", "generic-key");
+    const legacy = try resolveApiKey(allocator, "unknown-provider-zzz", null);
+    defer if (legacy) |v| allocator.free(v);
+    try std.testing.expectEqualStrings("legacy-key", legacy.?);
+    try platform.setProcessEnv(allocator, "JUNCLAW_API_KEY", "junclaw-key");
+    const primary = try resolveApiKey(allocator, "unknown-provider-zzz", null);
+    defer if (primary) |v| allocator.free(v);
+    try std.testing.expectEqualStrings("junclaw-key", primary.?);
 }

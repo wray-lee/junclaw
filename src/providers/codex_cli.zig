@@ -204,7 +204,7 @@ fn makeOutputPath(allocator: std.mem.Allocator) ![]u8 {
     const tmp_dir = try platform.getTempDir(allocator);
     defer allocator.free(tmp_dir);
 
-    const filename = try std.fmt.allocPrint(allocator, "nullclaw_codex_{d}_{x}.txt", .{
+    const filename = try std.fmt.allocPrint(allocator, "junclaw_codex_{d}_{x}.txt", .{
         std_compat.time.milliTimestamp(),
         std_compat.crypto.random.int(u64),
     });

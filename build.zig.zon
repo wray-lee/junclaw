@@ -1,7 +1,7 @@
 .{
-    .name = .nullclaw,
+    .name = .junclaw,
     .version = "1.1.2",
-    .fingerprint = 0xe73e13d1c95956c2,
+    .fingerprint = 0x159e4d5b5cdf45e0,
     .minimum_zig_version = "0.16.0",
     .dependencies = .{
         .sqlite3 = .{

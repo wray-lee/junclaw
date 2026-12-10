@@ -143,8 +143,8 @@ const Server = struct {
                 .sessionCapabilities = EmptyObject{},
             },
             .agentInfo = .{
-                .name = "nullclaw",
-                .title = "NullClaw ACP",
+                .name = "junclaw",
+                .title = "Junclaw ACP",
                 .version = build_options.version,
             },
             .authMethods = [_][]const u8{},
@@ -222,13 +222,13 @@ const Server = struct {
         defer self.allocator.free(prompt);
 
         try self.sendPlan(out, session_id);
-        try self.sendToolCall(out, session_id, "nullclaw-agent-invoke", "Run nullclaw agent turn", "pending");
-        try self.sendToolCallUpdate(out, session_id, "nullclaw-agent-invoke", "in_progress", "Running `nullclaw agent invoke --json`");
+        try self.sendToolCall(out, session_id, "junclaw-agent-invoke", "Run junclaw agent turn", "pending");
+        try self.sendToolCallUpdate(out, session_id, "junclaw-agent-invoke", "in_progress", "Running `junclaw agent invoke --json`");
 
-        const invoked = invokeNullclaw(self.allocator, self.options, session, prompt) catch |err| {
-            const msg = try std.fmt.allocPrint(self.allocator, "nullclaw invocation failed: {s}", .{@errorName(err)});
+        const invoked = invokeJunclaw(self.allocator, self.options, session, prompt) catch |err| {
+            const msg = try std.fmt.allocPrint(self.allocator, "junclaw invocation failed: {s}", .{@errorName(err)});
             defer self.allocator.free(msg);
-            try self.sendToolCallUpdate(out, session_id, "nullclaw-agent-invoke", "failed", msg);
+            try self.sendToolCallUpdate(out, session_id, "junclaw-agent-invoke", "failed", msg);
             try self.sendAgentText(out, session_id, msg);
             try writeResult(self.allocator, out, id, .{ .stopReason = "refusal" });
             return;
@@ -236,11 +236,11 @@ const Server = struct {
         defer invoked.deinit(self.allocator);
 
         if (invoked.ok) {
-            try self.sendToolCallUpdate(out, session_id, "nullclaw-agent-invoke", "completed", "nullclaw turn completed");
+            try self.sendToolCallUpdate(out, session_id, "junclaw-agent-invoke", "completed", "junclaw turn completed");
             try self.sendAgentText(out, session_id, invoked.response);
             try writeResult(self.allocator, out, id, .{ .stopReason = "end_turn" });
         } else {
-            try self.sendToolCallUpdate(out, session_id, "nullclaw-agent-invoke", "failed", invoked.response);
+            try self.sendToolCallUpdate(out, session_id, "junclaw-agent-invoke", "failed", invoked.response);
             try self.sendAgentText(out, session_id, invoked.response);
             try writeResult(self.allocator, out, id, .{ .stopReason = "refusal" });
         }
@@ -255,8 +255,8 @@ const Server = struct {
                 .update = .{
                     .sessionUpdate = "plan",
                     .entries = .{
-                        .{ .content = "Translate ACP prompt into a nullclaw turn", .priority = "high", .status = "completed" },
-                        .{ .content = "Invoke the local nullclaw runtime", .priority = "high", .status = "in_progress" },
+                        .{ .content = "Translate ACP prompt into a junclaw turn", .priority = "high", .status = "completed" },
+                        .{ .content = "Invoke the local junclaw runtime", .priority = "high", .status = "in_progress" },
                         .{ .content = "Return the response through ACP updates", .priority = "medium", .status = "pending" },
                     },
                 },
@@ -438,7 +438,7 @@ fn printOptionError(err: anyerror) !void {
         error.MissingTemperature => "Missing value for --temperature",
         error.MissingAgent => "Missing value for --agent",
         error.MissingSkill => "Missing value for --skill",
-        error.UnknownOption => "Unknown option for nullclaw acp",
+        error.UnknownOption => "Unknown option for junclaw acp",
         else => @errorName(err),
     };
     try writer.interface.print("{s}\n\n", .{message});
@@ -450,7 +450,7 @@ fn printUsage(file: std_compat.fs.File) !void {
     var buffer: [2048]u8 = undefined;
     var writer = file.writerStreaming(&buffer);
     try writer.interface.writeAll(
-        \\Usage: nullclaw acp [--provider PROVIDER] [--model MODEL] [--temperature TEMP] [--agent NAME] [--skill NAME]
+        \\Usage: junclaw acp [--provider PROVIDER] [--model MODEL] [--temperature TEMP] [--agent NAME] [--skill NAME]
         \\
         \\Runs an Agent Client Protocol server over newline-delimited JSON-RPC on stdio.
         \\Editors can launch this command as their local ACP agent.
@@ -462,11 +462,11 @@ fn printUsage(file: std_compat.fs.File) !void {
 fn printVersion(file: std_compat.fs.File) !void {
     var buffer: [256]u8 = undefined;
     var writer = file.writerStreaming(&buffer);
-    try writer.interface.print("nullclaw acp {s}\n", .{build_options.version});
+    try writer.interface.print("junclaw acp {s}\n", .{build_options.version});
     try writer.interface.flush();
 }
 
-fn invokeNullclaw(
+fn invokeJunclaw(
     allocator: std.mem.Allocator,
     options: Options,
     session: Session,
@@ -523,7 +523,7 @@ fn invokeNullclaw(
         else => false,
     };
     const response = if (ok)
-        try parseNullclawResponse(allocator, result.stdout)
+        try parseJunclawResponse(allocator, result.stdout)
     else
         try childFailureText(allocator, result.stderr, result.stdout);
 
@@ -535,7 +535,7 @@ fn invokeNullclaw(
     };
 }
 
-fn parseNullclawResponse(allocator: std.mem.Allocator, stdout: []const u8) ![]const u8 {
+fn parseJunclawResponse(allocator: std.mem.Allocator, stdout: []const u8) ![]const u8 {
     const trimmed = std.mem.trim(u8, stdout, " \t\r\n");
     if (trimmed.len == 0) return try allocator.dupe(u8, "");
 
@@ -557,7 +557,7 @@ fn childFailureText(allocator: std.mem.Allocator, stderr: []const u8, stdout: []
     if (err_text.len > 0) return try allocator.dupe(u8, err_text);
     const out_text = std.mem.trim(u8, stdout, " \t\r\n");
     if (out_text.len > 0) return try allocator.dupe(u8, out_text);
-    return try allocator.dupe(u8, "nullclaw exited without output");
+    return try allocator.dupe(u8, "junclaw exited without output");
 }
 
 fn promptToText(allocator: std.mem.Allocator, value: std.json.Value) ![]u8 {
@@ -790,9 +790,9 @@ fn handleLineForTest(allocator: std.mem.Allocator, server: *Server, line: []cons
     return out.toOwnedSlice(allocator);
 }
 
-test "parseNullclawResponse extracts response field" {
+test "parseJunclawResponse extracts response field" {
     const allocator = std.testing.allocator;
-    const text = try parseNullclawResponse(allocator, "{\"session\":\"s\",\"response\":\"hello\",\"turn_count\":1}\n");
+    const text = try parseJunclawResponse(allocator, "{\"session\":\"s\",\"response\":\"hello\",\"turn_count\":1}\n");
     defer allocator.free(text);
     try std.testing.expectEqualStrings("hello", text);
 }

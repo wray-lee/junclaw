@@ -292,20 +292,20 @@ fn readConfigOrDefault(allocator: std.mem.Allocator, config_path: []const u8) !s
     return .{ .content = content, .existed = true };
 }
 
-test "defaultConfigDir uses NULLCLAW_HOME override" {
+test "defaultConfigDir uses JUNCLAW_HOME override" {
     const allocator = std.testing.allocator;
-    const config_dir = try defaultConfigDir(allocator, "/tmp/nullclaw-home");
+    const config_dir = try defaultConfigDir(allocator, "/tmp/junclaw-home");
     defer allocator.free(config_dir);
 
-    try std.testing.expectEqualStrings("/tmp/nullclaw-home", config_dir);
+    try std.testing.expectEqualStrings("/tmp/junclaw-home", config_dir);
 }
 
-test "defaultConfigPath appends config filename to NULLCLAW_HOME override" {
+test "defaultConfigPath appends config filename to JUNCLAW_HOME override" {
     const allocator = std.testing.allocator;
-    const config_path = try defaultConfigPathFromDir(allocator, "/tmp/nullclaw-home");
+    const config_path = try defaultConfigPathFromDir(allocator, "/tmp/junclaw-home");
     defer allocator.free(config_path);
 
-    const expected = try std.fmt.allocPrint(allocator, "/tmp/nullclaw-home{s}config.json", .{std_compat.fs.path.sep_str});
+    const expected = try std.fmt.allocPrint(allocator, "/tmp/junclaw-home{s}config.json", .{std_compat.fs.path.sep_str});
     defer allocator.free(expected);
 
     try std.testing.expectEqualStrings(expected, config_path);
@@ -630,8 +630,8 @@ test "setPrimaryModelPathValue clears stale split provider field" {
     var cfg_arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer cfg_arena.deinit();
     var cfg = config_mod.Config{
-        .workspace_dir = "/tmp/nullclaw-test",
-        .config_path = "/tmp/nullclaw-test/config.json",
+        .workspace_dir = "/tmp/junclaw-test",
+        .config_path = "/tmp/junclaw-test/config.json",
         .allocator = cfg_arena.allocator(),
     };
     try cfg.parseJson(rendered);

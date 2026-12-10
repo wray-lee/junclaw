@@ -154,7 +154,7 @@ fn buildThreadStatusRequestBody(
 }
 
 /// Slack Agents session status. `suspended` is only emitted when a native
-/// approval-wait state exists; nullclaw has no such hook yet, so only
+/// approval-wait state exists; junclaw has no such hook yet, so only
 /// `processing`/`active` are wired to the turn lifecycle.
 pub const SessionStatus = enum {
     processing,
@@ -500,7 +500,7 @@ pub const SlackChannel = struct {
     bot_team_id: ?[]u8 = null,
     bot_api_app_id: ?[]u8 = null,
     slash_command_enabled: bool = false,
-    slash_command_name: []const u8 = "nullclaw",
+    slash_command_name: []const u8 = "junclaw",
     /// Render tool progress in the assistant thread status
     /// (config_types.SlackConfig.tool_progress).
     tool_progress_enabled: bool = true,
@@ -621,7 +621,7 @@ pub const SlackChannel = struct {
         ch.reply_to_mode = cfg.reply_to_mode;
         ch.implicit_thread_mention = cfg.implicit_thread_mention;
         ch.slash_command_enabled = cfg.slash_command.enabled;
-        ch.slash_command_name = if (cfg.slash_command.name.len == 0) "nullclaw" else cfg.slash_command.name;
+        ch.slash_command_name = if (cfg.slash_command.name.len == 0) "junclaw" else cfg.slash_command.name;
         ch.streaming_enabled = cfg.streaming;
         ch.long_reply_file_threshold_chunks = cfg.long_reply_file_threshold_chunks;
         ch.tool_progress_enabled = cfg.tool_progress;
@@ -935,7 +935,12 @@ pub const SlackChannel = struct {
         const want = normalizeSlashCommandName(configured);
         const got = normalizeSlashCommandName(incoming);
         if (want.len == 0 or got.len == 0) return false;
-        return std.ascii.eqlIgnoreCase(want, got);
+        if (std.ascii.eqlIgnoreCase(want, got)) return true;
+        // Regression: apps registered as /nullclaw before the rename must keep
+        // working when the configured name is still the default.
+        if ((std.ascii.eqlIgnoreCase(want, "junclaw") or std.ascii.eqlIgnoreCase(want, "nullclaw")) and std.ascii.eqlIgnoreCase(got, "nullclaw")) return true;
+        if ((std.ascii.eqlIgnoreCase(want, "junclaw") or std.ascii.eqlIgnoreCase(want, "nullclaw")) and std.ascii.eqlIgnoreCase(got, "junclaw")) return true;
+        return false;
     }
 
     fn normalizedBotToken(self: *const SlackChannel) []const u8 {
@@ -1858,7 +1863,7 @@ pub const SlackChannel = struct {
         if (!slashCommandNameMatches(self.slash_command_name, command_val.string)) {
             // A registered command that does not match the configured name is a
             // misconfiguration (for example the app registers "/openclaw" while
-            // the default name is "nullclaw"). Make it observable instead of
+            // the default name is "junclaw"). Make it observable instead of
             // silently dropping the invocation.
             log.warn("Slack slash command {s} does not match the configured name {s}; set channels.slack.slash_command.name", .{ command_val.string, self.slash_command_name });
             self.respondToSlashCommand(payload_obj, "This command is not configured on this app.");
@@ -4469,7 +4474,7 @@ fn trimTrailingSlashes(path: []const u8) []const u8 {
 }
 
 /// Save an inbound attachment under a name the existing Telegram temp-media
-/// sweeper recognises (`nullclaw_photo_` / `nullclaw_doc_`), so Slack files are
+/// sweeper recognises (`junclaw_photo_` / `junclaw_doc_`, legacy `nullclaw_*`), so Slack files are
 /// cleaned up by the same 24h TTL.
 fn saveSlackTempFile(allocator: std.mem.Allocator, info: SlackFileInfo, data: []const u8) ?[]u8 {
     const tmp_dir = platform.getTempDir(allocator) catch return null;
@@ -4479,8 +4484,8 @@ fn saveSlackTempFile(allocator: std.mem.Allocator, info: SlackFileInfo, data: []
     const safe_id = sanitizeSlackFileComponent(&name_buf, if (info.id.len > 0) info.id else "file", 80);
     const ext = slackFileExtension(info.name);
     const prefix = switch (classifySlackFile(info)) {
-        .image => "nullclaw_photo_slack_",
-        .audio, .file => "nullclaw_doc_slack_",
+        .image => "junclaw_photo_slack_",
+        .audio, .file => "junclaw_doc_slack_",
     };
 
     var path_buf: [512]u8 = undefined;
@@ -7650,12 +7655,12 @@ test "slack slash command publishes the text as a top-level channel message" {
     ch.account_id = "sl-main";
     ch.policy = .{ .dm = .allow, .group = .open };
     ch.slash_command_enabled = true;
-    ch.slash_command_name = "nullclaw";
+    ch.slash_command_name = "junclaw";
     ch.setBus(&eb);
     // Non-stop commands now run on the inbound pool; stop joins its workers.
     defer ch.channel().stop();
 
-    const parsed = try slashCommandTestPayload(alloc, "/nullclaw", "hello there");
+    const parsed = try slashCommandTestPayload(alloc, "/junclaw", "hello there");
     defer parsed.deinit();
     ch.handleSlashCommand(parsed.value.object);
 
@@ -7678,10 +7683,10 @@ test "slack slash command /stop is published verbatim as a stop command" {
     ch.account_id = "sl-main";
     ch.policy = .{ .dm = .allow, .group = .open };
     ch.slash_command_enabled = true;
-    ch.slash_command_name = "nullclaw";
+    ch.slash_command_name = "junclaw";
     ch.setBus(&eb);
 
-    const parsed = try slashCommandTestPayload(alloc, "/nullclaw", "/stop");
+    const parsed = try slashCommandTestPayload(alloc, "/junclaw", "/stop");
     defer parsed.deinit();
     ch.handleSlashCommand(parsed.value.object);
 
@@ -7719,11 +7724,11 @@ test "slack slash command /stop does not block the socket reader on a full bus" 
     ch.account_id = "sl-main";
     ch.policy = .{ .dm = .allow, .group = .open };
     ch.slash_command_enabled = true;
-    ch.slash_command_name = "nullclaw";
+    ch.slash_command_name = "junclaw";
     ch.setBus(&eb);
     defer ch.channel().stop();
 
-    const parsed = try slashCommandTestPayload(alloc, "/nullclaw", "/stop");
+    const parsed = try slashCommandTestPayload(alloc, "/junclaw", "/stop");
     defer parsed.deinit();
 
     // Regression: this sibling of the typed-/stop fast path used the blocking
@@ -7757,7 +7762,7 @@ test "slack slash command ignores an unknown command name" {
     ch.account_id = "sl-main";
     ch.policy = .{ .dm = .allow, .group = .open };
     ch.slash_command_enabled = true;
-    ch.slash_command_name = "nullclaw";
+    ch.slash_command_name = "junclaw";
     ch.setBus(&eb);
 
     const parsed = try slashCommandTestPayload(alloc, "/other", "hi");
@@ -7780,10 +7785,10 @@ test "slack slash command refuses an unauthorized sender" {
     // invocation counts as a mention.
     ch.policy = .{ .dm = .allow, .group = .allowlist, .allowlist = &.{} };
     ch.slash_command_enabled = true;
-    ch.slash_command_name = "nullclaw";
+    ch.slash_command_name = "junclaw";
     ch.setBus(&eb);
 
-    const parsed = try slashCommandTestPayload(alloc, "/nullclaw", "hi");
+    const parsed = try slashCommandTestPayload(alloc, "/junclaw", "hi");
     defer parsed.deinit();
     ch.handleSlashCommand(parsed.value.object);
 
@@ -7801,10 +7806,10 @@ test "slack slash command empty text does not publish" {
     ch.account_id = "sl-main";
     ch.policy = .{ .dm = .allow, .group = .open };
     ch.slash_command_enabled = true;
-    ch.slash_command_name = "nullclaw";
+    ch.slash_command_name = "junclaw";
     ch.setBus(&eb);
 
-    const parsed = try slashCommandTestPayload(alloc, "/nullclaw", "");
+    const parsed = try slashCommandTestPayload(alloc, "/junclaw", "");
     defer parsed.deinit();
     ch.handleSlashCommand(parsed.value.object);
 
@@ -7831,7 +7836,7 @@ test "slack slash_commands envelope is acked before it is dispatched" {
         ch.account_id = "sl-main";
         ch.policy = .{ .dm = .allow, .group = .open };
         ch.slash_command_enabled = true;
-        ch.slash_command_name = "nullclaw";
+        ch.slash_command_name = "junclaw";
         ch.setBus(&eb);
 
         var ws = websocket.WsClient{
@@ -7842,7 +7847,7 @@ test "slack slash_commands envelope is acked before it is dispatched" {
         };
 
         const envelope =
-            \\{"type":"slash_commands","envelope_id":"e1","payload":{"command":"/nullclaw","text":"/stop","user_id":"U1","channel_id":"C1","team_id":"T1","response_url":"https://example.invalid/hook"}}
+            \\{"type":"slash_commands","envelope_id":"e1","payload":{"command":"/junclaw","text":"/stop","user_id":"U1","channel_id":"C1","team_id":"T1","response_url":"https://example.invalid/hook"}}
         ;
         try ch.handleSocketPayload(&ws, envelope);
 
@@ -7888,7 +7893,7 @@ test "slack slash envelope with retry_attempt is acked but not dispatched again"
         ch.account_id = "sl-main";
         ch.policy = .{ .dm = .allow, .group = .open };
         ch.slash_command_enabled = true;
-        ch.slash_command_name = "nullclaw";
+        ch.slash_command_name = "junclaw";
         ch.setBus(&eb);
 
         var ws = websocket.WsClient{
@@ -7899,7 +7904,7 @@ test "slack slash envelope with retry_attempt is acked but not dispatched again"
         };
 
         const envelope =
-            \\{"type":"slash_commands","envelope_id":"e1","retry_attempt":1,"payload":{"command":"/nullclaw","text":"/stop","user_id":"U1","channel_id":"C1","team_id":"T1","response_url":"https://example.invalid/hook"}}
+            \\{"type":"slash_commands","envelope_id":"e1","retry_attempt":1,"payload":{"command":"/junclaw","text":"/stop","user_id":"U1","channel_id":"C1","team_id":"T1","response_url":"https://example.invalid/hook"}}
         ;
         try ch.handleSocketPayload(&ws, envelope);
 
@@ -8100,7 +8105,7 @@ test "slack slash commands queue behind earlier messages per conversation" {
     ch.account_id = "sl-main";
     ch.policy = .{ .dm = .allow, .group = .open };
     ch.slash_command_enabled = true;
-    ch.slash_command_name = "nullclaw";
+    ch.slash_command_name = "junclaw";
     ch.file_fetch_override = TestInboundGate.fetch;
     ch.setBus(&eb);
     defer {
@@ -8120,7 +8125,7 @@ test "slack slash commands queue behind earlier messages per conversation" {
     try ch.handleSocketPayload(&ws, slow);
     try std.testing.expect(TestInboundGate.waitEntered());
 
-    var payload = try slashCommandTestPayload(alloc, "/nullclaw", "/new");
+    var payload = try slashCommandTestPayload(alloc, "/junclaw", "/new");
     defer payload.deinit();
     ch.handleSlashCommand(payload.value.object);
 
@@ -8150,7 +8155,7 @@ test "slack /stop bypasses the conversation queue" {
     ch.account_id = "sl-main";
     ch.policy = .{ .dm = .allow, .group = .open };
     ch.slash_command_enabled = true;
-    ch.slash_command_name = "nullclaw";
+    ch.slash_command_name = "junclaw";
     ch.file_fetch_override = TestInboundGate.fetch;
     ch.setBus(&eb);
     defer {
@@ -8170,7 +8175,7 @@ test "slack /stop bypasses the conversation queue" {
     try ch.handleSocketPayload(&ws, slow);
     try std.testing.expect(TestInboundGate.waitEntered());
 
-    var payload = try slashCommandTestPayload(alloc, "/nullclaw", "/stop");
+    var payload = try slashCommandTestPayload(alloc, "/junclaw", "/stop");
     defer payload.deinit();
     ch.handleSlashCommand(payload.value.object);
 
@@ -8497,7 +8502,7 @@ test "slack inbound image download becomes an IMAGE vision marker" {
 
     const path = slackMarkerPath(content, "[IMAGE:") orelse return error.TestExpectedEqual;
     defer std_compat.fs.deleteFileAbsolute(path) catch {};
-    try std.testing.expect(std.mem.startsWith(u8, slackTestBasename(path), "nullclaw_photo_slack_"));
+    try std.testing.expect(std.mem.startsWith(u8, slackTestBasename(path), "junclaw_photo_slack_"));
     try std.testing.expect(std.mem.indexOf(u8, content, "see attached") != null);
 }
 
@@ -8521,7 +8526,7 @@ test "slack inbound document download becomes a FILE marker" {
 
     const path = slackMarkerPath(content, "[FILE:") orelse return error.TestExpectedEqual;
     defer std_compat.fs.deleteFileAbsolute(path) catch {};
-    try std.testing.expect(std.mem.startsWith(u8, slackTestBasename(path), "nullclaw_doc_slack_"));
+    try std.testing.expect(std.mem.startsWith(u8, slackTestBasename(path), "junclaw_doc_slack_"));
 }
 
 test "slack inbound audio download reaches the transcription pipeline" {
@@ -8533,7 +8538,7 @@ test "slack inbound audio download reaches the transcription pipeline" {
 
     const tmp_dir = try platform.getTempDir(alloc);
     defer alloc.free(tmp_dir);
-    const saved_path = try std.fs.path.join(alloc, &.{ tmp_dir, "nullclaw_doc_slack_F3.m4a" });
+    const saved_path = try std.fs.path.join(alloc, &.{ tmp_dir, "junclaw_doc_slack_F3.m4a" });
     defer alloc.free(saved_path);
     defer std_compat.fs.deleteFileAbsolute(saved_path) catch {};
 
@@ -8581,7 +8586,7 @@ test "slack temp files use names the shared Telegram sweeper removes" {
     const path = saveSlackTempFile(alloc, info, "png-bytes") orelse return error.TestExpectedEqual;
     defer alloc.free(path);
     defer std_compat.fs.deleteFileAbsolute(path) catch {};
-    try std.testing.expect(std.mem.startsWith(u8, slackTestBasename(path), "nullclaw_photo_slack_"));
+    try std.testing.expect(std.mem.startsWith(u8, slackTestBasename(path), "junclaw_photo_slack_"));
 
     var tmp_dir = std.testing.tmpDir(.{});
     defer tmp_dir.cleanup();
@@ -9366,4 +9371,13 @@ test "slack fallback final falls back to chunked/file delivery when table reply 
     // Ensure update_text used mrkdwn text (not markdown_text)
     try std.testing.expect(probe.update_text != null);
     try std.testing.expect(std.mem.indexOf(u8, probe.update_text.?, "```") != null);
+}
+
+// Regression: default slash name is junclaw but legacy /nullclaw registrations must still match.
+test "slack slash command dual-accepts junclaw and nullclaw when configured is default" {
+    try std.testing.expect(SlackChannel.slashCommandNameMatches("junclaw", "/junclaw"));
+    try std.testing.expect(SlackChannel.slashCommandNameMatches("junclaw", "/NULLCLAW"));
+    try std.testing.expect(SlackChannel.slashCommandNameMatches("junclaw", "/nullclaw"));
+    try std.testing.expect(!SlackChannel.slashCommandNameMatches("customcmd", "/nullclaw"));
+    try std.testing.expect(!SlackChannel.slashCommandNameMatches("customcmd", "/junclaw"));
 }

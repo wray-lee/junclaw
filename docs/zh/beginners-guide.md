@@ -200,8 +200,8 @@ brew install nullclaw
 **从源码构建（所有平台）：**
 
 ```bash
-git clone https://github.com/nullclaw/nullclaw.git
-cd nullclaw
+git clone https://github.com/wray-lee/junclaw.git
+cd junclaw
 zig build -Doptimize=ReleaseSmall
 # 二进制文件位于 zig-out/bin/junclaw
 ```

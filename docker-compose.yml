@@ -1,36 +1,38 @@
-x-nullclaw-build: &nullclaw-build
+x-junclaw-build: &junclaw-build
   context: .
   dockerfile: Dockerfile
-  target: ${NULLCLAW_DOCKER_TARGET:-release}
+  target: ${JUNCLAW_DOCKER_TARGET:-${NULLCLAW_DOCKER_TARGET:-release}}
   args:
     ZIG_VERSION: "0.16.0"
-    VERSION: ${NULLCLAW_VERSION:-dev}
+    VERSION: ${JUNCLAW_VERSION:-${NULLCLAW_VERSION:-dev}}
 
 services:
   init-data:
     image: alpine:3.24
     profiles: ["agent", "gateway"]
     environment:
-      NULLCLAW_UID: "${NULLCLAW_UID:-65534}"
-      NULLCLAW_GID: "${NULLCLAW_GID:-65534}"
+      JUNCLAW_UID: "${JUNCLAW_UID:-${NULLCLAW_UID:-65534}}"
+      JUNCLAW_GID: "${JUNCLAW_GID:-${NULLCLAW_GID:-65534}}"
+      NULLCLAW_UID: "${JUNCLAW_UID:-${NULLCLAW_UID:-65534}}"
+      NULLCLAW_GID: "${JUNCLAW_GID:-${NULLCLAW_GID:-65534}}"
     command:
       - sh
       - -ec
       - |
-        case "$$NULLCLAW_UID" in (""|*[!0-9]*) echo "invalid NULLCLAW_UID" >&2; exit 1;; esac
-        case "$$NULLCLAW_GID" in (""|*[!0-9]*) echo "invalid NULLCLAW_GID" >&2; exit 1;; esac
+        case "$$JUNCLAW_UID" in (""|*[!0-9]*) echo "invalid JUNCLAW_UID" >&2; exit 1;; esac
+        case "$$JUNCLAW_GID" in (""|*[!0-9]*) echo "invalid JUNCLAW_GID" >&2; exit 1;; esac
         mkdir -p /nullclaw-data/workspace
-        chown -R "$$NULLCLAW_UID:$$NULLCLAW_GID" /nullclaw-data
+        chown -R "$$JUNCLAW_UID:$$JUNCLAW_GID" /nullclaw-data
     volumes:
       - nullclaw-data:/nullclaw-data
       - ./workspace:/nullclaw-data/workspace
     restart: "no"
 
   agent:
-    image: ${NULLCLAW_IMAGE:-nullclaw:local}
-    build: *nullclaw-build
+    image: ${JUNCLAW_IMAGE:-${NULLCLAW_IMAGE:-junclaw:local}}
+    build: *junclaw-build
     profiles: ["agent"]
-    user: "${NULLCLAW_UID:-65534}:${NULLCLAW_GID:-65534}"
+    user: "${JUNCLAW_UID:-${NULLCLAW_UID:-65534}}:${JUNCLAW_GID:-${NULLCLAW_GID:-65534}}"
     depends_on:
       init-data:
         condition: service_completed_successfully
@@ -46,16 +48,16 @@ services:
     restart: unless-stopped
 
   gateway:
-    image: ${NULLCLAW_IMAGE:-nullclaw:local}
-    build: *nullclaw-build
+    image: ${JUNCLAW_IMAGE:-${NULLCLAW_IMAGE:-junclaw:local}}
+    build: *junclaw-build
     profiles: ["gateway"]
-    user: "${NULLCLAW_UID:-65534}:${NULLCLAW_GID:-65534}"
+    user: "${JUNCLAW_UID:-${NULLCLAW_UID:-65534}}:${JUNCLAW_GID:-${NULLCLAW_GID:-65534}}"
     depends_on:
       init-data:
         condition: service_completed_successfully
-    command: ["gateway", "--port", "${NULLCLAW_PORT:-3210}", "--host", "0.0.0.0"]
+    command: ["gateway", "--port", "${JUNCLAW_PORT:-${NULLCLAW_PORT:-3210}}", "--host", "0.0.0.0"]
     ports:
-      - "${NULLCLAW_BIND:-127.0.0.1}:${NULLCLAW_PORT:-3210}:${NULLCLAW_PORT:-3210}"
+      - "${JUNCLAW_BIND:-${NULLCLAW_BIND:-127.0.0.1}}:${JUNCLAW_PORT:-${NULLCLAW_PORT:-3210}}:${JUNCLAW_PORT:-${NULLCLAW_PORT:-3210}}"
     env_file:
       - path: .env
         required: false
@@ -64,7 +66,7 @@ services:
       - ./workspace:/nullclaw-data/workspace
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:${NULLCLAW_PORT:-3210}/health"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:${JUNCLAW_PORT:-${NULLCLAW_PORT:-3210}}/health"]
       interval: 30s
       timeout: 5s
       retries: 3

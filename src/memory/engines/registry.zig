@@ -709,7 +709,7 @@ test "resolvePaths sqlite honors configured database path" {
     defer std.testing.allocator.free(expected_relative);
     try std.testing.expectEqualStrings(expected_relative, std.mem.span(relative.db_path.?));
 
-    const absolute_database_path = if (builtin.os.tag == .windows) "C:\\nullclaw\\dialogs.db" else "/var/lib/nullclaw/dialogs.db";
+    const absolute_database_path = if (builtin.os.tag == .windows) "C:\\junclaw\\dialogs.db" else "/var/lib/junclaw/dialogs.db";
     const absolute = try resolvePaths(std.testing.allocator, desc, "/tmp/ws", absolute_database_path, null, null, null, null);
     defer if (absolute.db_path) |p| std.testing.allocator.free(std.mem.span(p));
     try std.testing.expectEqualStrings(absolute_database_path, std.mem.span(absolute.db_path.?));

@@ -2367,7 +2367,7 @@ test "appendSkillsSection with no skills produces nothing" {
     defer buf.deinit(allocator);
     var buf_writer: std.Io.Writer.Allocating = .fromArrayList(allocator, &buf);
     const w = &buf_writer.writer;
-    try appendSkillsSection(allocator, w, "/tmp/nullclaw-prompt-test-no-skills", null);
+    try appendSkillsSection(allocator, w, "/tmp/junclaw-prompt-test-no-skills", null);
 
     buf = buf_writer.toArrayList();
     try std.testing.expectEqual(@as(usize, 0), buf.items.len);
@@ -2375,7 +2375,7 @@ test "appendSkillsSection with no skills produces nothing" {
 
 test "buildSkillsSection with no skills returns empty" {
     const allocator = std.testing.allocator;
-    const content = try buildSkillsSection(allocator, "/tmp/nullclaw-prompt-test-no-skills-wrapper", null);
+    const content = try buildSkillsSection(allocator, "/tmp/junclaw-prompt-test-no-skills-wrapper", null);
     defer allocator.free(content);
     try std.testing.expectEqual(@as(usize, 0), content.len);
 }
@@ -2579,7 +2579,7 @@ test "appendSkillsSection renders unavailable skill with missing deps" {
     {
         const f = try @import("compat").fs.Dir.wrap(tmp.dir).createFile("skills/docker-deploy/skill.json", .{});
         defer f.close();
-        try f.writeAll("{\"name\": \"docker-deploy\", \"description\": \"Deploy with docker\", \"requires_bins\": [\"nullclaw_fake_docker_xyz\"], \"requires_env\": [\"NULLCLAW_FAKE_TOKEN_XYZ\"]}");
+        try f.writeAll("{\"name\": \"docker-deploy\", \"description\": \"Deploy with docker\", \"requires_bins\": [\"junclaw_fake_docker_xyz\"], \"requires_env\": [\"JUNCLAW_FAKE_TOKEN_XYZ\"]}");
     }
 
     const base = try @import("compat").fs.Dir.wrap(tmp.dir).realpathAlloc(allocator, ".");
@@ -2615,7 +2615,7 @@ test "appendSkillsSection unavailable always=true skill renders in XML not full"
     {
         const f = try @import("compat").fs.Dir.wrap(tmp.dir).createFile("skills/broken-always/skill.json", .{});
         defer f.close();
-        try f.writeAll("{\"name\": \"broken-always\", \"description\": \"Broken always skill\", \"always\": true, \"requires_bins\": [\"nullclaw_nonexistent_xyz_aaa\"]}");
+        try f.writeAll("{\"name\": \"broken-always\", \"description\": \"Broken always skill\", \"always\": true, \"requires_bins\": [\"junclaw_nonexistent_xyz_aaa\"]}");
     }
     {
         const f = try @import("compat").fs.Dir.wrap(tmp.dir).createFile("skills/broken-always/SKILL.md", .{});

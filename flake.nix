@@ -1,5 +1,5 @@
 {
-  description = "nullclaw";
+  description = "junclaw";
   inputs = {
     zig2nix.url = "github:Cloudef/zig2nix";
     treefmt-nix.url = "github:numtide/treefmt-nix";
@@ -17,7 +17,7 @@
           zig = zig2nix.outputs.packages.${system}.zig-0_16_0;
         };
         pkgs = env.pkgs;
-        project = "nullclaw";
+        project = "junclaw";
         mkPackage =
           {
             optimize ? "ReleaseSmall",
@@ -35,7 +35,7 @@
             meta = with pkgs.lib; {
               mainProgram = project;
               description = "Fastest, smallest, and fully autonomous AI assistant infrastructure written in Zig ";
-              homepage = "https://github.com/nullclaw/nullclaw";
+              homepage = "https://github.com/wray-lee/junclaw";
               license = licenses.mit;
               maintainers = [
                 {

@@ -714,7 +714,7 @@ test "subagent provider holder applies configured provider options" {
         .name = "custom-local",
         .base_url = "http://localhost:4321/v1",
         .native_tools = false,
-        .user_agent = "nullclaw-test",
+        .user_agent = "junclaw-test",
         .api_mode = .responses,
         .chat_template_enable_thinking_param = true,
         .max_streaming_prompt_bytes = 123,
@@ -733,7 +733,7 @@ test "subagent provider holder applies configured provider options" {
         .compatible => |*provider| {
             try std.testing.expectEqualStrings("http://localhost:4321/v1", provider.base_url);
             try std.testing.expect(!provider.native_tools);
-            try std.testing.expectEqualStrings("nullclaw-test", provider.user_agent.?);
+            try std.testing.expectEqualStrings("junclaw-test", provider.user_agent.?);
             try std.testing.expectEqual(providers.compatible.CompatibleApiMode.responses, provider.api_mode);
             try std.testing.expect(provider.chat_template_enable_thinking_param);
             try std.testing.expectEqual(@as(?usize, 123), provider.max_streaming_prompt_bytes);

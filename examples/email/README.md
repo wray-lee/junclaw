@@ -1,6 +1,6 @@
 # Email External Plugin Example
 
-This directory documents the recommended email integration shape for nullclaw:
+This directory documents the recommended email integration shape for junclaw:
 run bidirectional email as an `ExternalChannel` plugin, not as a large native
 core channel.
 
@@ -11,14 +11,14 @@ Companion repository:
   commands for mailbox operations, thread inspection, and delegated workflows.
 
 This keeps IMAP/SMTP libraries, HTML sanitization, attachment handling, and
-mailbox-specific workflows outside nullclaw core while still using the generic
+mailbox-specific workflows outside junclaw core while still using the generic
 channel runtime already built into `channels.external`.
 
 ## What Stays In Core
 
 - `channels.external` supervision and stdio JSON-RPC transport
 - inbound routing, session separation, and outbound reply dispatch
-- generic operator workflow: `nullclaw channel start <runtime_name>`
+- generic operator workflow: `junclaw channel start <runtime_name>`
 
 ## What Lives In The Companion Repo
 
@@ -75,19 +75,19 @@ from the companion repo, for example:
 ```
 
 If you enable attachment saving, prefer an absolute path under the account
-`runtime.state_dir`. Relative paths resolve against the nullclaw process cwd.
+`runtime.state_dir`. Relative paths resolve against the junclaw process cwd.
 
 ## Operator Flow
 
 1. Clone or install `nullclaw-channel-imap-connector`.
 2. Configure IMAP/SMTP credentials in `channels.external.accounts.<id>.config`.
-3. Start the external channel with `nullclaw channel start imap_connector`.
+3. Start the external channel with `junclaw channel start imap_connector`.
 4. Validate inbound delivery by sending a test email.
 5. Validate outbound delivery by replying in the session created by that email.
 
 ## Why This Is Preferred
 
-- keeps email-specific dependencies out of the nullclaw binary
+- keeps email-specific dependencies out of the junclaw binary
 - avoids growing `channel_loop.zig` with mailbox-specific polling code
-- lets the email integration evolve independently from nullclaw core releases
+- lets the email integration evolve independently from junclaw core releases
 - matches the same out-of-tree model already used for WhatsApp bridges/plugins

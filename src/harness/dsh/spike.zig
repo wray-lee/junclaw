@@ -11,7 +11,7 @@
 
 const std = @import("std");
 const std_compat = @import("compat");
-const yc = @import("nullclaw");
+const yc = @import("junclaw");
 
 const client = yc.harness_dsh.client;
 const sidecar = yc.harness_dsh.sidecar;

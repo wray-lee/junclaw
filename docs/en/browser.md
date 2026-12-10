@@ -543,8 +543,10 @@ services:
   fetches peaked at about 18.6 MiB process RSS and 23.6 MiB at the container
   cgroup. 256 MiB leaves headroom for page cache and concurrent tool calls;
   raise it if you browse several large pages at once.
-- Configuration lives in `/nullclaw-data/config.json`; the image sets
-  `JUNCLAW_HOME=/nullclaw-data`.
+- Configuration lives in `/nullclaw-data/config.json`; the image sets the
+  old names `NULLCLAW_HOME=/nullclaw-data`, `NULLCLAW_WORKSPACE`, and
+  `NULLCLAW_GATEWAY_PORT`, so existing deployments need no change. You can
+  set `JUNCLAW_HOME` yourself; `JUNCLAW_*` takes precedence over `NULLCLAW_*`.
 - Image tags:
   - `main-lightpanda`: rolling build from `main`.
   - `main-lightpanda-<sha>`: fixed build for a 10-character commit SHA.

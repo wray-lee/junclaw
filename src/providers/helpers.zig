@@ -2768,7 +2768,7 @@ pub fn curlPostTimed(allocator: std.mem.Allocator, url: []const u8, body: []cons
 /// provider POST fails with a non-2xx status, so the reason for a rejection
 /// (e.g. "model does not support tools" from Ollama) is visible without a
 /// packet capture. The body is secret-scrubbed and length-capped by
-/// sanitizeApiError before logging; NullClaw deliberately does NOT interpret
+/// sanitizeApiError before logging; Junclaw deliberately does NOT interpret
 /// or classify it — knowing which models support what is the model card's
 /// job, not a capability list maintained here (upstream #1000).
 /// NOTE: No unit test for this log-only path (AGENTS.md §8.1) — the returned
@@ -3880,14 +3880,14 @@ test "stripToolCallMarkup hides a call closed by a mismatched fallback tag" {
 
 test "parseFunctionTagCall single parameter" {
     const allocator = std.testing.allocator;
-    const inner = "<function=shell><parameter=command>ps aux | grep nullclaw</parameter></function>";
+    const inner = "<function=shell><parameter=command>ps aux | grep junclaw</parameter></function>";
     const call = try parseFunctionTagCall(allocator, inner);
     defer {
         allocator.free(call.name);
         allocator.free(call.arguments_json);
     }
     try std.testing.expectEqualStrings("shell", call.name);
-    try std.testing.expect(std.mem.indexOf(u8, call.arguments_json, "ps aux | grep nullclaw") != null);
+    try std.testing.expect(std.mem.indexOf(u8, call.arguments_json, "ps aux | grep junclaw") != null);
     try std.testing.expect(std.mem.indexOf(u8, call.arguments_json, "command") != null);
 }
 test "parseFunctionTagCall multiple parameters" {

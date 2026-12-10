@@ -423,7 +423,7 @@ test "memory_recall hides archived conversation shards" {
     defer sqlite_mem.deinit();
     const mem = sqlite_mem.memory();
 
-    // Regression: NullClawBot answered live Discord requests as if they were
+    // Regression: JunclawBot answered live Discord requests as if they were
     // February archive chunks because memory_recall returned those shards.
     try mem.store(
         "archive:conversation:autosave_user_1700000000000000000:chunk:0",

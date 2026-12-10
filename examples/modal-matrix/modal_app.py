@@ -1,4 +1,4 @@
-"""Deploy nullclaw Matrix gateway on Modal.
+"""Deploy junclaw Matrix gateway on Modal.
 
 Secrets are loaded from .env via modal.Secret.from_dotenv() and injected
 into config.json at container startup. The patched config is written only
@@ -11,7 +11,7 @@ Deploy:
   ./deploy.sh
 
 Logs:
-  modal app logs nullclaw-matrix
+  modal app logs junclaw-matrix
 """
 
 import json
@@ -29,8 +29,8 @@ image = (
     .apt_install("ca-certificates", "curl", "git", "openssh-server")
     .run_commands("curl -fsSL https://tailscale.com/install.sh | sh")
     .add_local_file(
-        f"{example_dir}/nullclaw-linux-musl",
-        "/opt/nullclaw",
+        f"{example_dir}/junclaw-linux-musl",
+        "/opt/junclaw",
     )
     .add_local_file(
         f"{example_dir}/config.matrix.json",
@@ -38,7 +38,7 @@ image = (
     )
 )
 
-app = modal.App("nullclaw-matrix")
+app = modal.App("junclaw-matrix")
 
 
 def inject_secrets(config: dict) -> dict:
@@ -77,7 +77,7 @@ def start_tailscale():
     )
     time.sleep(2)
 
-    hostname = os.environ.get("TAILSCALE_HOSTNAME", "nullclaw-modal")
+    hostname = os.environ.get("TAILSCALE_HOSTNAME", "junclaw-modal")
     subprocess.run(
         [
             "tailscale", "up",
@@ -107,8 +107,8 @@ def gateway():
 
     config = inject_secrets(config)
 
-    # Write patched config for nullclaw
-    config_dir = Path("/nullclaw-data/.nullclaw")
+    # Write patched config for junclaw
+    config_dir = Path("/nullclaw-data/.junclaw")
     config_dir.mkdir(parents=True, exist_ok=True)
     config_path = config_dir / "config.json"
     config_path.write_text(json.dumps(config, indent=2))
@@ -128,9 +128,9 @@ def gateway():
 
     env = os.environ.copy()
     env["HOME"] = "/nullclaw-data"
-    env["NULLCLAW_WORKSPACE"] = "/nullclaw-data/workspace"
+    env["JUNCLAW_WORKSPACE"] = "/nullclaw-data/workspace"
 
     subprocess.Popen(
-        ["/opt/nullclaw", "gateway", "--port", "3000", "--host", "::"],
+        ["/opt/junclaw", "gateway", "--port", "3000", "--host", "::"],
         env=env,
     )

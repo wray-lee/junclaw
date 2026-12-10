@@ -2,7 +2,7 @@
 
 """Bridge adapter for the ExternalChannel JSON-RPC/stdio plugin protocol.
 
-This keeps nullclaw core on a single external-channel contract while still
+This keeps junclaw core on a single external-channel contract while still
 supporting the HTTP bridge shape introduced by the whatsmeow example:
 
 - GET /health
@@ -42,7 +42,7 @@ class WhatsAppWebPlugin:
         self.poll_thread: threading.Thread | None = None
         self.poll_thread_stop_event: threading.Event | None = None
 
-        self.runtime_name = os.environ.get("NULLCLAW_EXTERNAL_RUNTIME_NAME", "whatsapp_web")
+        self.runtime_name = os.environ.get("JUNCLAW_EXTERNAL_RUNTIME_NAME", os.environ.get("NULLCLAW_EXTERNAL_RUNTIME_NAME", "whatsapp_web"))
         self.account_id = "default"
         self.bridge_url = "http://127.0.0.1:3301"
         self.api_key: str | None = None
@@ -518,9 +518,9 @@ class WhatsAppWebPlugin:
         else:
             xdg_state_home = os.environ.get("XDG_STATE_HOME")
             if xdg_state_home:
-                base = Path(xdg_state_home) / "nullclaw" / "external"
+                base = Path(xdg_state_home) / "junclaw" / "external"
             else:
-                base = Path.home() / ".local" / "state" / "nullclaw" / "external"
+                base = Path.home() / ".local" / "state" / "junclaw" / "external"
         return base / f"{self.runtime_name}-{self.normalized_account_id()}.json"
 
     def normalized_account_id(self) -> str:

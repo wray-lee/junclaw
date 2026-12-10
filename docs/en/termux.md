@@ -59,8 +59,8 @@ Android builds perform HTTP and HTTPS directly through Zig's `std.http` client; 
 ```bash
 pkg update
 pkg install git zig
-git clone https://github.com/nullclaw/nullclaw.git
-cd nullclaw
+git clone https://github.com/wray-lee/junclaw.git
+cd junclaw
 zig version
 zig build -Doptimize=ReleaseSmall
 ./zig-out/bin/junclaw --help

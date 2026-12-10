@@ -24,7 +24,7 @@ jobs:
       contents: write
       packages: write # the called workflow declares a docker job that needs it, even when publish_docker is off
     with:
-      binary_name: nullclaw
+      binary_name: junclaw
       artifact_prefix: junclaw
       zig_version: "0.16.0"
       source_archive: true

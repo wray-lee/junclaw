@@ -257,7 +257,7 @@ pub const Profile = struct {
 
     /// `base` must already exist (tests pass a tmpDir path).
     pub fn createIn(allocator: Allocator, base: []const u8, proxy_port: ?u16) !Profile {
-        const name = try std.fmt.allocPrint(allocator, "nullclaw-wd-{x}", .{compat.crypto.random.int(u64)});
+        const name = try std.fmt.allocPrint(allocator, "junclaw-wd-{x}", .{compat.crypto.random.int(u64)});
         defer allocator.free(name);
         const path = try compat.fs.path.join(allocator, &.{ base, name });
         errdefer allocator.free(path);
@@ -298,7 +298,7 @@ pub const Profile = struct {
 
 fn tempBase(allocator: Allocator) ![]const u8 {
     // Android has no writable /tmp; getTempDir resolves and creates the
-    // NULLCLAW_HOME/HOME fallback chain.
+    // JUNCLAW_HOME/HOME fallback chain.
     if (comptime builtin.abi == .android) return platform.getTempDir(allocator);
     const names: []const []const u8 = if (builtin.os.tag == .windows)
         &.{ "TEMP", "TMP" }

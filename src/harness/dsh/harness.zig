@@ -22,6 +22,7 @@
 const std = @import("std");
 const std_compat = @import("compat");
 const fs_compat = @import("../../fs_compat.zig");
+const env_compat = @import("../../env_compat.zig");
 const providers = @import("../../providers/root.zig");
 const agent_mod = @import("../../agent/root.zig");
 const config_types = @import("../../config_types.zig");
@@ -134,7 +135,7 @@ pub const DshEngine = struct {
 
     pub const Options = struct {
         /// Sidecar launch options; ignored when `boot_url` is set. An empty
-        /// `bin_js` is resolved from `NULLCLAW_DSH_BIN` at boot.
+        /// `bin_js` is resolved from `JUNCLAW_DSH_BIN` (legacy `NULLCLAW_DSH_BIN`) at boot.
         sidecar: sidecar_mod.Options,
         /// Use this launch URL instead of spawning a process (tests, or an
         /// externally managed sidecar). The owner-cookie exchange still runs.
@@ -270,10 +271,10 @@ pub const DshEngine = struct {
             var sidecar_opts = self.opts.sidecar;
             sidecar_opts.rpc_timeout_ms = self.opts.rpc_timeout_ms;
             if (sidecar_opts.bin_js.len == 0) {
-                const resolved = std_compat.process.getEnvVarOwned(self.allocator, "NULLCLAW_DSH_BIN") catch |err| switch (err) {
+                const resolved = (env_compat.getEnvVarOwned(self.allocator, "JUNCLAW_DSH_BIN", "NULLCLAW_DSH_BIN") catch |err| switch (err) {
                     error.EnvironmentVariableNotFound => return error.DshBinNotConfigured,
                     else => return err,
-                };
+                }) orelse return error.DshBinNotConfigured;
                 // Persist: restarts and the writer-held sweep must see the
                 // real bin path, not the empty needle that matches every pid.
                 self.bin_js_owned = resolved;
