@@ -1,6 +1,6 @@
-<p align="center"><img src="junclaw.png" alt="junclaw" width="200" /></p>
+<p align="center"><img src="junclaw.png" alt="Junclaw" width="200" /></p>
 
-<h1 align="center">junclaw</h1>
+<h1 align="center">Junclaw</h1>
 
 <p align="center">Static Zig AI assistant runtime with pluggable agent engines, channels, memory, and browser images.</p>
 
@@ -24,17 +24,17 @@
 
 <p align="center">~6 MB static binary (linux-x86_64) · 9,000+ tests · 50+ providers · 20+ channels · Zig 0.16.0</p>
 
-## Why junclaw
+## Why Junclaw
 
-junclaw ships one static binary with no runtime dependency beyond libc. The v1.1.2 `junclaw-linux-x86_64.bin` release asset is 6.08 MB. junclaw used about 2-3 MB RSS at idle in container measurements, and a single dsh turn peaked at about 288 MB. Startup takes milliseconds because there is no interpreter or framework layer to initialize.
+Junclaw ships one static binary with no runtime dependency beyond libc. The v1.1.2 `junclaw-linux-x86_64.bin` release asset is 6.08 MB. Junclaw used about 2-3 MB RSS at idle in container measurements, and a single dsh turn peaked at about 288 MB. Startup takes milliseconds because there is no interpreter or framework layer to initialize.
 
-Every core subsystem sits behind a vtable interface, so we can swap an implementation by changing configuration instead of forking call sites. junclaw combines several agent engines behind one harness port, ships browser image variants for Firefox WebDriver and Lightpanda, and keeps configuration and environment handling compatible with upstream `nullclaw` deployments.
+Every core subsystem sits behind a vtable interface, so we can swap an implementation by changing configuration instead of forking call sites. Junclaw combines several agent engines behind one harness port, ships browser image variants for Firefox WebDriver and Lightpanda, and keeps configuration and environment handling compatible with upstream `nullclaw` deployments.
 
 Full benchmark data lives in [docs/en/architecture.md](docs/en/architecture.md#benchmark-snapshot).
 
 ## Features
 
-| Area | What junclaw ships |
+| Area | What Junclaw ships |
 |---|---|
 | Binary and footprint | A single static binary of about 6 MB on linux-x86_64, a few MB of RSS at idle, and millisecond startup. |
 | Agent engines | Four engines behind one port: `dsh` (default), `native`, `dsh-sidecar`, and opt-in `freehand`, with the `/harness` command for runtime switching. |
@@ -69,7 +69,7 @@ junclaw --version
 
 Windows: download `junclaw-windows-x86_64.zip` from the release page, extract the archive, and run the included `junclaw` executable.
 
-The [installation guide](docs/en/installation.md#option-1-release-binary-junclaw-recommended) lists every platform asset. Homebrew is not a junclaw channel: the `nullclaw` formula installs upstream nullclaw, not junclaw.
+The [installation guide](docs/en/installation.md#option-1-release-binary-junclaw-recommended) lists every platform asset. Homebrew is not a Junclaw channel: the `nullclaw` formula installs upstream nullclaw, not Junclaw.
 
 ### Docker
 
@@ -182,7 +182,7 @@ A minimal working `~/.junclaw/config.json` needs a provider entry, a default mod
 }
 ```
 
-junclaw reads `~/.junclaw` first. When that directory does not exist, junclaw reads an existing `~/.nullclaw` directory without migrating or deleting it. `JUNCLAW_*` environment variables take precedence over `NULLCLAW_*`, which remain as fallbacks. The configuration format follows the OpenClaw-compatible snake_case layout.
+Junclaw reads `~/.junclaw` first. When that directory does not exist, Junclaw reads an existing `~/.nullclaw` directory without migrating or deleting it. `JUNCLAW_*` environment variables take precedence over `NULLCLAW_*`, which remain as fallbacks. The configuration format follows the OpenClaw-compatible snake_case layout.
 
 The [configuration guide](docs/en/configuration.md) documents all providers, Vertex AI, the WebChannel Relay, Web Search plus Shell Access, and multi-account routing. The [gateway API guide](docs/en/gateway-api.md) documents the gateway endpoints, A2A v0.3.0, and media transcription.
 
@@ -214,7 +214,7 @@ Project documents: [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md
 
 ## Security
 
-junclaw enforces eight controls by default:
+Junclaw enforces eight controls by default:
 
 | Control | Behavior |
 |---|---|
@@ -223,9 +223,9 @@ junclaw enforces eight controls by default:
 | Workspace scope | `workspace_only` confines file access to the workspace by default. |
 | Tunnel requirement | Public binds require an active tunnel (Cloudflare, Tailscale, ngrok, or a custom binary). |
 | Sandbox backends | The runtime selects Landlock, Firejail, Bubblewrap, or Docker isolation. |
-| Encrypted secrets | junclaw encrypts stored API keys with ChaCha20-Poly1305 under a local key file. |
+| Encrypted secrets | Junclaw encrypts stored API keys with ChaCha20-Poly1305 under a local key file. |
 | Resource limits | Memory, CPU, disk, and subprocess limits are configurable. |
-| Audit logging | junclaw records a signed audit trail with configurable retention. |
+| Audit logging | Junclaw records a signed audit trail with configurable retention. |
 
 Channel allowlists default to deny: an empty allowlist rejects every inbound message, `"*"` allows every sender as an explicit opt-in, and any other value is an exact-match list. The [security guide](docs/en/security.md) documents the Nostr configuration and the full policy model. [SECURITY.md](SECURITY.md) describes how to report a vulnerability.
 
@@ -242,15 +242,15 @@ We accept implementations against the vtable extension points:
 - `Peripheral` implementations live in `src/peripherals.zig`.
 - `Skill` packs live in `~/.junclaw/workspace/skills/`.
 
-Send junclaw changes as pull requests to [wray-lee/junclaw](https://github.com/wray-lee/junclaw). We track upstream pull requests in [nullclaw/nullclaw#1066](https://github.com/nullclaw/nullclaw/issues/1066). [CONTRIBUTING.md](CONTRIBUTING.md) lists the validation commands, and the [development guide](docs/en/development.md) documents the source layout and versioning rules.
+Send Junclaw changes as pull requests to [wray-lee/junclaw](https://github.com/wray-lee/junclaw). We track upstream pull requests in [nullclaw/nullclaw#1066](https://github.com/nullclaw/nullclaw/issues/1066). [CONTRIBUTING.md](CONTRIBUTING.md) lists the validation commands, and the [development guide](docs/en/development.md) documents the source layout and versioning rules.
 
 ## Fork Notice
 
 `junclaw` is a personal hard fork of [nullclaw/nullclaw](https://github.com/nullclaw/nullclaw), maintained by [wray-lee](https://github.com/wray-lee). We sync upstream by merge, never by rebase.
 
-The binary is now named `junclaw`, the configuration directory is `~/.junclaw`, and the environment prefix is `JUNCLAW_*`. junclaw keeps backward compatibility deliberately: Docker images keep the `/usr/local/bin/nullclaw` symlink and the `/nullclaw-data` path with `/junclaw-data` as an alias, an existing `~/.nullclaw` directory and `NULLCLAW_*` variables still work as fallbacks, and an installed `nullclaw` service unit is still recognized and can be uninstalled. Upstream projects remain separate: [nullhub](https://github.com/nullclaw/nullhub) installs upstream nullclaw, and the Homebrew `nullclaw` formula installs upstream nullclaw as well.
+The binary is now named `junclaw`, the configuration directory is `~/.junclaw`, and the environment prefix is `JUNCLAW_*`. Junclaw keeps backward compatibility deliberately: Docker images keep the `/usr/local/bin/nullclaw` symlink and the `/nullclaw-data` path with `/junclaw-data` as an alias, an existing `~/.nullclaw` directory and `NULLCLAW_*` variables still work as fallbacks, and an installed `nullclaw` service unit is still recognized and can be uninstalled. Upstream projects remain separate: [nullhub](https://github.com/nullclaw/nullhub) installs upstream nullclaw, and the Homebrew `nullclaw` formula installs upstream nullclaw as well.
 
-junclaw is pure open source software with no token, no cryptocurrency, and no financial instrument of any kind.
+Junclaw is pure open source software with no token, no cryptocurrency, and no financial instrument of any kind.
 
 ## License
 

@@ -1,6 +1,6 @@
-<p align="center"><img src="junclaw.png" alt="junclaw" width="200" /></p>
+<p align="center"><img src="junclaw.png" alt="Junclaw" width="200" /></p>
 
-<h1 align="center">junclaw</h1>
+<h1 align="center">Junclaw</h1>
 
 <p align="center">静态 Zig AI 助手运行时，agent 引擎、渠道、记忆与浏览器镜像均可插拔。</p>
 
@@ -24,17 +24,17 @@
 
 <p align="center">~6 MB 静态二进制 (linux-x86_64) · 9,000+ 测试 · 50+ provider · 20+ 渠道 · Zig 0.16.0</p>
 
-## 为什么选择 junclaw
+## 为什么选择 Junclaw
 
-junclaw 只交付一个静态二进制，除 libc 外没有其他运行时依赖。v1.1.2 的 `junclaw-linux-x86_64.bin` 发布资产为 6.08 MB。容器实测中，junclaw 空闲约占 2-3 MB RSS，单轮 dsh 峰值约 288 MB。junclaw 无需启动解释器或框架层，启动时间为毫秒级。
+Junclaw 只交付一个静态二进制，除 libc 外没有其他运行时依赖。v1.1.2 的 `junclaw-linux-x86_64.bin` 发布资产为 6.08 MB。容器实测中，Junclaw 空闲约占 2-3 MB RSS，单轮 dsh 峰值约 288 MB。Junclaw 无需启动解释器或框架层，启动时间为毫秒级。
 
-junclaw 的每个核心子系统都位于 vtable 接口之后，运营者通过改配置即可换实现，不必改调用点。junclaw 在同一个 harness 端口后组合了多个 agent 引擎，提供了 Firefox WebDriver 与 Lightpanda 浏览器镜像变体，并保持配置与环境变量同上游 `nullclaw` 部署兼容。
+Junclaw 的每个核心子系统都位于 vtable 接口之后，运营者通过改配置即可换实现，不必改调用点。Junclaw 在同一个 harness 端口后组合了多个 agent 引擎，提供了 Firefox WebDriver 与 Lightpanda 浏览器镜像变体，并保持配置与环境变量同上游 `nullclaw` 部署兼容。
 
 完整基准数据见 [docs/zh/architecture.md](docs/zh/architecture.md#基准快照)。
 
 ## 核心特性
 
-| 领域 | junclaw 的内容 |
+| 领域 | Junclaw 的内容 |
 |---|---|
 | 二进制与体积 | linux-x86_64 上约 6 MB 的单一静态二进制，空闲 RSS 数 MB，毫秒级启动。 |
 | Agent 引擎 | 一个端口后有四个引擎: `dsh`（默认）、`native`、`dsh-sidecar` 和可选的 `freehand`，并有 `/harness` 运行时热切换命令。 |
@@ -69,7 +69,7 @@ junclaw --version
 
 Windows: 从发布页面下载 `junclaw-windows-x86_64.zip`，解压后运行包内的 `junclaw` 可执行文件。
 
-[安装指南](docs/zh/installation.md#方式一使用二进制文件)列出了全部平台资产。Homebrew 不提供 junclaw: `nullclaw` formula 安装的是上游 nullclaw，不是 junclaw。
+[安装指南](docs/zh/installation.md#方式一使用二进制文件)列出了全部平台资产。Homebrew 不提供 Junclaw: `nullclaw` formula 安装的是上游 nullclaw，不是 Junclaw。
 
 ### Docker 容器
 
@@ -133,7 +133,7 @@ flowchart LR
     C --> G
 ```
 
-每个子系统都是 vtable 接口。junclaw 按这些接口实现了渠道、provider、工具、memory 后端、隧道、沙箱、Observer 与运行时，运营者通过配置替换实现。[架构指南](docs/zh/architecture.md)列出了完整子系统表、Memory 栈与 Edge MVP WASM 模式。[开发指南](docs/zh/development.md)说明了源码布局、项目统计、渠道链路覆盖与版本规范。
+每个子系统都是 vtable 接口。Junclaw 按这些接口实现了渠道、provider、工具、memory 后端、隧道、沙箱、Observer 与运行时，运营者通过配置替换实现。[架构指南](docs/zh/architecture.md)列出了完整子系统表、Memory 栈与 Edge MVP WASM 模式。[开发指南](docs/zh/development.md)说明了源码布局、项目统计、渠道链路覆盖与版本规范。
 
 ## Agent 引擎
 
@@ -150,7 +150,7 @@ flowchart LR
 
 ## 镜像变体
 
-junclaw 的全部变体都发布在 `ghcr.io/wray-lee/junclaw` 下且仅为 `linux/amd64`。`.github/workflows/image.yml`、`.github/workflows/image-full-dsh.yml` 与 `Dockerfile` 共同定义了下表中的 tag。
+Junclaw 的全部变体都发布在 `ghcr.io/wray-lee/junclaw` 下且仅为 `linux/amd64`。`.github/workflows/image.yml`、`.github/workflows/image-full-dsh.yml` 与 `Dockerfile` 共同定义了下表中的 tag。
 
 | Tag | 内容 |
 |---|---|
@@ -182,7 +182,7 @@ junclaw 的全部变体都发布在 `ghcr.io/wray-lee/junclaw` 下且仅为 `lin
 }
 ```
 
-junclaw 优先读取 `~/.junclaw`。当该目录不存在时，junclaw 读取已有的 `~/.nullclaw` 目录，不迁移也不删除。`JUNCLAW_*` 环境变量优先于 `NULLCLAW_*`，后者作为 fallback 保留。配置格式采用 OpenClaw 兼容的 snake_case 布局。
+Junclaw 优先读取 `~/.junclaw`。当该目录不存在时，Junclaw 读取已有的 `~/.nullclaw` 目录，不迁移也不删除。`JUNCLAW_*` 环境变量优先于 `NULLCLAW_*`，后者作为 fallback 保留。配置格式采用 OpenClaw 兼容的 snake_case 布局。
 
 [配置指南](docs/zh/configuration.md)记录了全部 provider、Vertex AI、WebChannel Relay、Web Search 与 Shell Access、多账号路由。[Gateway API 指南](docs/zh/gateway-api.md)记录了 gateway 接口、A2A v0.3.0 与媒体转写。
 
@@ -214,7 +214,7 @@ junclaw 优先读取 `~/.junclaw`。当该目录不存在时，junclaw 读取已
 
 ## 安全
 
-junclaw 默认强制八项控制:
+Junclaw 默认强制八项控制:
 
 | 控制 | 行为 |
 |---|---|
@@ -223,9 +223,9 @@ junclaw 默认强制八项控制:
 | 工作区范围 | `workspace_only` 默认把文件访问限制在工作区内。 |
 | 隧道强制 | 公网绑定必须有活跃隧道 (Cloudflare、Tailscale、ngrok 或自定义二进制)。 |
 | 沙箱后端 | 运行时选择 Landlock、Firejail、Bubblewrap 或 Docker 隔离。 |
-| 密钥加密 | junclaw 用本地密钥文件以 ChaCha20-Poly1305 加密已存储的 API key。 |
+| 密钥加密 | Junclaw 用本地密钥文件以 ChaCha20-Poly1305 加密已存储的 API key。 |
 | 资源限制 | 内存、CPU、磁盘与子进程上限均可配置。 |
-| 审计日志 | junclaw 记录带签名事件轨迹的审计日志，保留期可配置。 |
+| 审计日志 | Junclaw 记录带签名事件轨迹的审计日志，保留期可配置。 |
 
 渠道白名单默认拒绝: 空白名单拒绝全部入站消息，`"*"` 为明确 opt-in 的全放行，其他取值按精确匹配。原文细节见[安全指南](docs/zh/security.md)，其中含 Nostr 配置。[SECURITY.md](SECURITY.md)说明如何报告漏洞。
 
@@ -242,15 +242,15 @@ junclaw 默认强制八项控制:
 - `Peripheral` 实现放 `src/peripherals.zig`。
 - `Skill` 包放 `~/.junclaw/workspace/skills/`。
 
-junclaw 的改动请向 [wray-lee/junclaw](https://github.com/wray-lee/junclaw) 提 PR。我们在 [nullclaw/nullclaw#1066](https://github.com/nullclaw/nullclaw/issues/1066) 追踪上游 PR。[CONTRIBUTING.md](CONTRIBUTING.md)列出了验证命令，[开发指南](docs/zh/development.md)说明源码布局与版本规范。
+Junclaw 的改动请向 [wray-lee/junclaw](https://github.com/wray-lee/junclaw) 提 PR。我们在 [nullclaw/nullclaw#1066](https://github.com/nullclaw/nullclaw/issues/1066) 追踪上游 PR。[CONTRIBUTING.md](CONTRIBUTING.md)列出了验证命令，[开发指南](docs/zh/development.md)说明源码布局与版本规范。
 
 ## 分叉说明
 
 `junclaw` 是 [nullclaw/nullclaw](https://github.com/nullclaw/nullclaw) 的个人硬分叉，由 [wray-lee](https://github.com/wray-lee) 维护。我们通过 merge 同步上游，不做 rebase。
 
-二进制现名为 `junclaw`，配置目录为 `~/.junclaw`，环境变量前缀为 `JUNCLAW_*`。junclaw 有意保留向后兼容: Docker 镜像保留 `/usr/local/bin/nullclaw` symlink 与 `/nullclaw-data` 路径，`/junclaw-data` 为别名；已有的 `~/.nullclaw` 目录与 `NULLCLAW_*` 环境变量仍作为 fallback 工作；旧 `nullclaw` 服务单元仍可识别与卸载。上游生态保持独立: [nullhub](https://github.com/nullclaw/nullhub) 安装上游 nullclaw，Homebrew 的 `nullclaw` formula 同样只安装上游 nullclaw。
+二进制现名为 `junclaw`，配置目录为 `~/.junclaw`，环境变量前缀为 `JUNCLAW_*`。Junclaw 有意保留向后兼容: Docker 镜像保留 `/usr/local/bin/nullclaw` symlink 与 `/nullclaw-data` 路径，`/junclaw-data` 为别名；已有的 `~/.nullclaw` 目录与 `NULLCLAW_*` 环境变量仍作为 fallback 工作；旧 `nullclaw` 服务单元仍可识别与卸载。上游生态保持独立: [nullhub](https://github.com/nullclaw/nullhub) 安装上游 nullclaw，Homebrew 的 `nullclaw` formula 同样只安装上游 nullclaw。
 
-junclaw 是纯开源软件，无代币、无加密货币、无任何金融工具。
+Junclaw 是纯开源软件，无代币、无加密货币、无任何金融工具。
 
 ## 许可证
 
