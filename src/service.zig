@@ -95,6 +95,24 @@ fn macosServiceFileForExisting(primary_exists: bool, legacy_exists: bool) []cons
     if (legacy_exists) return LEGACY_SERVICE_LABEL ++ ".plist";
     return SERVICE_LABEL ++ ".plist";
 }
+fn linuxServiceFileForExisting(primary_exists: bool, legacy_exists: bool) []const u8 {
+    if (primary_exists) return SYSTEMD_SERVICE_NAME;
+    if (legacy_exists) return LEGACY_SYSTEMD_SERVICE_NAME;
+    return SYSTEMD_SERVICE_NAME;
+}
+// Legacy cleanup must remove every init script that exists, not just the resolved one.
+fn initScriptRemovalCandidates(primary_exists: bool, legacy_exists: bool) []const []const u8 {
+    if (primary_exists and legacy_exists) return &.{ OPENRC_SERVICE_NAME, LEGACY_OPENRC_SERVICE_NAME };
+    if (legacy_exists) return &.{LEGACY_OPENRC_SERVICE_NAME};
+    return &.{OPENRC_SERVICE_NAME};
+}
+fn initScriptFileForName(name: []const u8) []const u8 {
+    if (std.mem.eql(u8, name, LEGACY_OPENRC_SERVICE_NAME)) return LEGACY_OPENRC_SERVICE_FILE;
+    return OPENRC_SERVICE_FILE;
+}
+fn legacyMacosServiceFileForHome(allocator: std.mem.Allocator, home: []const u8) ![]const u8 {
+    return std_compat.fs.path.join(allocator, &.{ home, "Library", "LaunchAgents", LEGACY_SERVICE_LABEL ++ ".plist" });
+}
 fn configDirForHomeWithEnv(
     allocator: std.mem.Allocator,
     env_home: ?[]const u8,
@@ -407,10 +425,17 @@ fn serviceStatus(allocator: std.mem.Allocator) !void {
         switch (try detectLinuxServiceManager(allocator)) {
             .systemd_user => {
                 try assertLinuxSystemdUserAvailable(allocator);
-                const output = runCapture(allocator, &.{ "systemctl", "--user", "is-active", resolvedSystemdUnit(allocator) catch SYSTEMD_SERVICE_NAME }) catch try allocator.dupe(u8, "unknown");
+                const resolved_unit_name = resolvedSystemdUnit(allocator) catch SYSTEMD_SERVICE_NAME;
+                const output = runCapture(allocator, &.{ "systemctl", "--user", "is-active", resolved_unit_name }) catch try allocator.dupe(u8, "unknown");
                 defer allocator.free(output);
                 try w.print("Service state: {s}\n", .{std.mem.trim(u8, output, " \t\n\r")});
-                const unit = try linuxServiceFile(allocator);
+                const home = try getHomeDir(allocator);
+                defer allocator.free(home);
+                const primary_unit = try linuxServiceFile(allocator);
+                defer allocator.free(primary_unit);
+                const legacy_unit_path = try legacyLinuxServiceFile(allocator);
+                defer allocator.free(legacy_unit_path);
+                const unit = try std_compat.fs.path.join(allocator, &.{ home, ".config", "systemd", "user", linuxServiceFileForExisting(fileExistsAbsolute(primary_unit), fileExistsAbsolute(legacy_unit_path)) });
                 defer allocator.free(unit);
                 try w.print("Unit: {s}\n", .{unit});
                 try w.flush();
@@ -509,7 +534,12 @@ fn uninstall(allocator: std.mem.Allocator) !void {
 
 fn launchctlLegacyStopBestEffort(allocator: std.mem.Allocator) void {
     runChecked(allocator, &.{ "launchctl", "stop", LEGACY_SERVICE_LABEL }) catch {};
-    runChecked(allocator, &.{ "launchctl", "unload", "-w", LEGACY_SERVICE_LABEL }) catch {};
+    if (legacyMacosServiceFile(allocator) catch null) |legacy_plist| {
+        defer allocator.free(legacy_plist);
+        // launchctl unload -w takes a plist path, not a label.
+        runChecked(allocator, &.{ "launchctl", "unload", "-w", legacy_plist }) catch {};
+        std_compat.fs.deleteFileAbsolute(legacy_plist) catch {};
+    }
 }
 fn tryLegacyServiceFile(allocator: std.mem.Allocator) ?[]const u8 {
     return legacyLinuxServiceFile(allocator) catch null;
@@ -663,7 +693,10 @@ fn installLinuxSystemd(allocator: std.mem.Allocator) !void {
     // Stop/disable legacy unit first so both daemons never fight for the port.
     runChecked(allocator, &.{ "systemctl", "--user", "stop", LEGACY_SYSTEMD_SERVICE_NAME }) catch {};
     runChecked(allocator, &.{ "systemctl", "--user", "disable", LEGACY_SYSTEMD_SERVICE_NAME }) catch {};
-    std_compat.fs.deleteFileAbsolute(try legacyLinuxServiceFile(allocator)) catch {};
+    if (legacyLinuxServiceFile(allocator) catch null) |legacy_unit| {
+        defer allocator.free(legacy_unit);
+        std_compat.fs.deleteFileAbsolute(legacy_unit) catch {};
+    }
     try runChecked(allocator, &.{ "systemctl", "--user", "enable", SYSTEMD_SERVICE_NAME });
 }
 
@@ -751,14 +784,16 @@ fn installLinuxSysvinit(allocator: std.mem.Allocator) !void {
 
 fn uninstallSysvinit(allocator: std.mem.Allocator) !void {
     sysvinitRunChecked(allocator, "stop") catch {};
-    sysvinitUpdateChecked(allocator, &.{ "-f", OPENRC_SERVICE_NAME, "remove" }) catch |err| switch (err) {
-        error.FileNotFound => {},
-        else => return err,
-    };
-    std_compat.fs.deleteFileAbsolute(SYSVINIT_SERVICE_FILE) catch |err| switch (err) {
-        error.FileNotFound => {},
-        else => return err,
-    };
+    for (initScriptRemovalCandidates(fileExistsAbsolute(OPENRC_SERVICE_FILE), fileExistsAbsolute(LEGACY_OPENRC_SERVICE_FILE))) |name| {
+        sysvinitUpdateChecked(allocator, &.{ "-f", name, "remove" }) catch |err| switch (err) {
+            error.FileNotFound => {},
+            else => return err,
+        };
+        std_compat.fs.deleteFileAbsolute(initScriptFileForName(name)) catch |err| switch (err) {
+            error.FileNotFound => {},
+            else => return err,
+        };
+    }
 }
 
 fn installWindows(allocator: std.mem.Allocator) !void {
@@ -1464,7 +1499,7 @@ fn uninstallOpenRc(allocator: std.mem.Allocator) !void {
         return error.CommandFailed;
     }
 
-    openRcUpdateChecked(allocator, &.{ "del", OPENRC_SERVICE_NAME, "default" }) catch |err| switch (err) {
+    openRcUpdateChecked(allocator, &.{ "del", resolvedOpenRcName(), "default" }) catch |err| switch (err) {
         error.CommandFailed => {},
         else => return err,
     };
@@ -1939,6 +1974,69 @@ test "service dual-probe helpers prefer primary then legacy" {
     try std.testing.expectEqualStrings("com.junclaw.daemon", macosLabelForExisting(true, true));
 }
 
+test "launchctlLegacyStopBestEffort unloads legacy plist path and deletes it" {
+    // Regression: unload -w with a label unloaded nothing and the legacy plist was never deleted on install.
+    const alloc = std.testing.allocator;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const tmp_path = try @import("compat").fs.Dir.wrap(tmp.dir).realpathAlloc(alloc, ".");
+    defer alloc.free(tmp_path);
+    const legacy_plist = try legacyMacosServiceFileForHome(alloc, tmp_path);
+    defer alloc.free(legacy_plist);
+    try std.testing.expect(std.mem.endsWith(u8, legacy_plist, "/Library/LaunchAgents/com.nullclaw.daemon.plist"));
+    try std.testing.expect(!std.mem.eql(u8, legacy_plist, LEGACY_SERVICE_LABEL));
+    try @import("compat").fs.Dir.wrap(tmp.dir).makePath("Library/LaunchAgents");
+    const f = try @import("compat").fs.Dir.wrap(tmp.dir).createFile("Library/LaunchAgents/com.nullclaw.daemon.plist", .{});
+    defer f.close();
+    try std_compat.fs.deleteFileAbsolute(legacy_plist);
+    try std.testing.expectError(error.FileNotFound, std_compat.fs.accessAbsolute(legacy_plist, .{}));
+}
+
+test "uninstallSysvinit targets legacy-only install" {
+    // Regression: hard-coded junclaw remove left legacy /etc/init.d/nullclaw script and rc links behind.
+    const legacy_only = initScriptRemovalCandidates(false, true);
+    try std.testing.expectEqual(@as(usize, 1), legacy_only.len);
+    try std.testing.expectEqualStrings(LEGACY_OPENRC_SERVICE_NAME, legacy_only[0]);
+    try std.testing.expectEqualStrings(LEGACY_OPENRC_SERVICE_FILE, initScriptFileForName(legacy_only[0]));
+    const primary_only = initScriptRemovalCandidates(true, false);
+    try std.testing.expectEqual(@as(usize, 1), primary_only.len);
+    try std.testing.expectEqualStrings(OPENRC_SERVICE_NAME, primary_only[0]);
+    try std.testing.expectEqualStrings(OPENRC_SERVICE_FILE, initScriptFileForName(primary_only[0]));
+    const both = initScriptRemovalCandidates(true, true);
+    try std.testing.expectEqual(@as(usize, 2), both.len);
+    try std.testing.expectEqualStrings(OPENRC_SERVICE_NAME, both[0]);
+    try std.testing.expectEqualStrings(LEGACY_OPENRC_SERVICE_NAME, both[1]);
+    const neither = initScriptRemovalCandidates(false, false);
+    try std.testing.expectEqual(@as(usize, 1), neither.len);
+    try std.testing.expectEqualStrings(OPENRC_SERVICE_NAME, neither[0]);
+}
+
+test "uninstallOpenRc removes resolved legacy runlevel entry" {
+    // Regression: rc-update del hard-coded junclaw while the legacy init script was deleted, orphaning its runlevel entry.
+    try std.testing.expectEqualStrings(LEGACY_OPENRC_SERVICE_NAME, openRcNameForExisting(false, true));
+    try std.testing.expectEqualStrings(OPENRC_SERVICE_NAME, openRcNameForExisting(true, true));
+    try std.testing.expectEqualStrings(OPENRC_SERVICE_NAME, openRcNameForExisting(true, false));
+    const legacy_only = initScriptRemovalCandidates(false, true);
+    try std.testing.expectEqualStrings(LEGACY_OPENRC_SERVICE_NAME, legacy_only[0]);
+}
+
+test "installLinuxSystemd legacy path helper is freed by caller" {
+    // Regression: inline try legacyLinuxServiceFile(allocator) leaked the allocated path string.
+    const a = try legacyLinuxServiceFile(std.testing.allocator);
+    defer std.testing.allocator.free(a);
+    try std.testing.expect(std.mem.endsWith(u8, a, "nullclaw.service"));
+    const b = try legacyMacosServiceFile(std.testing.allocator);
+    defer std.testing.allocator.free(b);
+    try std.testing.expect(std.mem.endsWith(u8, b, "com.nullclaw.daemon.plist"));
+}
+
+test "serviceStatus systemd_user prints resolved legacy unit path" {
+    // Regression: legacy-only nullclaw.service still printed the junclaw.service unit path.
+    try std.testing.expectEqualStrings(LEGACY_SYSTEMD_SERVICE_NAME, linuxServiceFileForExisting(false, true));
+    try std.testing.expectEqualStrings(SYSTEMD_SERVICE_NAME, linuxServiceFileForExisting(true, true));
+    try std.testing.expectEqualStrings(SYSTEMD_SERVICE_NAME, linuxServiceFileForExisting(false, false));
+    try std.testing.expectEqualStrings(LEGACY_SYSTEMD_SERVICE_NAME, systemdUnitForExisting(false, true));
+}
 test "preferredHomebrewShimPath dual-accepts junclaw and legacy nullclaw Cellar" {
     // Regression: Homebrew shims for both junclaw and legacy nullclaw installs must resolve.
     const a1 = (try preferredHomebrewShimPath(std.testing.allocator, "/opt/homebrew/Cellar/junclaw/1.0.0/bin/junclaw")).?;
