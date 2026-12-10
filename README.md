@@ -28,7 +28,7 @@
 
 Junclaw ships one static binary with no runtime dependency beyond libc. The v1.1.2 `junclaw-linux-x86_64.bin` release asset is 6.08 MB. Junclaw used about 2-3 MB RSS at idle in container measurements, and a single dsh turn peaked at about 288 MB. Startup takes milliseconds because there is no interpreter or framework layer to initialize.
 
-Every core subsystem sits behind a vtable interface, so we can swap an implementation by changing configuration instead of forking call sites. Junclaw combines several agent engines behind one harness port, ships browser image variants for Firefox WebDriver and Lightpanda, and keeps configuration and environment handling compatible with upstream `nullclaw` deployments.
+Every core subsystem sits behind a vtable interface, so we can swap an implementation by changing configuration instead of forking call sites. Junclaw combines several agent engines behind one harness port and ships browser image variants for Firefox WebDriver and Lightpanda.
 
 Full benchmark data lives in [docs/en/architecture.md](docs/en/architecture.md#benchmark-snapshot).
 
@@ -69,11 +69,11 @@ junclaw --version
 
 Windows: download `junclaw-windows-x86_64.zip` from the release page, extract the archive, and run the included `junclaw` executable.
 
-The [installation guide](docs/en/installation.md#option-1-release-binary-junclaw-recommended) lists every platform asset. Homebrew is not a Junclaw channel: the `nullclaw` formula installs upstream nullclaw, not Junclaw.
+The [installation guide](docs/en/installation.md#option-1-release-binary-junclaw-recommended) lists every platform asset.
 
 ### Docker
 
-All published images are `linux/amd64` only, published under `ghcr.io/wray-lee/junclaw`. Data persists in the `/nullclaw-data` directory (`/junclaw-data` is an alias), and the image keeps a `/usr/local/bin/nullclaw` symlink for compatibility. If you used the older `nullclaw-data` volume name, see [migrating the volume](docs/en/installation.md#migrating-from-the-nullclaw-data-volume).
+Images are published to `ghcr.io/wray-lee/junclaw` for `linux/amd64`. State lives in the `junclaw-data` volume.
 
 ```bash
 docker pull ghcr.io/wray-lee/junclaw:v1.1.2
@@ -134,7 +134,7 @@ The `agent.harness` setting selects the engine that runs each turn.
 | `dsh-sidecar` | The upstream dsh program running as a Node child process behind the same port. It needs a `-Dharness_dsh=true` build and the `full-dsh` image, and stays pinned to `0.2.1-rc.2`. |
 | `freehand` | An engine adapted from Microsoft FreeHand with a minimal prompt and one policy-governed `bash` tool. It is unavailable on Windows. |
 
-At runtime, `/harness [<name>|status]` switches the engine for the current process without a restart and writes the new value to the configuration. Operators upgrading an older fork build must rewrite `"harness": "dsh"` to `"dsh-sidecar"` when the old value meant the sidecar. The [configuration guide](docs/en/configuration.md#agentharness) documents every engine option.
+At runtime, `/harness [<name>|status]` switches the engine for the current process without a restart and writes the new value to the configuration. The [configuration guide](docs/en/configuration.md#agentharness) documents every engine option.
 
 ## Docker Images
 
@@ -170,7 +170,7 @@ A minimal working `~/.junclaw/config.json` needs a provider entry, a default mod
 }
 ```
 
-Junclaw reads `~/.junclaw` first. When that directory does not exist, Junclaw reads an existing `~/.nullclaw` directory without migrating or deleting it. `JUNCLAW_*` environment variables take precedence over `NULLCLAW_*`, which remain as fallbacks. The configuration format follows the OpenClaw-compatible snake_case layout.
+Environment variables use the `JUNCLAW_*` prefix. The configuration format follows the OpenClaw-compatible snake_case layout.
 
 The [configuration guide](docs/en/configuration.md) documents all providers, Vertex AI, the WebChannel Relay, Web Search plus Shell Access, and multi-account routing. The [gateway API guide](docs/en/gateway-api.md) documents the gateway endpoints, A2A v0.3.0, and media transcription.
 
@@ -234,14 +234,12 @@ Send Junclaw changes as pull requests to [wray-lee/junclaw](https://github.com/w
 
 ## Fork Notice
 
-`junclaw` is a personal hard fork of [nullclaw/nullclaw](https://github.com/nullclaw/nullclaw), maintained by [wray-lee](https://github.com/wray-lee). We sync upstream by merge, never by rebase.
+Junclaw is a personal hard fork of [nullclaw/nullclaw](https://github.com/nullclaw/nullclaw), maintained by [wray-lee](https://github.com/wray-lee). We sync upstream by merge, never by rebase.
 
-The binary is now named `junclaw`, the configuration directory is `~/.junclaw`, and the environment prefix is `JUNCLAW_*`. Junclaw keeps backward compatibility deliberately: Docker images keep the `/usr/local/bin/nullclaw` symlink and the `/nullclaw-data` path with `/junclaw-data` as an alias, an existing `~/.nullclaw` directory and `NULLCLAW_*` variables still work as fallbacks, and an installed `nullclaw` service unit is still recognized and can be uninstalled. Upstream projects remain separate: [nullhub](https://github.com/nullclaw/nullhub) installs upstream nullclaw, and the Homebrew `nullclaw` formula installs upstream nullclaw as well.
-
-Junclaw is pure open source software with no token, no cryptocurrency, and no financial instrument of any kind.
+Coming from nullclaw: existing `~/.nullclaw` directories, `NULLCLAW_*` variables, the `nullclaw` command in Docker images, and installed `nullclaw` service units keep working. To move a Docker volume to the new name, see [migrating the volume](docs/en/installation.md#migrating-from-the-nullclaw-data-volume).
 
 ## License
 
 The code is MIT licensed. See [LICENSE](LICENSE); the upstream copyright notice is retained.
 
-`junclaw.png` is an AI-generated fan work depicting Junko, a character from the Touhou Project. Touhou Project copyright belongs to Team Shanghai Alice. The icon is for non-commercial use only, and commercial use is not authorized.
+The icon is AI-generated fan art of Junko from the Touhou Project (© Team Shanghai Alice), for non-commercial use only.

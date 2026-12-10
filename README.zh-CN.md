@@ -28,7 +28,7 @@
 
 Junclaw 只交付一个静态二进制，除 libc 外没有其他运行时依赖。v1.1.2 的 `junclaw-linux-x86_64.bin` 发布资产为 6.08 MB。容器实测中，Junclaw 空闲约占 2-3 MB RSS，单轮 dsh 峰值约 288 MB。Junclaw 无需启动解释器或框架层，启动时间为毫秒级。
 
-Junclaw 的每个核心子系统都位于 vtable 接口之后，运营者通过改配置即可换实现，不必改调用点。Junclaw 在同一个 harness 端口后组合了多个 agent 引擎，提供了 Firefox WebDriver 与 Lightpanda 浏览器镜像变体，并保持配置与环境变量同上游 `nullclaw` 部署兼容。
+Junclaw 的每个核心子系统都位于 vtable 接口之后，运营者通过改配置即可换实现，不必改调用点。Junclaw 在同一个 harness 端口后组合了多个 agent 引擎，并提供 Firefox WebDriver 与 Lightpanda 浏览器镜像变体。
 
 完整基准数据见 [docs/zh/architecture.md](docs/zh/architecture.md#基准快照)。
 
@@ -69,11 +69,11 @@ junclaw --version
 
 Windows: 从发布页面下载 `junclaw-windows-x86_64.zip`，解压后运行包内的 `junclaw` 可执行文件。
 
-[安装指南](docs/zh/installation.md#方式一使用二进制文件)列出了全部平台资产。Homebrew 不提供 Junclaw: `nullclaw` formula 安装的是上游 nullclaw，不是 Junclaw。
+[安装指南](docs/zh/installation.md#方式一使用二进制文件)列出了全部平台资产。
 
 ### Docker 容器
 
-全部已发布镜像仅支持 `linux/amd64`，发布于 `ghcr.io/wray-lee/junclaw`。数据保存在 `/nullclaw-data` 目录（`/junclaw-data` 为别名），镜像保留 `/usr/local/bin/nullclaw` symlink 以兼容旧部署。如果之前使用旧卷名 `nullclaw-data`，见[数据卷迁移](docs/zh/installation.md#从-nullclaw-data-数据卷迁移)。
+镜像发布在 `ghcr.io/wray-lee/junclaw`，平台为 `linux/amd64`。状态保存在 `junclaw-data` 数据卷。
 
 ```bash
 docker pull ghcr.io/wray-lee/junclaw:v1.1.2
@@ -134,7 +134,7 @@ junclaw doctor
 | `dsh-sidecar` | 同一端口后以 Node 子进程运行的上游 dsh 程序。需要 `-Dharness_dsh=true` 构建与 `full-dsh` 镜像，钉版 `0.2.1-rc.2`。 |
 | `freehand` | 改编自 Microsoft FreeHand 的引擎，最小 prompt，只有一个受策略治理的 `bash` 工具。Windows 不可用。 |
 
-运行时用 `/harness [<name>|status]` 在当前进程内热切换引擎，并把新值写回配置。从旧分叉构建升级时，旧值 `"harness": "dsh"` 若指 sidecar，必须改写为 `"dsh-sidecar"`。[配置指南](docs/zh/configuration.md#agentharness)记录了全部引擎选项。
+运行时用 `/harness [<name>|status]` 在当前进程内热切换引擎，并把新值写回配置。[配置指南](docs/zh/configuration.md#agentharness)记录了全部引擎选项。
 
 ## 镜像变体
 
@@ -170,7 +170,7 @@ Junclaw 的全部变体都发布在 `ghcr.io/wray-lee/junclaw` 下且仅为 `lin
 }
 ```
 
-Junclaw 优先读取 `~/.junclaw`。当该目录不存在时，Junclaw 读取已有的 `~/.nullclaw` 目录，不迁移也不删除。`JUNCLAW_*` 环境变量优先于 `NULLCLAW_*`，后者作为 fallback 保留。配置格式采用 OpenClaw 兼容的 snake_case 布局。
+环境变量使用 `JUNCLAW_*` 前缀。配置格式采用 OpenClaw 兼容的 snake_case 布局。
 
 [配置指南](docs/zh/configuration.md)记录了全部 provider、Vertex AI、WebChannel Relay、Web Search 与 Shell Access、多账号路由。[Gateway API 指南](docs/zh/gateway-api.md)记录了 gateway 接口、A2A v0.3.0 与媒体转写。
 
@@ -234,14 +234,12 @@ Junclaw 的改动请向 [wray-lee/junclaw](https://github.com/wray-lee/junclaw) 
 
 ## 分叉说明
 
-`junclaw` 是 [nullclaw/nullclaw](https://github.com/nullclaw/nullclaw) 的个人硬分叉，由 [wray-lee](https://github.com/wray-lee) 维护。我们通过 merge 同步上游，不做 rebase。
+Junclaw 是 [nullclaw/nullclaw](https://github.com/nullclaw/nullclaw) 的个人硬分叉，由 [wray-lee](https://github.com/wray-lee) 维护。我们通过 merge 同步上游，不做 rebase。
 
-二进制现名为 `junclaw`，配置目录为 `~/.junclaw`，环境变量前缀为 `JUNCLAW_*`。Junclaw 有意保留向后兼容: Docker 镜像保留 `/usr/local/bin/nullclaw` symlink 与 `/nullclaw-data` 路径，`/junclaw-data` 为别名；已有的 `~/.nullclaw` 目录与 `NULLCLAW_*` 环境变量仍作为 fallback 工作；旧 `nullclaw` 服务单元仍可识别与卸载。上游生态保持独立: [nullhub](https://github.com/nullclaw/nullhub) 安装上游 nullclaw，Homebrew 的 `nullclaw` formula 同样只安装上游 nullclaw。
-
-Junclaw 是纯开源软件，无代币、无加密货币、无任何金融工具。
+从 nullclaw 迁移：已有的 `~/.nullclaw` 目录、`NULLCLAW_*` 环境变量、Docker 镜像里的 `nullclaw` 命令以及已安装的 `nullclaw` 服务单元都可以继续使用。Docker 数据卷改名见[数据卷迁移](docs/zh/installation.md#从-nullclaw-data-数据卷迁移)。
 
 ## 许可证
 
 代码遵循 MIT 许可证，见 [LICENSE](LICENSE)，并保留上游版权声明。
 
-`junclaw.png` 是 AI 生成的同人图，描绘东方 Project 角色纯狐（Junko）。东方 Project 版权归 Team Shanghai Alice 所有。该图标仅限非商业使用，不授权商业用途。
+图标是 AI 生成的东方 Project 纯狐（Junko）同人图（© Team Shanghai Alice），仅限非商业使用。
